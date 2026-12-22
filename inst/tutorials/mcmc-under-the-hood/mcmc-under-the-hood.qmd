@@ -1,0 +1,1372 @@
+---
+title: "MCMC under the Hood"
+subtitle: "Constructing, tuning, and diagnosing Metropolis-Hastings and independence samplers from scratch."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 7
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 7: MCMC under the Hood](https://www.bayesrulesbook.com/chapter-7.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how the Metropolis-Hastings algorithm tours posterior plausible parameter values using only unnormalized prior-times-likelihood densities, how proposal width controls chain mixing and autocorrelation, and how independence sampling and detailed balance generalize Markov chain simulation across bounded and positive parameter spaces.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `mcmc-under-the-hood`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"MCMC under the Hood"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named mcmc-under-the-hood. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"MCMC under the Hood\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Modern Bayesian engines such as Stan (Hamiltonian Monte Carlo) and JAGS (Gibbs sampling) are refinements of the same two-step Metropolis-Hastings idea: propose a candidate stop, then accept or reject it according to relative posterior plausibility.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)** and **[bayesrules](https://cran.r-project.org/package=bayesrules)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse and bayesrules, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+```
+
+###
+
+Pairing Conjugate summaries from **bayesrules** with custom samplers written in base R and **tidyverse** lets us benchmark every Markov chain tour directly against its exact analytical posterior before trusting MCMC on intractable models.
+
+## Metropolis-Hastings and Proposal Tuning
+
+Section 7.1 through Section 7.4 develops the Metropolis algorithm on a conjugate Normal-Normal benchmark where $Y \mid \mu \sim \text{N}(\mu, 0.75^2)$, $\mu \sim \text{N}(0, 1^2)$, and a single outcome $Y = 6.25$ yields the exact posterior $\mu \mid (Y = 6.25) \sim \text{N}(4, 0.6^2)$. Pretending that normalizing constant is unavailable, we construct a symmetric random-walk tour from unnormalized prior-times-likelihood evaluations and tune its proposal neighborhood.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that summarizes the exact Normal-Normal model for prior mean `0`, prior SD `1`, known data SD `sigma = 0.75`, sample mean `y_bar = 6.25`, and `n = 1`, and then draws `5,000` independent Monte Carlo values directly from $\text{N}(4, 0.6^2)$ with random seed `84735`, computing `mc_mean`, `mc_sd`, `q025`, and `q975`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that summarizes the exact Normal-Normal model for prior mean 0, prior SD 1, known data SD sigma = 0.75, sample mean y_bar = 6.25, and n = 1, and then draws 5,000 independent Monte Carlo values directly from Normal with mean 4 and SD 0.6 with random seed 84735, computing mc_mean, mc_sd, q025, and q975. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-1-answer
+#| echo: true
+summarize_normal_normal(mean = 0, sd = 1, sigma = 0.75, y_bar = 6.25, n = 1)
+
+set.seed(84735)
+tibble(mu = rnorm(5000, mean = 4, sd = 0.6)) |>
+  summarize(
+    mc_mean = mean(mu),
+    mc_sd = sd(mu),
+    q025 = quantile(mu, 0.025),
+    q975 = quantile(mu, 0.975)
+  )
+```
+
+###
+
+Direct Monte Carlo sampling reproduces the exact $\text{N}(4, 0.6^2)$ target closely (`mc_mean = 4.01`, `mc_sd = 0.599`, 95% interval `2.87` to `5.17`), but it requires knowing the normalized posterior distribution up front—precisely what non-conjugate Bayesian models lack.
+
+### Exercise 2
+
+Walk through a single symmetric Metropolis step starting at `current = 3` with Uniform half-width `w = 1` and random seed `8`. Replace the code in that chunk so that it draws one Uniform `proposal` between `current - 1` and `current + 1`, evaluates the unnormalized posterior product $f(\mu) L(\mu \mid y = 6.25)$ at both `current` and `proposal`, computes the acceptance probability `alpha` as $\min(1, \text{proposal\_plaus} / \text{current\_plaus})$, chooses `next_stop` between `proposal` and `current` with probabilities `alpha` and `1 - alpha`, and prints all six quantities in a one-row tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-2
+#| echo: false
+learnr2::question(
+  "Walk through a single symmetric Metropolis step starting at current = 3 with Uniform half-width w = 1 and random seed 8. Replace the code in that chunk so that it draws one Uniform proposal between current - 1 and current + 1, evaluates the unnormalized posterior product at both current and proposal, computes the acceptance probability alpha as the minimum of 1 and proposal_plaus / current_plaus, chooses next_stop between proposal and current with probabilities alpha and 1 - alpha, and prints all six quantities in a one-row tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-2-answer
+#| echo: true
+set.seed(8)
+current <- 3
+proposal <- runif(1, min = current - 1, max = current + 1)
+proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+alpha <- min(1, proposal_plaus / current_plaus)
+next_stop <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+
+tibble(current, proposal, current_plaus, proposal_plaus, alpha, next_stop)
+```
+
+###
+
+Although `proposal = 2.93` has slightly lower unnormalized plausibility (`1.62e-7` versus `1.97e-7` at `current = 3`), the symmetric Metropolis rule still accepts it with probability `alpha = 0.824` and moves to `next_stop = 2.93`, preventing the tour from getting trapped strictly at the posterior peak.
+
+### Exercise 3
+
+Wrap that single-step logic in a reusable helper `one_mh_iteration` taking half-width `w` and `current`, and test Section 7.2's three contrasting outcomes from `current = 3` with `w = 1` under random seeds `8`, `83`, and `7`. Replace the code in that chunk so that it runs `one_mh_iteration` for each of those three seeds and stacks `seed`, `proposal`, `alpha`, and `next_stop` into a three-row tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-3
+#| echo: false
+learnr2::question(
+  "Wrap that single-step logic in a reusable helper one_mh_iteration taking half-width w and current, and test Section 7.2's three contrasting outcomes from current = 3 with w = 1 under random seeds 8, 83, and 7. Replace the code in that chunk so that it runs one_mh_iteration for each of those three seeds and stacks seed, proposal, alpha, and next_stop into a three-row tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-3-answer
+#| echo: true
+one_mh_iteration <- function(w, current) {
+  proposal <- runif(1, min = current - w, max = current + w)
+  proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+  current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+  alpha <- min(1, proposal_plaus / current_plaus)
+  next_stop <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+  tibble(proposal = proposal, alpha = alpha, next_stop = next_stop)
+}
+
+map_dfr(c(8, 83, 7), function(s) {
+  set.seed(s)
+  one_mh_iteration(w = 1, current = 3) |>
+    mutate(seed = s, .before = 1)
+})
+```
+
+###
+
+Seed `7` proposes `3.98` near the posterior mode of `4` and accepts with certainty (`alpha = 1`), whereas seed `83` proposes `2.02` far in the lower tail (`alpha = 0.0171`) and rejects, holding `next_stop` at `3` for another iteration.
+
+### Exercise 4
+
+Examine Exercise 7.9 by evaluating `one_mh_iteration` from `current = 3` under random seed `1` across four proposal half-widths: `0.01`, `0.5`, `1`, and `3`. Replace the code in that chunk so that it resets random seed `1` for each width `w` and returns a four-row tibble with `w`, `proposal`, `alpha`, and `next_stop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-4
+#| echo: false
+learnr2::question(
+  "Examine Exercise 7.9 by evaluating one_mh_iteration from current = 3 under random seed 1 across four proposal half-widths: 0.01, 0.5, 1, and 3. Replace the code in that chunk so that it resets random seed 1 for each width w and returns a four-row tibble with w, proposal, alpha, and next_stop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-4-answer
+#| echo: true
+one_mh_iteration <- function(w, current) {
+  proposal <- runif(1, min = current - w, max = current + w)
+  proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+  current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+  alpha <- min(1, proposal_plaus / current_plaus)
+  next_stop <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+  tibble(proposal = proposal, alpha = alpha, next_stop = next_stop)
+}
+
+map_dfr(c(0.01, 0.5, 1, 3), function(w_val) {
+  set.seed(1)
+  one_mh_iteration(w = w_val, current = 3) |>
+    mutate(w = w_val, .before = 1)
+})
+```
+
+###
+
+With identical underlying uniform draws, widening `w` from `0.01` to `3` pushes the downward proposal from `3.00` (`alpha = 0.987`, accepted) out to `1.59` (`alpha = 0.00128`, rejected), illustrating the trade-off between step distance and acceptance rate.
+
+### Exercise 5
+
+Automate a full `5,000`-step Metropolis tour in `mh_tour` starting from `current = 3` with half-width `w = 1` and random seed `84735` (keeping the inner loop fast with plain scalars or a list rather than constructing a tibble on every step). Replace the code in that chunk so that it simulates `mh_simulation_1` for `N = 5000` and `w = 1` and summarizes `mean_mu`, `sd_mu`, `move_rate` (proportion of consecutive pairs where `mu` changes), `q025`, and `q975` alongside exact $\text{N}(4, 0.6^2)$ quantiles `exact_q025` and `exact_q975`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-5
+#| echo: false
+learnr2::question(
+  "Automate a full 5,000-step Metropolis tour in mh_tour starting from current = 3 with half-width w = 1 and random seed 84735 (keeping the inner loop fast with plain scalars or a list rather than constructing a tibble on every step). Replace the code in that chunk so that it simulates mh_simulation_1 for N = 5000 and w = 1 and summarizes mean_mu, sd_mu, move_rate (proportion of consecutive pairs where mu changes), q025, and q975 alongside exact Normal(4, 0.6^2) quantiles exact_q025 and exact_q975. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-5-answer
+#| echo: true
+mh_tour <- function(N, w) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- runif(1, min = current - w, max = current + w)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+set.seed(84735)
+mh_simulation_1 <- mh_tour(N = 5000, w = 1)
+mh_simulation_1 |>
+  summarize(
+    mean_mu = mean(mu),
+    sd_mu = sd(mu),
+    move_rate = mean(mu[-1] != mu[-n()]),
+    q025 = quantile(mu, 0.025),
+    q975 = quantile(mu, 0.975),
+    exact_q025 = qnorm(0.025, 4, 0.6),
+    exact_q975 = qnorm(0.975, 4, 0.6)
+  )
+```
+
+###
+
+Even though every candidate comes from a flat Uniform window and draws are dependent (`move_rate = 0.675`), the 5,000-step chain recovers `mean_mu = 4.03`, `sd_mu = 0.607`, and a 95% interval of `(2.84, 5.21)` versus the exact `(2.82, 5.18)`.
+
+### Exercise 6
+
+Reproduce Section 7.4's Goldilocks tuning comparison across three `5,000`-iteration Uniform-proposal chains: `w = 0.01` with random seed `84735`, `w = 1` with random seed `84735`, and `w = 100` with random seed `7`. Replace the code in that chunk so that it binds the three tours together and summarizes `mean_mu`, `sd_mu`, `move_rate`, and lag-1 autocorrelation `lag1_cor` for each `setting`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-6
+#| echo: false
+learnr2::question(
+  "Reproduce Section 7.4's Goldilocks tuning comparison across three 5,000-iteration Uniform-proposal chains: w = 0.01 with random seed 84735, w = 1 with random seed 84735, and w = 100 with random seed 7. Replace the code in that chunk so that it binds the three tours together and summarizes mean_mu, sd_mu, move_rate, and lag-1 autocorrelation lag1_cor for each setting. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-6-answer
+#| echo: true
+mh_tour <- function(N, w) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- runif(1, min = current - w, max = current + w)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+set.seed(84735)
+sim_small <- mh_tour(N = 5000, w = 0.01) |> mutate(setting = "w = 0.01")
+set.seed(84735)
+sim_good <- mh_tour(N = 5000, w = 1) |> mutate(setting = "w = 1")
+set.seed(7)
+sim_large <- mh_tour(N = 5000, w = 100) |> mutate(setting = "w = 100")
+
+bind_rows(sim_small, sim_good, sim_large) |>
+  summarize(
+    mean_mu = mean(mu),
+    sd_mu = sd(mu),
+    move_rate = mean(mu[-1] != mu[-n()]),
+    lag1_cor = cor(mu[-1], mu[-n()]),
+    .by = setting
+  )
+```
+
+###
+
+Both extremes induce near-unit serial correlation (`lag1_cor = 1.000` for `w = 0.01` and `0.990` for `w = 100`) for opposite reasons: `w = 0.01` accepts `99.7%` of tiny steps and stalls around `mean_mu = 3.48` (`sd_mu = 0.200`), while `w = 100` rejects `99.0%` of wild proposals (`move_rate = 0.0100`).
+
+### Exercise 7
+
+Extend the Metropolis sampler to a symmetric Normal proposal $\mu' \mid \mu \sim \text{N}(\mu, s^2)$ as in Exercises 7.11 and 7.12, where symmetry $q(\mu' \mid \mu) = q(\mu \mid \mu')$ keeps the exact same acceptance formula $\alpha$. Replace the code in that chunk so that `mh_tour_normal` runs `2,000` iterations from `current = 3` with random seed `84735` for proposal standard deviations `s` equal to `0.01`, `0.8`, and `10`, summarizing `mean_mu`, `sd_mu`, `move_rate`, and `lag1_cor` by `s`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-7
+#| echo: false
+learnr2::question(
+  "Extend the Metropolis sampler to a symmetric Normal proposal with mean current and standard deviation s as in Exercises 7.11 and 7.12, where symmetry keeps the exact same acceptance formula alpha. Replace the code in that chunk so that mh_tour_normal runs 2,000 iterations from current = 3 with random seed 84735 for proposal standard deviations s equal to 0.01, 0.8, and 10, summarizing mean_mu, sd_mu, move_rate, and lag1_cor by s. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-7-answer
+#| echo: true
+mh_tour_normal <- function(N, s) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rnorm(1, mean = current, sd = s)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+map_dfr(c(0.01, 0.8, 10), function(s_val) {
+  set.seed(84735)
+  mh_tour_normal(N = 2000, s = s_val) |>
+    mutate(s = s_val)
+}) |>
+  summarize(
+    mean_mu = mean(mu),
+    sd_mu = sd(mu),
+    move_rate = mean(mu[-1] != mu[-n()]),
+    lag1_cor = cor(mu[-1], mu[-n()]),
+    .by = s
+  )
+```
+
+###
+
+Tuning `s = 0.8` near the posterior scale (`0.6`) achieves `move_rate = 0.638`, drops `lag1_cor` to `0.703`, and recovers `mean_mu = 4.01` (`sd_mu = 0.630`), whereas `s = 0.01` barely leaves its starting neighborhood (`mean_mu = 3.18`, `sd_mu = 0.202`) and `s = 10` moves on only `8.05%` of steps.
+
+### Exercise 8
+
+Generalize the single-step Uniform-proposal helper to `new_mh_iteration` taking `w`, `current`, prior mean `m`, and prior SD `s` under $\mu \sim \text{N}(m, s^2)$ as in Exercise 7.13. Replace the code in that chunk so that it evaluates `new_mh_iteration` from `current = 3` with random seed `84735` across the four combinations `(w = 1, m = 0, s = 10)`, `(w = 1, m = 20, s = 1)`, `(w = 0.1, m = 20, s = 1)`, and `(w = 0.1, m = -15, s = 10)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-8
+#| echo: false
+learnr2::question(
+  "Generalize the single-step Uniform-proposal helper to new_mh_iteration taking w, current, prior mean m, and prior SD s under a Normal(m, s^2) prior as in Exercise 7.13. Replace the code in that chunk so that it evaluates new_mh_iteration from current = 3 with random seed 84735 across the four combinations (w = 1, m = 0, s = 10), (w = 1, m = 20, s = 1), (w = 0.1, m = 20, s = 1), and (w = 0.1, m = -15, s = 10). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-8-answer
+#| echo: true
+new_mh_iteration <- function(w, current, m, s) {
+  proposal <- runif(1, min = current - w, max = current + w)
+  proposal_plaus <- dnorm(proposal, m, s) * dnorm(6.25, proposal, 0.75)
+  current_plaus <- dnorm(current, m, s) * dnorm(6.25, current, 0.75)
+  alpha <- min(1, proposal_plaus / current_plaus)
+  next_stop <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+  tibble(proposal = proposal, alpha = alpha, next_stop = next_stop)
+}
+
+tibble(
+  w = c(1, 1, 0.1, 0.1),
+  m = c(0, 20, 20, -15),
+  s = c(10, 1, 1, 10)
+) |>
+  pmap_dfr(function(w, m, s) {
+    set.seed(84735)
+    new_mh_iteration(w = w, current = 3, m = m, s = s) |>
+      mutate(w = w, m = m, s = s, .before = 1)
+  })
+```
+
+###
+
+Under random seed `84735`, every proposal steps upward from `3` (`3.50` for `w = 1` and `3.05` for `w = 0.1`), and because both the `Y = 6.25` likelihood (`sigma = 0.75`) and even the `m = -15, s = 10` diffuse prior allow the likelihood's steep upward slope at `3` to dominate, all four steps reach `alpha = 1`.
+
+### Exercise 9
+
+Visualize the Goldilocks trace plots from Section 7.4 (matching the top row of Figure 7.8). Replace the code in that chunk so that it simulates the three `5,000`-iteration Uniform-proposal tours (`w = 0.01` with random seed `84735`, `w = 1` with random seed `84735`, and `w = 100` with random seed `7`), orders the facets `"w = 0.01"`, `"w = 1"`, and `"w = 100"`, plots `mu` against `iteration` as a line chart, and adds a dashed horizontal line at the exact posterior mean `4`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-9
+#| echo: false
+learnr2::question(
+  "Visualize the Goldilocks trace plots from Section 7.4 (matching the top row of Figure 7.8). Replace the code in that chunk so that it simulates the three 5,000-iteration Uniform-proposal tours (w = 0.01 with random seed 84735, w = 1 with random seed 84735, and w = 100 with random seed 7), orders the facets \"w = 0.01\", \"w = 1\", and \"w = 100\", plots mu against iteration as a line chart, and adds a dashed horizontal line at the exact posterior mean 4. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-9-answer
+#| echo: true
+#| fig-alt: "Three side-by-side trace plots of mu over 5,000 iterations for Uniform half-widths w = 0.01, w = 1, and w = 100 with a dashed horizontal line at mu = 4. The w = 0.01 chain meanders slowly between 3.0 and 3.9, the w = 1 chain mixes briskly around 4 between 2 and 6, and the w = 100 chain shows long flat plateaus where rejected proposals keep mu stuck."
+mh_tour <- function(N, w) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- runif(1, min = current - w, max = current + w)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+set.seed(84735)
+sim_small <- mh_tour(N = 5000, w = 0.01) |> mutate(setting = "w = 0.01")
+set.seed(84735)
+sim_good <- mh_tour(N = 5000, w = 1) |> mutate(setting = "w = 1")
+set.seed(7)
+sim_large <- mh_tour(N = 5000, w = 100) |> mutate(setting = "w = 100")
+
+bind_rows(sim_small, sim_good, sim_large) |>
+  mutate(setting = factor(setting, levels = c("w = 0.01", "w = 1", "w = 100"))) |>
+  ggplot(aes(x = iteration, y = mu)) +
+  geom_line(linewidth = 0.3, color = "steelblue4") +
+  geom_hline(yintercept = 4, linetype = "dashed", color = "firebrick") +
+  facet_wrap(~ setting) +
+  labs(x = "Iteration", y = expression(mu)) +
+  theme_minimal()
+```
+
+###
+
+Trace plots diagnose tuning pathologies even when the true posterior is unknown: slow drift signals a proposal window that is too tight (`w = 0.01`), flat horizontal ledges signal excessive rejections from a window that is too wide (`w = 100`), and fuzzy caterpillar fluctuations around a stable band mark healthy mixing (`w = 1`).
+
+### Exercise 10
+
+Compare the corresponding posterior density approximations across those same three Goldilocks tours (matching the bottom row of Figure 7.8). Replace the code in that chunk so that it plots faceted density histograms (`bins = 25`, white borders) of `mu` for `"w = 0.01"`, `"w = 1"`, and `"w = 100"` and overlays the exact $\text{N}(4, 0.6^2)$ posterior density curve across `1.5` to `6.5`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-10
+#| echo: false
+learnr2::question(
+  "Compare the corresponding posterior density approximations across those same three Goldilocks tours (matching the bottom row of Figure 7.8). Replace the code in that chunk so that it plots faceted density histograms (bins = 25, white borders) of mu for \"w = 0.01\", \"w = 1\", and \"w = 100\" and overlays the exact Normal(4, 0.6^2) posterior density curve across 1.5 to 6.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-10-answer
+#| echo: true
+#| fig-alt: "Three faceted density histograms of 5,000 Metropolis draws of mu for w = 0.01, w = 1, and w = 100 overlaid with the bell-shaped Normal(4, 0.6^2) curve. Only w = 1 fills out the target curve smoothly, while w = 0.01 piles up narrowly below 4 and w = 100 produces jagged spikes from sticky iterations."
+mh_tour <- function(N, w) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- runif(1, min = current - w, max = current + w)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+set.seed(84735)
+sim_small <- mh_tour(N = 5000, w = 0.01) |> mutate(setting = "w = 0.01")
+set.seed(84735)
+sim_good <- mh_tour(N = 5000, w = 1) |> mutate(setting = "w = 1")
+set.seed(7)
+sim_large <- mh_tour(N = 5000, w = 100) |> mutate(setting = "w = 100")
+
+curve_df <- tibble(mu = seq(1.5, 6.5, length.out = 300), density = dnorm(mu, 4, 0.6))
+
+bind_rows(sim_small, sim_good, sim_large) |>
+  mutate(setting = factor(setting, levels = c("w = 0.01", "w = 1", "w = 100"))) |>
+  ggplot(aes(x = mu)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 25, fill = "slategray3", color = "white") +
+  geom_line(data = curve_df, aes(x = mu, y = density), color = "navy", linewidth = 0.9) +
+  coord_cartesian(xlim = c(1.5, 6.5)) +
+  facet_wrap(~ setting, scales = "free_y") +
+  labs(x = expression(mu), y = "Density") +
+  theme_minimal()
+```
+
+###
+
+In `5,000` finite steps, `w = 0.01` never reaches values above `3.9` and `w = 100` leaves spiky histogram bars at the ~`50` distinct locations visited, whereas `w = 1` matches the $\text{N}(4, 0.6^2)$ curve across its entire support.
+
+### Exercise 11
+
+Create a polished, publication-quality figure summarizing the well-tuned `5,000`-iteration Metropolis simulation (`w = 1`, random seed `84735`) alongside both the $\text{N}(0, 1^2)$ prior curve and the exact $\text{N}(4, 0.6^2)$ posterior curve across $\mu \in [-3, 7]$, with a vertical marker at observed $Y = 6.25$, clear legend labels, title, subtitle citing the chain summary, and caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-11
+#| echo: false
+learnr2::question(
+  "Create a polished, publication-quality figure summarizing the well-tuned 5,000-iteration Metropolis simulation (w = 1, random seed 84735) alongside both the Normal(0, 1^2) prior curve and the exact Normal(4, 0.6^2) posterior curve across mu from -3 to 7, with a vertical marker at observed Y = 6.25, clear legend labels, title, subtitle citing the chain summary, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-11-answer
+#| echo: true
+#| fig-alt: "Density histogram of 5,000 Metropolis draws centered near mu = 4.03 overlaid with the dashed Normal(0, 1^2) prior curve at 0, the solid Normal(4, 0.6^2) posterior curve at 4, and a vertical dotted line at the observed datum Y = 6.25. The simulated histogram aligns tightly with the exact Normal(4, 0.6^2) posterior compromise between prior mean 0 and data point 6.25."
+mh_tour <- function(N, w) {
+  current <- 3
+  mu <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- runif(1, min = current - w, max = current + w)
+    proposal_plaus <- dnorm(proposal, 0, 1) * dnorm(6.25, proposal, 0.75)
+    current_plaus <- dnorm(current, 0, 1) * dnorm(6.25, current, 0.75)
+    alpha <- min(1, proposal_plaus / current_plaus)
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    mu[i] <- current
+  }
+  tibble(iteration = seq_len(N), mu = mu)
+}
+
+set.seed(84735)
+mh_simulation_1 <- mh_tour(N = 5000, w = 1)
+
+curves_df <- tibble(mu = seq(-3, 7, length.out = 400)) |>
+  mutate(
+    `Prior N(0, 1^2)` = dnorm(mu, 0, 1),
+    `Exact Posterior N(4, 0.6^2)` = dnorm(mu, 4, 0.6)
+  ) |>
+  pivot_longer(-mu, names_to = "curve", values_to = "density")
+
+ggplot(mh_simulation_1, aes(x = mu)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    bins = 28,
+    fill = "#80b1d3",
+    color = "white",
+    alpha = 0.85
+  ) +
+  geom_line(
+    data = curves_df,
+    aes(x = mu, y = density, color = curve, linetype = curve),
+    linewidth = 1
+  ) +
+  geom_vline(xintercept = 6.25, linetype = "dotted", color = "gray30", linewidth = 0.8) +
+  annotate("text", x = 6.1, y = 0.58, label = "Observed Y = 6.25", hjust = 1, size = 3.4, color = "gray25") +
+  scale_color_manual(values = c("Exact Posterior N(4, 0.6^2)" = "#084594", "Prior N(0, 1^2)" = "#d95f02")) +
+  scale_linetype_manual(values = c("Exact Posterior N(4, 0.6^2)" = "solid", "Prior N(0, 1^2)" = "dashed")) +
+  coord_cartesian(xlim = c(-3, 7)) +
+  labs(
+    title = "Metropolis Tour Accurately Reconstructs the Normal-Normal Posterior",
+    subtitle = "5,000 Uniform(mu - 1, mu + 1) random-walk steps yield mean = 4.03, SD = 0.61 (exact: mean = 4, SD = 0.6)",
+    x = expression("Mean parameter " * mu),
+    y = "Density",
+    color = "Analytical Model",
+    linetype = "Analytical Model",
+    caption = "Source: Bayes Rules! Chapter 7 Normal-Normal simulation (seed = 84735)."
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "top")
+```
+
+###
+
+Evaluating only unnormalized prior-times-likelihood products inside a `w = 1` Uniform proposal neighborhood suffices to pull the chain from the $\text{N}(0, 1^2)$ prior toward $Y = 6.25$ in exact proportion to the $\text{N}(4, 0.6^2)$ posterior density.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` with a descriptive message such as:
+
+```default
+Complete Metropolis-Hastings Normal-Normal simulations and tuning plots
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: metropolis-hastings-and-proposal-tuning-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd with a descriptive message such as: Complete Metropolis-Hastings Normal-Normal simulations and tuning plots Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Complete Metropolis-Hastings Normal-Normal simulations and tuning plots
+8f1203b Load tidyverse and bayesrules in setup chunk
+2d77b10 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Symmetric proposals simplify the acceptance ratio because $q(\mu \mid \mu') / q(\mu' \mid \mu) = 1$, whereas bounded or skewed parameter spaces often call for asymmetric proposals where that Hastings correction factor becomes essential.
+
+## Independence Sampling and Detailed Balance
+
+Sections 7.5 through 7.7 generalize Metropolis-Hastings to asymmetric proposals $q(\theta' \mid \theta) \neq q(\theta \mid \theta')$ and to *independence sampling*, where candidates come from a fixed proposal density $q(\theta')$ with acceptance probability $\alpha = \min\{1, [f(\theta') L(\theta' \mid y) / f(\theta) L(\theta \mid y)] \cdot [q(\theta) / q(\theta')]\}$. Here we apply independence sampling to Beta-Binomial and Gamma-Poisson models and verify detailed balance numerically.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that summarizes Section 7.5's exact conjugate Beta-Binomial model with a $\text{Beta}(2, 3)$ prior and $Y = 1$ success in $n = 2$ Binomial trials. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that summarizes Section 7.5's exact conjugate Beta-Binomial model with a Beta(2, 3) prior and Y = 1 success in n = 2 Binomial trials. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-1-answer
+#| echo: true
+summarize_beta_binomial(alpha = 2, beta = 3, y = 1, n = 2)
+```
+
+###
+
+Observing `1` success in `2` trials shifts the $\text{Beta}(2, 3)$ prior (`mean = 0.400`, `sd = 0.200`) to a $\text{Beta}(3, 4)$ posterior (`mean = 0.429`, `mode = 0.400`, `sd = 0.175`) supported strictly on $[0, 1]$.
+
+### Exercise 2
+
+Walk through one Beta-Binomial independence-sampler iteration from `current_pi = 0.5` using an asymmetric $\text{Beta}(1, 2)$ proposal with random seed `84735`. Replace the code in that chunk so that it draws `proposal_pi`, evaluates both unnormalized posteriors and proposal densities `current_q` and `proposal_q`, computes both `naive_ratio` (ignoring $q(\pi) / q(\pi')$) and the full Hastings acceptance probability `alpha_ind`, draws `next_pi`, and displays all seven values. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-2
+#| echo: false
+learnr2::question(
+  "Walk through one Beta-Binomial independence-sampler iteration from current_pi = 0.5 using an asymmetric Beta(1, 2) proposal with random seed 84735. Replace the code in that chunk so that it draws proposal_pi, evaluates both unnormalized posteriors and proposal densities current_q and proposal_q, computes both naive_ratio (ignoring the proposal ratio) and the full Hastings acceptance probability alpha_ind, draws next_pi, and displays all seven values. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-2-answer
+#| echo: true
+set.seed(84735)
+current_pi <- 0.5
+proposal_pi <- rbeta(1, 1, 2)
+proposal_plaus <- dbeta(proposal_pi, 2, 3) * dbinom(1, 2, proposal_pi)
+current_plaus <- dbeta(current_pi, 2, 3) * dbinom(1, 2, current_pi)
+proposal_q <- dbeta(proposal_pi, 1, 2)
+current_q <- dbeta(current_pi, 1, 2)
+naive_ratio <- min(1, proposal_plaus / current_plaus)
+alpha_ind <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+next_pi <- sample(c(proposal_pi, current_pi), size = 1, prob = c(alpha_ind, 1 - alpha_ind))
+
+tibble(current_pi, proposal_pi, current_q, proposal_q, naive_ratio, alpha_ind, next_pi)
+```
+
+###
+
+Because $\text{Beta}(1, 2)$ proposes `proposal_pi = 0.144` `1.71` times as densely as `current_pi = 0.5` (`proposal_q = 1.71` versus `current_q = 1.00`), the Hastings factor `current_q / proposal_q` penalizes that over-proposed region, lowering acceptance from `naive_ratio = 0.418` to `alpha_ind = 0.244`.
+
+### Exercise 3
+
+Solve Exercise 7.7 by computing the general Metropolis-Hastings acceptance probability $\alpha$ when moving from $\lambda = 2$ to $\lambda' = 2.1$ across all four model pairs: (a) unnormalized posterior $\lambda^{-2}$ with $\text{N}(\lambda, 1^2)$ proposal, (b) $e^{\lambda}$ with $\text{N}(\lambda, 0.2^2)$ proposal, (c) $e^{-10\lambda}$ with $\text{Unif}(\lambda - 0.5, \lambda + 0.5)$ proposal, and (d) $e^{-\lambda^4}$ with asymmetric $\text{Exp}(\lambda)$ proposal where the rate equals the conditioning state. Replace the code in that chunk so that it returns `case`, `plaus_ratio`, `q_ratio`, and `alpha`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-3
+#| echo: false
+learnr2::question(
+  "Solve Exercise 7.7 by computing the general Metropolis-Hastings acceptance probability alpha when moving from lambda = 2 to lambda_prime = 2.1 across all four model pairs: (a) unnormalized posterior lambda^-2 with Normal(lambda, 1^2) proposal, (b) exp(lambda) with Normal(lambda, 0.2^2) proposal, (c) exp(-10 * lambda) with Uniform(lambda - 0.5, lambda + 0.5) proposal, and (d) exp(-lambda^4) with asymmetric Exponential(lambda) proposal where the rate equals the conditioning state. Replace the code in that chunk so that it returns case, plaus_ratio, q_ratio, and alpha. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-3-answer
+#| echo: true
+lam <- 2.0
+lam_p <- 2.1
+
+tibble(
+  case = c(
+    "a: lam^-2, N(lam, 1^2)",
+    "b: exp(lam), N(lam, 0.2^2)",
+    "c: exp(-10*lam), Unif(lam +- 0.5)",
+    "d: exp(-lam^4), Exp(lam)"
+  ),
+  plaus_ratio = c(
+    (lam_p^-2) / (lam^-2),
+    exp(lam_p) / exp(lam),
+    exp(-10 * lam_p) / exp(-10 * lam),
+    exp(-lam_p^4) / exp(-lam^4)
+  ),
+  q_ratio = c(
+    dnorm(lam, lam_p, 1) / dnorm(lam_p, lam, 1),
+    dnorm(lam, lam_p, 0.2) / dnorm(lam_p, lam, 0.2),
+    dunif(lam, lam_p - 0.5, lam_p + 0.5) / dunif(lam_p, lam - 0.5, lam + 0.5),
+    dexp(lam, rate = lam_p) / dexp(lam_p, rate = lam)
+  )
+) |>
+  mutate(alpha = pmin(1, plaus_ratio * q_ratio))
+```
+
+###
+
+Cases (a), (b), and (c) have symmetric proposals (`q_ratio = 1`), with case (b) reaching `alpha = 1` because $e^{2.1} > e^{2.0}$, whereas case (d)'s state-dependent Exponential proposal yields `q_ratio = 1.05` and nudges `alpha` from `0.0318` to `0.0334`.
+
+### Exercise 4
+
+Implement Section 7.5's `betabin_tour` initializing at `current = 0.5` for a $\text{Beta}(a, b)$ independence proposal, and simulate `5,000` steps under `a = 1, b = 1` with random seed `84735`. Replace the code in that chunk so that it computes `mean_pi`, `sd_pi`, `move_rate`, `q025`, and `q975` alongside exact $\text{Beta}(3, 4)$ quantiles `exact_q025` and `exact_q975`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-4
+#| echo: false
+learnr2::question(
+  "Implement Section 7.5's betabin_tour initializing at current = 0.5 for a Beta(a, b) independence proposal, and simulate 5,000 steps under a = 1, b = 1 with random seed 84735. Replace the code in that chunk so that it computes mean_pi, sd_pi, move_rate, q025, and q975 alongside exact Beta(3, 4) quantiles exact_q025 and exact_q975. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-4-answer
+#| echo: true
+betabin_tour <- function(N, a, b) {
+  current <- 0.5
+  pi_vals <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rbeta(1, a, b)
+    proposal_plaus <- dbeta(proposal, 2, 3) * dbinom(1, 2, proposal)
+    proposal_q <- dbeta(proposal, a, b)
+    current_plaus <- dbeta(current, 2, 3) * dbinom(1, 2, current)
+    current_q <- dbeta(current, a, b)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    pi_vals[i] <- current
+  }
+  tibble(iteration = seq_len(N), pi = pi_vals)
+}
+
+set.seed(84735)
+betabin_tour(N = 5000, a = 1, b = 1) |>
+  summarize(
+    mean_pi = mean(pi),
+    sd_pi = sd(pi),
+    move_rate = mean(pi[-1] != pi[-n()]),
+    q025 = quantile(pi, 0.025),
+    q975 = quantile(pi, 0.975),
+    exact_q025 = qbeta(0.025, 3, 4),
+    exact_q975 = qbeta(0.975, 3, 4)
+  )
+```
+
+###
+
+Drawing independent uniform candidates on $[0, 1]$ (`a = 1, b = 1`) moves on `57.5%` of iterations and reproduces the exact $\text{Beta}(3, 4)$ posterior to three decimal places (`mean_pi = 0.427`, `sd_pi = 0.175`, 95% interval `0.119` to `0.775` vs exact `0.118` to `0.777`).
+
+### Exercise 5
+
+Compare three fixed $\text{Beta}(a, b)$ independence proposals over `5,000` iterations with random seed `84735`: flat `Beta(1, 1)`, prior-matched `Beta(2, 3)`, and mismatched `Beta(15, 2)` concentrated near `1`. Replace the code in that chunk so that it runs `betabin_tour` for each specification and summarizes `mean_pi`, `sd_pi`, `move_rate`, and `lag1_cor` by `proposal_model`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-5
+#| echo: false
+learnr2::question(
+  "Compare three fixed Beta(a, b) independence proposals over 5,000 iterations with random seed 84735: flat Beta(1, 1), prior-matched Beta(2, 3), and mismatched Beta(15, 2) concentrated near 1. Replace the code in that chunk so that it runs betabin_tour for each specification and summarizes mean_pi, sd_pi, move_rate, and lag1_cor by proposal_model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-5-answer
+#| echo: true
+betabin_tour <- function(N, a, b) {
+  current <- 0.5
+  pi_vals <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rbeta(1, a, b)
+    proposal_plaus <- dbeta(proposal, 2, 3) * dbinom(1, 2, proposal)
+    proposal_q <- dbeta(proposal, a, b)
+    current_plaus <- dbeta(current, 2, 3) * dbinom(1, 2, current)
+    current_q <- dbeta(current, a, b)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    pi_vals[i] <- current
+  }
+  tibble(iteration = seq_len(N), pi = pi_vals)
+}
+
+tibble(
+  proposal_model = c("Beta(1, 1)", "Beta(2, 3)", "Beta(15, 2)"),
+  a = c(1, 2, 15),
+  b = c(1, 3, 2)
+) |>
+  pmap_dfr(function(proposal_model, a, b) {
+    set.seed(84735)
+    betabin_tour(N = 5000, a = a, b = b) |>
+      mutate(proposal_model = proposal_model)
+  }) |>
+  summarize(
+    mean_pi = mean(pi),
+    sd_pi = sd(pi),
+    move_rate = mean(pi[-1] != pi[-n()]),
+    lag1_cor = cor(pi[-1], pi[-n()]),
+    .by = proposal_model
+  )
+```
+
+###
+
+Matching the proposal closely to the target (`Beta(2, 3)`) boosts acceptance to `85.7%` and slashes `lag1_cor` to `0.115` (`mean_pi = 0.429`), whereas `Beta(15, 2)` starved of low-$\pi$ draws moves only `5.78%` of the time (`lag1_cor = 0.980`) and severely distorts `mean_pi` upward to `0.618`.
+
+### Exercise 6
+
+Verify Section 7.6's detailed balance equation $P(\pi \to \pi') / P(\pi' \to \pi) = f(\pi' \mid y) / f(\pi \mid y)$ numerically on the Beta-Binomial independence sampler ($\text{Beta}(2, 3)$ prior, $Y = 1$ of $2$, $\text{Beta}(1, 2)$ proposal) across state pairs `(0.3, 0.5)`, `(0.2, 0.7)`, and `(0.4, 0.8)`. Replace the code in that chunk so that it computes forward acceptance `alpha_forward`, transition density ratio `transition_ratio`, exact $\text{Beta}(3, 4)$ `posterior_ratio`, and their absolute discrepancy `abs_diff`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-6
+#| echo: false
+learnr2::question(
+  "Verify Section 7.6's detailed balance equation numerically on the Beta-Binomial independence sampler (Beta(2, 3) prior, Y = 1 of 2, Beta(1, 2) proposal) across state pairs (0.3, 0.5), (0.2, 0.7), and (0.4, 0.8). Replace the code in that chunk so that it computes forward acceptance alpha_forward, transition density ratio transition_ratio, exact Beta(3, 4) posterior_ratio, and their absolute discrepancy abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-6-answer
+#| echo: true
+tibble(
+  pi_curr = c(0.3, 0.2, 0.4),
+  pi_prop = c(0.5, 0.7, 0.8)
+) |>
+  mutate(
+    unnorm_curr = dbeta(pi_curr, 2, 3) * dbinom(1, 2, pi_curr),
+    unnorm_prop = dbeta(pi_prop, 2, 3) * dbinom(1, 2, pi_prop),
+    q_curr = dbeta(pi_curr, 1, 2),
+    q_prop = dbeta(pi_prop, 1, 2),
+    alpha_forward = pmin(1, (unnorm_prop / unnorm_curr) * (q_curr / q_prop)),
+    alpha_backward = pmin(1, (unnorm_curr / unnorm_prop) * (q_prop / q_curr)),
+    transition_ratio = (q_prop * alpha_forward) / (q_curr * alpha_backward),
+    posterior_ratio = dbeta(pi_prop, 3, 4) / dbeta(pi_curr, 3, 4),
+    abs_diff = abs(transition_ratio - posterior_ratio)
+  ) |>
+  select(pi_curr, pi_prop, alpha_forward, transition_ratio, posterior_ratio, abs_diff)
+```
+
+###
+
+Whether `alpha_forward` hits `1` (`1.01` and `0.646` posterior ratios) or stays fractional (`0.444` at `0.4 -> 0.8`), the proposal densities cancel algebraically so `transition_ratio` matches `posterior_ratio` (`1.01`, `0.646`, `0.148`) to floating-point precision (`abs_diff < 1e-15`).
+
+### Exercise 7
+
+Turn to Exercise 7.14's Gamma-Poisson model, where Poisson rate $\lambda > 0$ has a $\text{Gamma}(1, 0.1)$ prior and a single count $Y = 4$ is observed. Replace the code in that chunk so that it computes the exact conjugate Gamma-Poisson prior and posterior summary. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-7
+#| echo: false
+learnr2::question(
+  "Turn to Exercise 7.14's Gamma-Poisson model, where Poisson rate lambda > 0 has a Gamma(1, 0.1) prior and a single count Y = 4 is observed. Replace the code in that chunk so that it computes the exact conjugate Gamma-Poisson prior and posterior summary. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-7-answer
+#| echo: true
+summarize_gamma_poisson(shape = 1, rate = 0.1, sum_y = 4, n = 1)
+```
+
+###
+
+Updating the diffuse $\text{Gamma}(1, 0.1)$ prior (`mean = 10`, `sd = 10`) with $Y = 4$ yields an exact $\text{Gamma}(5, 1.1)$ posterior (`mean = 4.55`, `mode = 3.64`, `sd = 2.03`), and because $\lambda$ ranges over $(0, \infty)$, an Exponential proposal matches its positive support cleanly.
+
+### Exercise 8
+
+Build a `5,000`-iteration Exponential independence sampler `gp_tour` starting at `current = 4` for Exercise 7.14, and compare three Exponential proposal rates `r` (`0.2`, `1`, and `2`) with random seed `84735`. Replace the code in that chunk so that it summarizes `mean_lam`, `sd_lam`, `move_rate`, `q025`, and `q975` for each `rate`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-8
+#| echo: false
+learnr2::question(
+  "Build a 5,000-iteration Exponential independence sampler gp_tour starting at current = 4 for Exercise 7.14, and compare three Exponential proposal rates r (0.2, 1, and 2) with random seed 84735. Replace the code in that chunk so that it summarizes mean_lam, sd_lam, move_rate, q025, and q975 for each rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-8-answer
+#| echo: true
+gp_tour <- function(N, r) {
+  current <- 4
+  lam <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rexp(1, rate = r)
+    proposal_plaus <- dgamma(proposal, shape = 1, rate = 0.1) * dpois(4, lambda = proposal)
+    current_plaus <- dgamma(current, shape = 1, rate = 0.1) * dpois(4, lambda = current)
+    proposal_q <- dexp(proposal, rate = r)
+    current_q <- dexp(current, rate = r)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    lam[i] <- current
+  }
+  tibble(iteration = seq_len(N), lambda = lam)
+}
+
+map_dfr(c(0.2, 1, 2), function(r_val) {
+  set.seed(84735)
+  gp_tour(N = 5000, r = r_val) |>
+    mutate(rate = r_val)
+}) |>
+  summarize(
+    mean_lam = mean(lambda),
+    sd_lam = sd(lambda),
+    move_rate = mean(lambda[-1] != lambda[-n()]),
+    q025 = quantile(lambda, 0.025),
+    q975 = quantile(lambda, 0.975),
+    .by = rate
+  )
+```
+
+###
+
+An Exponential proposal with `rate = 0.2` (proposal mean `5`, slightly broader than the $\text{Gamma}(5, 1.1)$ target) moves on `50.8%` of iterations and recovers `mean_lam = 4.50`, `sd_lam = 1.99`, and `(1.48, 9.04)` versus exact `(1.48, 9.31)`, whereas `rate = 2` (proposal mean `0.5`) starves the upper tail (`mean_lam = 2.93`, `move_rate = 0.0288`).
+
+### Exercise 9
+
+Plot faceted trace plots (`iteration` on x, `pi` on y) comparing the `5,000`-iteration `Beta(1, 1)` and `Beta(15, 2)` Beta-Binomial independence-sampler tours under random seed `84735`, with a dashed horizontal reference line at the exact $\text{Beta}(3, 4)$ posterior mean `3 / 7`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-9
+#| echo: false
+learnr2::question(
+  "Plot faceted trace plots (iteration on x, pi on y) comparing the 5,000-iteration Beta(1, 1) and Beta(15, 2) Beta-Binomial independence-sampler tours under random seed 84735, with a dashed horizontal reference line at the exact Beta(3, 4) posterior mean 3 / 7. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-9-answer
+#| echo: true
+#| fig-alt: "Two side-by-side trace plots of pi across 5,000 iterations for Beta(1, 1) and Beta(15, 2) independence proposals with a dashed line at 0.429. Beta(1, 1) bounces densely across 0.05 to 0.90 around 0.429, while Beta(15, 2) freezes on long horizontal plateaus whenever it visits values near 0.4 or 0.5."
+betabin_tour <- function(N, a, b) {
+  current <- 0.5
+  pi_vals <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rbeta(1, a, b)
+    proposal_plaus <- dbeta(proposal, 2, 3) * dbinom(1, 2, proposal)
+    proposal_q <- dbeta(proposal, a, b)
+    current_plaus <- dbeta(current, 2, 3) * dbinom(1, 2, current)
+    current_q <- dbeta(current, a, b)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    pi_vals[i] <- current
+  }
+  tibble(iteration = seq_len(N), pi = pi_vals)
+}
+
+set.seed(84735)
+b11 <- betabin_tour(N = 5000, a = 1, b = 1) |> mutate(proposal_model = "Beta(1, 1)")
+set.seed(84735)
+b152 <- betabin_tour(N = 5000, a = 15, b = 2) |> mutate(proposal_model = "Beta(15, 2)")
+
+bind_rows(b11, b152) |>
+  ggplot(aes(x = iteration, y = pi)) +
+  geom_line(linewidth = 0.3, color = "darkcyan") +
+  geom_hline(yintercept = 3 / 7, linetype = "dashed", color = "firebrick") +
+  facet_wrap(~ proposal_model) +
+  labs(x = "Iteration", y = expression(pi)) +
+  theme_minimal()
+```
+
+###
+
+An independence sampler whose proposal has thinner tails than the posterior (`Beta(15, 2)` near $\pi < 0.5$) suffers sticky multi-hundred-step plateaus whenever a rare draw lands in high-plausibility, low-$q(\pi)$ territory, because `q(current)` in the denominator is tiny.
+
+### Exercise 10
+
+Complete Exercise 7.14(d) by plotting a density histogram (`bins = 25`, white borders) of the `5,000`-iteration Gamma-Poisson independence tour with Exponential proposal rate `0.2` (random seed `84735`) overlaid with the exact $\text{Gamma}(5, 1.1)$ posterior density curve across `0` to `14`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-10
+#| echo: false
+learnr2::question(
+  "Complete Exercise 7.14(d) by plotting a density histogram (bins = 25, white borders) of the 5,000-iteration Gamma-Poisson independence tour with Exponential proposal rate 0.2 (random seed 84735) overlaid with the exact Gamma(5, 1.1) posterior density curve across 0 to 14. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-10-answer
+#| echo: true
+#| fig-alt: "Density histogram of 5,000 Exponential(0.2) independence-sampler draws of Poisson rate lambda from 0 to 14 overlaid with the right-skewed Gamma(5, 1.1) posterior curve peaking near 3.64. The histogram bars track both the rising peak and right tail of the exact Gamma(5, 1.1) density closely."
+gp_tour <- function(N, r) {
+  current <- 4
+  lam <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rexp(1, rate = r)
+    proposal_plaus <- dgamma(proposal, shape = 1, rate = 0.1) * dpois(4, lambda = proposal)
+    current_plaus <- dgamma(current, shape = 1, rate = 0.1) * dpois(4, lambda = current)
+    proposal_q <- dexp(proposal, rate = r)
+    current_q <- dexp(current, rate = r)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    lam[i] <- current
+  }
+  tibble(iteration = seq_len(N), lambda = lam)
+}
+
+set.seed(84735)
+gp_sim <- gp_tour(N = 5000, r = 0.2)
+gp_curve <- tibble(lambda = seq(0, 14, length.out = 300), density = dgamma(lambda, shape = 5, rate = 1.1))
+
+ggplot(gp_sim, aes(x = lambda)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 25, fill = "darkseagreen3", color = "white") +
+  geom_line(data = gp_curve, aes(x = lambda, y = density), color = "darkgreen", linewidth = 1) +
+  coord_cartesian(xlim = c(0, 14)) +
+  labs(x = expression(lambda), y = "Density") +
+  theme_minimal()
+```
+
+###
+
+Because Exponential(`0.2`) covers $(0, \infty)$ with heavier right-tail mass than $\text{Gamma}(5, 1.1)$, the Hastings ratio cleanly trims excess tail proposals without ever starving the sampler of plausible $\lambda$ values between `1` and `11`.
+
+### Exercise 11
+
+Build a polished, publication-quality faceted density plot comparing all three `5,000`-iteration Beta-Binomial independence samplers (`Beta(1, 1)`, `Beta(2, 3)`, and `Beta(15, 2)` under random seed `84735`) against the overlaid exact $\text{Beta}(3, 4)$ posterior curve across $\pi \in [0, 1]$, complete with informative facet titles, axis labels, title, subtitle, and caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-11
+#| echo: false
+learnr2::question(
+  "Build a polished, publication-quality faceted density plot comparing all three 5,000-iteration Beta-Binomial independence samplers (Beta(1, 1), Beta(2, 3), and Beta(15, 2) under random seed 84735) against the overlaid exact Beta(3, 4) posterior curve across pi from 0 to 1, complete with informative facet titles, axis labels, title, subtitle, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-11-answer
+#| echo: true
+#| fig-alt: "Three faceted density histograms of 5,000 Beta-Binomial independence-sampler draws for Beta(1, 1), Beta(2, 3), and Beta(15, 2) proposals overlaid with the exact Beta(3, 4) curve peaking at pi = 0.40. Beta(1, 1) and Beta(2, 3) closely trace the Beta(3, 4) curve, while Beta(15, 2) misses the lower half of the distribution and piles into sharp spikes above 0.5."
+betabin_tour <- function(N, a, b) {
+  current <- 0.5
+  pi_vals <- numeric(N)
+  for (i in seq_len(N)) {
+    proposal <- rbeta(1, a, b)
+    proposal_plaus <- dbeta(proposal, 2, 3) * dbinom(1, 2, proposal)
+    proposal_q <- dbeta(proposal, a, b)
+    current_plaus <- dbeta(current, 2, 3) * dbinom(1, 2, current)
+    current_q <- dbeta(current, a, b)
+    alpha <- min(1, (proposal_plaus / current_plaus) * (current_q / proposal_q))
+    current <- sample(c(proposal, current), size = 1, prob = c(alpha, 1 - alpha))
+    pi_vals[i] <- current
+  }
+  tibble(iteration = seq_len(N), pi = pi_vals)
+}
+
+prop_grid <- tibble(
+  panel = c(
+    "Beta(1, 1): Flat Proposal (57.5% moves)",
+    "Beta(2, 3): Prior Proposal (85.7% moves)",
+    "Beta(15, 2): Skewed Proposal (5.8% moves)"
+  ),
+  a = c(1, 2, 15),
+  b = c(1, 3, 2)
+)
+
+sim_all <- pmap_dfr(prop_grid, function(panel, a, b) {
+  set.seed(84735)
+  betabin_tour(N = 5000, a = a, b = b) |>
+    mutate(panel = factor(panel, levels = prop_grid$panel))
+})
+
+beta_curve <- tibble(pi = seq(0, 1, length.out = 300), density = dbeta(pi, 3, 4))
+
+ggplot(sim_all, aes(x = pi)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    bins = 24,
+    fill = "#6baed6",
+    color = "white",
+    boundary = 0
+  ) +
+  geom_line(data = beta_curve, aes(x = pi, y = density), color = "#08306b", linewidth = 1) +
+  facet_wrap(~ panel, scales = "free_y") +
+  scale_x_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.25)) +
+  labs(
+    title = "Proposal Support Coverage Governs Independence-Sampler Accuracy",
+    subtitle = "5,000 Metropolis-Hastings draws targeting Beta(3, 4) posterior (dark curve, exact mean = 0.429)",
+    x = expression("Success probability " * pi),
+    y = "Density",
+    caption = "Source: Bayes Rules! Chapter 7 Beta-Binomial independence sampler (Y = 1 of n = 2, seed = 84735)."
+  ) +
+  theme_minimal(base_size = 11)
+```
+
+###
+
+As parameter dimension grows in regression and hierarchical models, hand-tuning random-walk or independence proposals across dozens of parameters becomes impractical—motivating Hamiltonian Monte Carlo in **rstan** and **rstanarm**, which uses posterior gradients to propose distant, high-acceptance moves automatically.
+
+### Exercise 12
+
+Commit your finished Beta-Binomial and Gamma-Poisson independence-sampling work with a message such as:
+
+```default
+Add independence samplers, detailed balance check, and Gamma-Poisson tour
+```
+
+Push to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: independence-sampling-and-detailed-balance-12
+#| echo: false
+learnr2::question(
+  "Commit your finished Beta-Binomial and Gamma-Poisson independence-sampling work with a message such as: Add independence samplers, detailed balance check, and Gamma-Poisson tour Push to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f3b82d1 Add independence samplers, detailed balance check, and Gamma-Poisson tour
+a4c91e2 Complete Metropolis-Hastings Normal-Normal simulations and tuning plots
+8f1203b Load tidyverse and bayesrules in setup chunk
+```
+
+###
+
+Every valid MCMC sampler relies on the same detailed balance guarantee you verified above, ensuring that long-run visit frequencies match relative posterior densities without ever computing the normalizing integral $f(y)$.
+
+## Summary
+
+This tutorial covered [Chapter 7: MCMC under the Hood](https://www.bayesrulesbook.com/chapter-7.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to construct symmetric random-walk Metropolis chains and asymmetric independence samplers from scratch using unnormalized prior-times-likelihood evaluations, how proposal scale creates the Goldilocks trade-off between tiny correlated steps and sticky rejections, and why the Hastings proposal ratio preserves detailed balance.
+
+To see how Hamiltonian Monte Carlo uses gradient physics to overcome random-walk tuning bottlenecks in high-dimensional models, read the [Stan Reference Manual chapter on MCMC Sampling](https://mc-stan.org/docs/reference-manual/mcmc.html) and Michael Betancourt's [*A Conceptual Introduction to Hamiltonian Monte Carlo*](https://arxiv.org/abs/1701.02434), or explore Steve Brooks, Andrew Gelman, Galin Jones, and Xiao-Li Meng's [*Handbook of Markov Chain Monte Carlo*](https://www.mcmchandbook.net/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/mcmc-under-the-hood/blob/main/analysis.qmd`.
+
+###
+
+Keeping simulation seeds, helper definitions, and diagnostic trace plots together in version-controlled Quarto source makes computational Bayesian experiments completely reproducible.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/mcmc-under-the-hood/`.
+
+###
+
+With a concrete grasp of how proposals, acceptance probabilities, and tuning govern Markov chains under the hood, you are ready to use precompiled Hamiltonian Monte Carlo samplers for posterior inference, prediction, and regression in the chapters ahead.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "mcmc-under-the-hood")
+```

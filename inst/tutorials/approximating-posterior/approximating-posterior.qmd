@@ -1,0 +1,1315 @@
+---
+title: "Approximating the Posterior"
+subtitle: "Grid approximation, Markov chain Monte Carlo simulation, and convergence diagnostics for Bayesian posteriors."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 6
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(janitor)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 6: Approximating the Posterior](https://www.bayesrulesbook.com/chapter-6.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to approximate posterior distributions on discrete parameter grids, simulate dependent posterior draws with Markov chain Monte Carlo (MCMC), and evaluate chain quality using trace plots, parallel-chain overlays, autocorrelation, effective sample size ratios, and R-hat.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `approximating-posterior`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Approximating the Posterior"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named approximating-posterior. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Approximating the Posterior\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+When a Bayesian model depends on a vector of parameters $\theta = (\theta_1, \theta_2, \ldots, \theta_k)$, the normalizing constant $f(y) = \int \cdots \int f(\theta) L(\theta \mid y)\, d\theta$ often has no closed-form integral. Simulation approximates $f(\theta \mid y)$ with a large sample $\{\theta^{(1)}, \theta^{(2)}, \ldots, \theta^{(N)}\}$ whose empirical distribution mirrors the posterior.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[janitor](https://sfirke.github.io/janitor/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, janitor, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(janitor)
+library(scales)
+```
+
+###
+
+Testing posterior simulation on conjugate Beta-Binomial, Gamma-Poisson, and Normal-Normal models from **bayesrules** lets us benchmark approximated draws directly against exact analytical posteriors before moving to non-conjugate regression models.
+
+## Grid approximation for conjugate posteriors
+
+Grid approximation evaluates the prior $f(\theta)$ and likelihood $L(\theta \mid y)$ at a finite set of parameter values, normalizes their product $f(\theta) L(\theta \mid y)$ to sum to `1`, and draws weighted random samples from that discrete distribution. This section applies grid approximation to Beta-Binomial, Gamma-Poisson, and Normal-Normal models and measures why multi-parameter grids hit the curse of dimensionality.
+
+### Exercise 1
+
+Consider Section 6.1.1's Beta-Binomial model where $Y \mid \pi \sim \text{Bin}(10, \pi)$ with prior $\pi \sim \text{Beta}(2, 2)$ and observed count $Y = 9$ successes in $10$ trials. Add a chunk to `analysis.qmd` that creates a coarse 6-point grid `pi_grid` from `0` to `1` in steps of `0.2`, evaluates `prior`, `likelihood`, `unnormalized = likelihood * prior`, and normalized `posterior` (dividing `unnormalized` by its total across the grid), and rounds all columns to 4 decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-1
+#| echo: false
+learnr2::question(
+  "Consider Section 6.1.1's Beta-Binomial model where Y | pi ~ Bin(10, pi) with prior pi ~ Beta(2, 2) and observed count Y = 9 successes in 10 trials. Add a chunk to analysis.qmd that creates a coarse 6-point grid pi_grid from 0 to 1 in steps of 0.2, evaluates prior, likelihood, unnormalized = likelihood * prior, and normalized posterior (dividing unnormalized by its total across the grid), and rounds all columns to 4 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-1-answer
+#| echo: true
+tibble(pi_grid = seq(0, 1, length.out = 6)) |>
+  mutate(
+    prior = dbeta(pi_grid, 2, 2),
+    likelihood = dbinom(9, 10, pi_grid),
+    unnormalized = likelihood * prior,
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  mutate(across(everything(), \(x) round(x, 4)))
+```
+
+###
+
+Dividing each unnormalized product by their sum (`0.3183`) concentrates `0.8100` of the discrete posterior mass at `pi_grid = 0.8`, `0.1820` at `0.6`, and `0.0071` at `0.4`, while assigning exact zero probability to `0`, `0.2`, and `1`.
+
+### Exercise 2
+
+Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` independent samples with replacement from the 6-point Beta-Binomial grid weighted by `posterior`, and tabulates the counts and proportions of sampled `pi_grid` values with a bottom total row using **janitor**. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 84735, it draws 10,000 independent samples with replacement from the 6-point Beta-Binomial grid weighted by posterior, and tabulates the counts and proportions of sampled pi_grid values with a bottom total row using janitor. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-2-answer
+#| echo: true
+set.seed(84735)
+tibble(pi_grid = seq(0, 1, length.out = 6)) |>
+  mutate(
+    prior = dbeta(pi_grid, 2, 2),
+    likelihood = dbinom(9, 10, pi_grid),
+    unnormalized = likelihood * prior,
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  tabyl(pi_grid) |>
+  adorn_totals("row")
+```
+
+###
+
+Out of `10,000` draws, `8,046` (`80.46%`) land on `0.8`, `1,885` (`18.85%`) land on `0.6`, and `69` (`0.69%`) land on `0.4`. Because a 6-point grid omits every value above `0.8` except `1.0`, zero draws ever visit the upper tail between `0.81` and `0.99`.
+
+### Exercise 3
+
+Refine the grid from 6 points to `101` equally spaced `pi_grid` values from `0` to `1` (`0, 0.01, ..., 1`) for the same $Y = 9$ of $10$ Beta-Binomial model with $\pi \sim \text{Beta}(2, 2)$. Replace the code in that chunk so that it computes `prior`, `likelihood`, `unnormalized`, and `posterior`, sorts in descending order of `posterior`, and displays the top 5 grid points. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-3
+#| echo: false
+learnr2::question(
+  "Refine the grid from 6 points to 101 equally spaced pi_grid values from 0 to 1 (0, 0.01, ..., 1) for the same Y = 9 of 10 Beta-Binomial model with pi ~ Beta(2, 2). Replace the code in that chunk so that it computes prior, likelihood, unnormalized, and posterior, sorts in descending order of posterior, and displays the top 5 grid points. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-3-answer
+#| echo: true
+tibble(pi_grid = seq(0, 1, length.out = 101)) |>
+  mutate(
+    prior = dbeta(pi_grid, 2, 2),
+    likelihood = dbinom(9, 10, pi_grid),
+    unnormalized = likelihood * prior,
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  arrange(desc(posterior)) |>
+  slice_head(n = 5)
+```
+
+###
+
+On the 101-point grid, the discretized posterior peaks at `pi_grid = 0.83` (`posterior = 0.0385`), matching the exact $\text{Beta}(11, 3)$ mode $(11 - 1) / (11 + 3 - 2) = 10 / 12 = 0.8333$ that the 6-point grid skipped completely.
+
+### Exercise 4
+
+Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` weighted samples with replacement from the 101-point Beta-Binomial grid and compares their empirical `mean`, `sd`, 5th percentile `q05`, and 95th percentile `q95` in a two-row table against the exact $\text{Beta}(11, 3)$ posterior. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 84735, it draws 10,000 weighted samples with replacement from the 101-point Beta-Binomial grid and compares their empirical mean, sd, 5th percentile q05, and 95th percentile q95 in a two-row table against the exact Beta(11, 3) posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-4-answer
+#| echo: true
+set.seed(84735)
+tibble(pi_grid = seq(0, 1, length.out = 101)) |>
+  mutate(
+    unnormalized = dbinom(9, 10, pi_grid) * dbeta(pi_grid, 2, 2),
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  summarize(
+    method = "101-point grid sample",
+    mean = mean(pi_grid),
+    sd = sd(pi_grid),
+    q05 = quantile(pi_grid, 0.05),
+    q95 = quantile(pi_grid, 0.95)
+  ) |>
+  bind_rows(
+    tibble(
+      method = "Exact Beta(11, 3)",
+      mean = 11 / 14,
+      sd = sqrt(11 * 3 / (14^2 * 15)),
+      q05 = qbeta(0.05, 11, 3),
+      q95 = qbeta(0.95, 11, 3)
+    )
+  )
+```
+
+###
+
+With 101 grid values, the simulated posterior mean (`0.785` vs `0.786`), standard deviation (`0.106` vs `0.106`), and 90% interval (`[0.59, 0.93]` vs `[0.590, 0.934]`) match the exact $\text{Beta}(11, 3)$ distribution to within a few thousandths.
+
+### Exercise 5
+
+Turn to Section 6.1.2's Gamma-Poisson model where hourly counts $Y_i \mid \lambda \stackrel{\text{ind}}{\sim} \text{Pois}(\lambda)$ have prior $\lambda \sim \text{Gamma}(3, 1)$ and two observed hours yield $(Y_1, Y_2) = (2, 8)$. Because $\lambda \in [0, \infty)$ is unbounded above, truncate the grid to `501` equally spaced `lambda_grid` values from `0` to `15`. Replace the code in that chunk so that it computes the $\text{Gamma}(3, 1)$ `prior`, joint two-observation Poisson `likelihood` $f(2 \mid \lambda) f(8 \mid \lambda)$, `unnormalized`, and `posterior`, then summarizes `sum_unnormalized`, `sum_posterior`, the grid mode `mode_lambda`, and tail probability `prob_above_10` for `lambda_grid > 10`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-5
+#| echo: false
+learnr2::question(
+  "Turn to Section 6.1.2's Gamma-Poisson model where hourly counts Y_i | lambda ~ Pois(lambda) have prior lambda ~ Gamma(3, 1) and two observed hours yield (Y_1, Y_2) = (2, 8). Because lambda in [0, infinity) is unbounded above, truncate the grid to 501 equally spaced lambda_grid values from 0 to 15. Replace the code in that chunk so that it computes the Gamma(3, 1) prior, joint two-observation Poisson likelihood f(2 | lambda) * f(8 | lambda), unnormalized, and posterior, then summarizes sum_unnormalized, sum_posterior, the grid mode mode_lambda, and tail probability prob_above_10 for lambda_grid > 10. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-5-answer
+#| echo: true
+tibble(lambda_grid = seq(0, 15, length.out = 501)) |>
+  mutate(
+    prior = dgamma(lambda_grid, shape = 3, rate = 1),
+    likelihood = dpois(2, lambda_grid) * dpois(8, lambda_grid),
+    unnormalized = likelihood * prior,
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  summarize(
+    sum_unnormalized = sum(unnormalized),
+    sum_posterior = sum(posterior),
+    mode_lambda = lambda_grid[which.max(posterior)],
+    prob_above_10 = sum(posterior[lambda_grid > 10])
+  )
+```
+
+###
+
+Multiplying independent Poisson densities for $Y_1 = 2$ and $Y_2 = 8$ concentrates the normalized posterior near `mode_lambda = 3.99` (exact $\text{Gamma}(13, 3)$ mode is $(13 - 1) / 3 = 4.00$), with only `0.000166` of posterior mass above $\lambda = 10$, confirming that truncating at `15` loses virtually nothing.
+
+### Exercise 6
+
+Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` weighted samples with replacement from the 501-point Gamma-Poisson grid and compares their `mean`, `sd`, 2.5th percentile `q025`, and 97.5th percentile `q975` in a two-row table against the exact $\text{Gamma}(13, 3)$ posterior. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 84735, it draws 10,000 weighted samples with replacement from the 501-point Gamma-Poisson grid and compares their mean, sd, 2.5th percentile q025, and 97.5th percentile q975 in a two-row table against the exact Gamma(13, 3) posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-6-answer
+#| echo: true
+set.seed(84735)
+tibble(lambda_grid = seq(0, 15, length.out = 501)) |>
+  mutate(
+    unnormalized = dpois(2, lambda_grid) * dpois(8, lambda_grid) * dgamma(lambda_grid, 3, 1),
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  summarize(
+    method = "501-point grid sample",
+    mean = mean(lambda_grid),
+    sd = sd(lambda_grid),
+    q025 = quantile(lambda_grid, 0.025),
+    q975 = quantile(lambda_grid, 0.975)
+  ) |>
+  bind_rows(
+    tibble(
+      method = "Exact Gamma(13, 3)",
+      mean = 13 / 3,
+      sd = sqrt(13 / 9),
+      q025 = qgamma(0.025, shape = 13, rate = 3),
+      q975 = qgamma(0.975, shape = 13, rate = 3)
+    )
+  )
+```
+
+###
+
+Across `10,000` independent grid draws, both the mean (`4.33`) and standard deviation (`1.20`) match $\text{Gamma}(13, 3)$ to two decimal places, and the simulated 95% interval `[2.34, 6.99]` closely tracks `[2.31, 6.99]`.
+
+### Exercise 7
+
+Apply grid approximation to Exercise 6.7's Normal-Normal model where $Y_i \mid \mu \stackrel{\text{ind}}{\sim} \text{N}(\mu, 1.3^2)$ with prior $\mu \sim \text{N}(10, 1.2^2)$ and four observations $(7.1, 8.9, 8.4, 8.6)$. Replace the code in that chunk so that, across `201` equally spaced `mu_grid` values from `5` to `15` and with random seed `84735`, it evaluates the Normal prior and four-point joint Normal likelihood, draws `10,000` weighted posterior samples, and compares their `mean` and `sd` in a two-row table against **bayesrules**'s exact Normal-Normal conjugate summary. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-7
+#| echo: false
+learnr2::question(
+  "Apply grid approximation to Exercise 6.7's Normal-Normal model where Y_i | mu ~ N(mu, 1.3^2) with prior mu ~ N(10, 1.2^2) and four observations (7.1, 8.9, 8.4, 8.6). Replace the code in that chunk so that, across 201 equally spaced mu_grid values from 5 to 15 and with random seed 84735, it evaluates the Normal prior and four-point joint Normal likelihood, draws 10,000 weighted posterior samples, and compares their mean and sd in a two-row table against bayesrules's exact Normal-Normal conjugate summary. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-7-answer
+#| echo: true
+set.seed(84735)
+obs_y <- c(7.1, 8.9, 8.4, 8.6)
+exact_nn <- summarize_normal_normal(
+  mean = 10, sd = 1.2, sigma = 1.3, y_bar = mean(obs_y), n = length(obs_y)
+)
+
+tibble(mu_grid = seq(5, 15, length.out = 201)) |>
+  rowwise() |>
+  mutate(
+    prior = dnorm(mu_grid, mean = 10, sd = 1.2),
+    likelihood = prod(dnorm(obs_y, mean = mu_grid, sd = 1.3))
+  ) |>
+  ungroup() |>
+  mutate(posterior = (likelihood * prior) / sum(likelihood * prior)) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  summarize(method = "201-point grid sample", mean = mean(mu_grid), sd = sd(mu_grid)) |>
+  bind_rows(
+    exact_nn |>
+      filter(model == "posterior") |>
+      transmute(method = "Exact Normal-Normal", mean = mean, sd = sd)
+  )
+```
+
+###
+
+Pulling the prior mean of `10.00` toward the four-observation sample mean $\bar{y} = 8.25$, the 201-point grid sample yields a posterior mean of `8.65` and standard deviation of `0.573`, matching `summarize_normal_normal()` (`mean = 8.65`, `sd = 0.572`).
+
+### Exercise 8
+
+Examine Section 6.1.3's curse of dimensionality by calculating how fast a grid of `101` points per parameter explodes as the number of model parameters $k$ grows. Replace the code in that chunk so that for parameter counts `k` in `1, 2, 3, 4, 6`, it computes `grid_points = 101^k`, `seconds` assuming a fast computer evaluates one million grid points per second, and `days = seconds / 86400`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-8
+#| echo: false
+learnr2::question(
+  "Examine Section 6.1.3's curse of dimensionality by calculating how fast a grid of 101 points per parameter explodes as the number of model parameters k grows. Replace the code in that chunk so that for parameter counts k in 1, 2, 3, 4, 6, it computes grid_points = 101^k, seconds assuming a fast computer evaluates one million grid points per second, and days = seconds / 86400. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-8-answer
+#| echo: true
+tibble(k = c(1, 2, 3, 4, 6)) |>
+  mutate(
+    grid_points = 101^k,
+    seconds = grid_points / 1e6,
+    days = seconds / 86400
+  )
+```
+
+###
+
+At `101` values per axis, moving from $k = 1$ parameter (`101` evaluations) to $k = 6$ parameters (`1.06` trillion evaluations) stretches runtime from `0.0001` seconds to `12.3` days—and Michelle's 51-state election model would require $101^{51} \approx 1.66 \times 10^{102}$ evaluations.
+
+### Exercise 9
+
+Return to the 6-point Beta-Binomial grid ($Y = 9$ of $10$, $\pi \sim \text{Beta}(2, 2)$) with random seed `84735`. Replace the code in that chunk so that it draws `10,000` weighted samples and plots a density-scaled histogram (`bins = 20`, white bar outlines) overlaid with the exact $\text{Beta}(11, 3)$ density curve across `[0, 1]`, matching Figure 6.2. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-9
+#| echo: false
+learnr2::question(
+  "Return to the 6-point Beta-Binomial grid (Y = 9 of 10, pi ~ Beta(2, 2)) with random seed 84735. Replace the code in that chunk so that it draws 10,000 weighted samples and plots a density-scaled histogram (bins = 20, white bar outlines) overlaid with the exact Beta(11, 3) density curve across [0, 1], matching Figure 6.2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-9-answer
+#| echo: true
+#| fig-alt: "Density-scaled histogram of 10,000 posterior draws from a coarse 6-point Beta-Binomial grid overlaid with the smooth Beta(11, 3) curve across 0 to 1. Nearly all simulated bars pile into tall spikes at 0.6 and 0.8, leaving wide gaps everywhere else under the smooth curve peaking near 0.83."
+set.seed(84735)
+tibble(pi_grid = seq(0, 1, length.out = 6)) |>
+  mutate(
+    unnormalized = dbinom(9, 10, pi_grid) * dbeta(pi_grid, 2, 2),
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  ggplot(aes(x = pi_grid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 20, color = "white") +
+  stat_function(fun = dbeta, args = list(11, 3)) +
+  lims(x = c(0, 1))
+```
+
+###
+
+Because draws can only take values in $\{0, 0.2, 0.4, 0.6, 0.8, 1\}$, the histogram collapses into isolated spikes at `0.6` and `0.8` rather than tracing the smooth $\text{Beta}(11, 3)$ density curve.
+
+### Exercise 10
+
+Now plot the `10,000` weighted samples from Section 6.1.2's 501-point Gamma-Poisson grid ($(Y_1, Y_2) = (2, 8)$, $\lambda \sim \text{Gamma}(3, 1)$, random seed `84735`) as a density-scaled histogram (`bins = 30`, white bar outlines) overlaid with the exact $\text{Gamma}(13, 3)$ posterior density curve on `[0, 15]`, matching Figure 6.6. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-10
+#| echo: false
+learnr2::question(
+  "Now plot the 10,000 weighted samples from Section 6.1.2's 501-point Gamma-Poisson grid ((Y_1, Y_2) = (2, 8), lambda ~ Gamma(3, 1), random seed 84735) as a density-scaled histogram (bins = 30, white bar outlines) overlaid with the exact Gamma(13, 3) posterior density curve on [0, 15], matching Figure 6.6. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-10-answer
+#| echo: true
+#| fig-alt: "Density-scaled histogram of 10,000 posterior draws from a 501-point Gamma-Poisson grid on 0 to 15 overlaid with the exact Gamma(13, 3) density curve. The right-skewed histogram bars closely track the analytical curve, peaking around lambda = 4 and tapering near zero by lambda = 10."
+set.seed(84735)
+tibble(lambda_grid = seq(0, 15, length.out = 501)) |>
+  mutate(
+    unnormalized = dpois(2, lambda_grid) * dpois(8, lambda_grid) * dgamma(lambda_grid, 3, 1),
+    posterior = unnormalized / sum(unnormalized)
+  ) |>
+  slice_sample(n = 10000, replace = TRUE, weight_by = posterior) |>
+  ggplot(aes(x = lambda_grid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30, color = "white") +
+  stat_function(fun = dgamma, args = list(shape = 13, rate = 3)) +
+  lims(x = c(0, 15))
+```
+
+###
+
+With spacing of `0.03` across $[0, 15]$, the 501-point grid captures both the peak near $\lambda = 4.0$ and the right-skewed tail of the $\text{Gamma}(13, 3)$ posterior seamlessly.
+
+### Exercise 11
+
+Create a polished faceted plot comparing the 6-point coarse grid (`"6 Grid Points"`) and 101-point fine grid (`"101 Grid Points"`) Beta-Binomial approximations (`10,000` draws each with random seed `84735`, $Y = 9$ of $10$, $\pi \sim \text{Beta}(2, 2)$). Plot density-scaled histograms (`binwidth = 0.05`, white borders) overlaid with the exact $\text{Beta}(11, 3)$ posterior curve across `[0, 1]`, format the x-axis as percentages, remove the y-axis label, text, and ticks since density heights are not directly interpretable, apply a minimal theme, and add a title, subtitle, x-axis title, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-11
+#| echo: false
+learnr2::question(
+  "Create a polished faceted plot comparing the 6-point coarse grid (\"6 Grid Points\") and 101-point fine grid (\"101 Grid Points\") Beta-Binomial approximations (10,000 draws each with random seed 84735, Y = 9 of 10, pi ~ Beta(2, 2)). Plot density-scaled histograms (binwidth = 0.05, white borders) overlaid with the exact Beta(11, 3) posterior curve across [0, 1], format the x-axis as percentages, remove the y-axis label, text, and ticks since density heights are not directly interpretable, apply a minimal theme, and add a title, subtitle, x-axis title, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-11-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted plot comparing 10,000 density-scaled Beta-Binomial grid draws under 6 Grid Points versus 101 Grid Points against the exact Beta(11, 3) curve from 0% to 100%. The 6-point panel concentrates almost exclusively in spikes at 60% and 80%, whereas the 101-point panel smoothly matches the analytical curve centered near 79%."
+set.seed(84735)
+bind_rows(
+  tibble(pi_grid = seq(0, 1, length.out = 6)) |>
+    mutate(posterior = dbinom(9, 10, pi_grid) * dbeta(pi_grid, 2, 2)) |>
+    mutate(posterior = posterior / sum(posterior), grid = "6 Grid Points") |>
+    slice_sample(n = 10000, replace = TRUE, weight_by = posterior),
+  tibble(pi_grid = seq(0, 1, length.out = 101)) |>
+    mutate(posterior = dbinom(9, 10, pi_grid) * dbeta(pi_grid, 2, 2)) |>
+    mutate(posterior = posterior / sum(posterior), grid = "101 Grid Points") |>
+    slice_sample(n = 10000, replace = TRUE, weight_by = posterior)
+) |>
+  mutate(grid = factor(grid, levels = c("6 Grid Points", "101 Grid Points"))) |>
+  ggplot(aes(x = pi_grid)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    binwidth = 0.05,
+    fill = "steelblue",
+    color = "white",
+    alpha = 0.75
+  ) +
+  stat_function(fun = dbeta, args = list(11, 3), linewidth = 0.9) +
+  facet_wrap(~grid) +
+  scale_x_continuous(limits = c(0, 1), labels = label_percent()) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Beta-Binomial Grid Approximation vs. Exact Beta(11, 3) Posterior",
+    subtitle = "Refining from 6 to 101 grid points eliminates discrete spikes and recovers the smooth posterior around 78.6%",
+    x = "Success Probability (pi)",
+    y = NULL,
+    caption = "Source: Bayes Rules! Section 6.1.1 simulation (Y = 9 of 10 trials, Beta(2, 2) prior, 10,000 draws per panel)"
+  )
+```
+
+###
+
+Refining a one-parameter grid from 6 to 101 points turns a jagged two-spike caricature into a smooth sample virtually indistinguishable from $\text{Beta}(11, 3)$, yet achieving that same `0.01` spacing across dozens of parameters requires switching from grid approximation to MCMC.
+
+### Exercise 12
+
+Commit your changes to `analysis.qmd` and push to GitHub. Use a descriptive commit message such as:
+
+```default
+Complete Beta-Binomial, Gamma-Poisson, and Normal-Normal grid approximations
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: grid-approximation-for-conjugate-posteriors-12
+#| echo: false
+learnr2::question(
+  "Commit your changes to analysis.qmd and push to GitHub. Use a descriptive commit message such as: Complete Beta-Binomial, Gamma-Poisson, and Normal-Normal grid approximations. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Complete Beta-Binomial, Gamma-Poisson, and Normal-Normal grid approximations
+7b10d3f Load Bayesian approximation and diagnostic packages
+1e82f04 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Grid approximation draws *independent* samples from a *discretized* posterior, whereas Markov chain Monte Carlo scales to high-dimensional models by generating a *dependent* chain across continuous parameter space.
+
+## Markov chain Monte Carlo and convergence diagnostics
+
+In Markov chain Monte Carlo simulation, each draw $\theta^{(i+1)}$ is generated conditionally on the previous chain value $\theta^{(i)}$ and observed data $y$, satisfying the Markov property $f(\theta^{(i+1)} \mid \theta^{(1)}, \ldots, \theta^{(i)}, y) = f(\theta^{(i+1)} \mid \theta^{(i)}, y)$. Using precompiled Hamiltonian Monte Carlo in **rstanarm** and visual and numerical checks in **bayesplot**, this section simulates parallel chains and evaluates burn-in warmup, mixing, effective sample size ratios, autocorrelation, thinning, and split R-hat.
+
+### Exercise 1
+
+Add a new chunk to `analysis.qmd` that fits a Bayesian binomial model for $Y = 9$ successes in `10` trials using **rstanarm** (logit link with a $\text{Normal}(0, 1.05^2)$ prior on the log-odds intercept, matching the `0.50` mean and `0.22` standard deviation of $\text{Beta}(2, 2)$ on $\pi$) across `4` parallel Markov chains of `1,000` iterations each (discarding the first `500` as burn-in warmup, silent refresh `0`, and random seed `84735`). Transform the post-warmup log-odds array into probabilities $\pi = 1 / (1 + e^{-\eta})$, label the parameter `"pi"`, and print the first 4 post-warmup iterations across all 4 chains rounded to 4 decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-1
+#| echo: false
+learnr2::question(
+  "Add a new chunk to analysis.qmd that fits a Bayesian binomial model for Y = 9 successes in 10 trials using rstanarm (logit link with a Normal(0, 1.05^2) prior on the log-odds intercept, matching the 0.50 mean and 0.22 standard deviation of Beta(2, 2) on pi) across 4 parallel Markov chains of 1,000 iterations each (discarding the first 500 as burn-in warmup, silent refresh 0, and random seed 84735). Transform the post-warmup log-odds array into probabilities pi = 1 / (1 + e^(-eta)), label the parameter \"pi\", and print the first 4 post-warmup iterations across all 4 chains rounded to 4 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-1-answer
+#| echo: true
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+pi_chains <- plogis(as.array(bb_sim, pars = "(Intercept)"))
+dimnames(pi_chains)[[3]] <- "pi"
+round(pi_chains[1:4, , "pi"], 4)
+```
+
+###
+
+After discarding the first `500` burn-in iterations per chain, `chain:1` steps sequentially through `0.8470`, `0.9112`, `0.8821`, and `0.8631` while `chain:3` moves from `0.8873` to `0.6379`, illustrating that each chain takes its own dependent trajectory across plausible values of $\pi$.
+
+### Exercise 2
+
+Replace the code in that chunk so that it summarizes each of the 4 parallel Markov chains from the 1,000-iteration Binomial run (`draws`, `mean_pi`, `sd_pi`, 5th percentile `q05`, and 95th percentile `q95` per `chain`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes each of the 4 parallel Markov chains from the 1,000-iteration Binomial run (draws, mean_pi, sd_pi, 5th percentile q05, and 95th percentile q95 per chain). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-2-answer
+#| echo: true
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+plogis(as.array(bb_sim, pars = "(Intercept)"))[, , 1] |>
+  as_tibble() |>
+  pivot_longer(everything(), names_to = "chain", values_to = "pi") |>
+  summarize(
+    draws = n(),
+    mean_pi = mean(pi),
+    sd_pi = sd(pi),
+    q05 = quantile(pi, 0.05),
+    q95 = quantile(pi, 0.95),
+    .by = chain
+  )
+```
+
+###
+
+Each chain retains `500` post-warmup draws (`2,000` combined), and all four chains agree closely on the posterior mean (`0.768` to `0.785`, combined mean `0.777`) and standard deviation (`0.092` to `0.102`).
+
+### Exercise 3
+
+Simulate Section 6.2.2's two-observation Poisson model for hourly event counts $Y = (2, 8)$ using **rstanarm** (log link with a $\text{Normal}(1.0, 0.58^2)$ prior on $\log(\lambda)$ matching the center and spread of $\text{Gamma}(3, 1)$, `4` chains, `1,000` iterations, silent refresh `0`, random seed `84735`). Replace the code in that chunk so that it exponentiates the post-warmup draws to rate $\lambda = e^{\eta}$ and summarizes `n_draws`, `mcmc_mean`, `mcmc_sd`, `q025`, and `q975` alongside `exact_mean = 13 / 3` and `exact_sd` ($\sqrt{13 / 9}$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-3
+#| echo: false
+learnr2::question(
+  "Simulate Section 6.2.2's two-observation Poisson model for hourly event counts Y = (2, 8) using rstanarm (log link with a Normal(1.0, 0.58^2) prior on log(lambda) matching the center and spread of Gamma(3, 1), 4 chains, 1,000 iterations, silent refresh 0, random seed 84735). Replace the code in that chunk so that it exponentiates the post-warmup draws to rate lambda = exp(eta) and summarizes n_draws, mcmc_mean, mcmc_sd, q025, and q975 alongside exact_mean = 13 / 3 and exact_sd (the square root of 13 / 9). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-3-answer
+#| echo: true
+gp_sim <- stan_glm(
+  y ~ 1,
+  data = tibble(y = c(2, 8)),
+  family = poisson(link = "log"),
+  prior_intercept = normal(location = 1.0, scale = 0.58),
+  chains = 4,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tibble(lambda = as.numeric(exp(as.array(gp_sim, pars = "(Intercept)")))) |>
+  summarize(
+    n_draws = n(),
+    mcmc_mean = mean(lambda),
+    mcmc_sd = sd(lambda),
+    q025 = quantile(lambda, 0.025),
+    q975 = quantile(lambda, 0.975),
+    exact_mean = 13 / 3,
+    exact_sd = sqrt(13 / 9)
+  )
+```
+
+###
+
+Across `2,000` combined Markov chain draws, the simulated Poisson rate has mean `4.39`, standard deviation `1.32`, and 95% credible interval `[2.28, 7.33]`, closely tracking the conjugate $\text{Gamma}(13, 3)$ mean of `4.33` and standard deviation of `1.20`.
+
+### Exercise 4
+
+Simulate Exercise 6.17's Normal model on the four observations `(7.1, 8.9, 8.4, 8.6)` with a $\text{Normal}(10, 1.2^2)$ prior on the mean $\mu$ and an $\text{Exponential}(1)$ prior on $\sigma$ across `4` chains of `1,000` iterations with silent refresh `0` and random seed `84735`. Replace the code in that chunk so that it extracts the post-warmup intercept draws for $\mu$ and computes `n_draws`, `mean_mu`, `sd_mu`, `q05`, and `q95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-4
+#| echo: false
+learnr2::question(
+  "Simulate Exercise 6.17's Normal model on the four observations (7.1, 8.9, 8.4, 8.6) with a Normal(10, 1.2^2) prior on the mean mu and an Exponential(1) prior on sigma across 4 chains of 1,000 iterations with silent refresh 0 and random seed 84735. Replace the code in that chunk so that it extracts the post-warmup intercept draws for mu and computes n_draws, mean_mu, sd_mu, q05, and q95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-4-answer
+#| echo: true
+nn_sim <- stan_glm(
+  y ~ 1,
+  data = tibble(y = c(7.1, 8.9, 8.4, 8.6)),
+  family = gaussian(),
+  prior_intercept = normal(location = 10, scale = 1.2),
+  prior_aux = exponential(rate = 1),
+  chains = 4,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tibble(mu = as.numeric(as.array(nn_sim, pars = "(Intercept)"))) |>
+  summarize(
+    n_draws = n(),
+    mean_mu = mean(mu),
+    sd_mu = sd(mu),
+    q05 = quantile(mu, 0.05),
+    q95 = quantile(mu, 0.95)
+  )
+```
+
+###
+
+Jointly estimating both $\mu$ and $\sigma$ via MCMC without requiring a two-dimensional grid yields a posterior mean of `8.52` (`sd = 0.469`, 90% interval `[7.85, 9.37]`) across `2,000` kept draws.
+
+### Exercise 5
+
+Test Section 6.3.2's parallel-chain stability check by comparing our 1,000-iteration Binomial MCMC simulation (`500` kept draws per chain) against a premature 100-iteration simulation (`50` kept draws per chain, suppressing low-ESS warnings) with random seed `84735`. Replace the code in that chunk so that it computes the minimum chain mean `min_chain_mean`, maximum chain mean `max_chain_mean`, and across-chain `spread = max_chain_mean - min_chain_mean` of $\pi$ for both run lengths. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-5
+#| echo: false
+learnr2::question(
+  "Test Section 6.3.2's parallel-chain stability check by comparing our 1,000-iteration Binomial MCMC simulation (500 kept draws per chain) against a premature 100-iteration simulation (50 kept draws per chain, suppressing low-ESS warnings) with random seed 84735. Replace the code in that chunk so that it computes the minimum chain mean min_chain_mean, maximum chain mean max_chain_mean, and across-chain spread = max_chain_mean - min_chain_mean of pi for both run lengths. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-5-answer
+#| echo: true
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+bb_sim_short <- suppressWarnings(stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 100, refresh = 0, seed = 84735
+))
+
+chain_spread <- function(fit, label) {
+  plogis(as.array(fit, pars = "(Intercept)"))[, , 1] |>
+    as_tibble() |>
+    pivot_longer(everything(), names_to = "chain", values_to = "pi") |>
+    summarize(mean_pi = mean(pi), .by = chain) |>
+    summarize(
+      run = label,
+      min_chain_mean = min(mean_pi),
+      max_chain_mean = max(mean_pi),
+      spread = max_chain_mean - min_chain_mean
+    )
+}
+
+bind_rows(
+  chain_spread(bb_sim_short, "100 iterations (50 kept/chain)"),
+  chain_spread(bb_sim, "1000 iterations (500 kept/chain)")
+)
+```
+
+###
+
+Stopping after `100` iterations leaves individual chain means wandering from `0.761` to `0.829` (`spread = 0.0675`), whereas running `1,000` iterations narrows the discrepancy across the four chains nearly fourfold to `0.0176` (`0.768` to `0.785`).
+
+### Exercise 6
+
+Evaluate the numerical convergence diagnostics from Sections 6.3.3 and 6.3.4 using **bayesplot**. Replace the code in that chunk so that it builds a three-row comparison table across the 1,000-iteration Binomial simulation, the 100-iteration short Binomial simulation, and the 1,000-iteration Poisson simulation (all with `4` chains and random seed `84735`), reporting `kept_draws`, effective sample size ratio `neff_ratio`, split `rhat`, and implied independent sample size `eff_draws` (`kept_draws * neff_ratio` rounded to 1 decimal place). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-6
+#| echo: false
+learnr2::question(
+  "Evaluate the numerical convergence diagnostics from Sections 6.3.3 and 6.3.4 using bayesplot. Replace the code in that chunk so that it builds a three-row comparison table across the 1,000-iteration Binomial simulation, the 100-iteration short Binomial simulation, and the 1,000-iteration Poisson simulation (all with 4 chains and random seed 84735), reporting kept_draws, effective sample size ratio neff_ratio, split rhat, and implied independent sample size eff_draws (kept_draws * neff_ratio rounded to 1 decimal place). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-6-answer
+#| echo: true
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+bb_sim_short <- suppressWarnings(stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 100, refresh = 0, seed = 84735
+))
+
+gp_sim <- stan_glm(
+  y ~ 1,
+  data = tibble(y = c(2, 8)),
+  family = poisson(link = "log"),
+  prior_intercept = normal(location = 1.0, scale = 0.58),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+tibble(
+  simulation = c("Binomial (1000 iter)", "Binomial short (100 iter)", "Poisson (1000 iter)"),
+  kept_draws = c(2000L, 200L, 2000L),
+  neff_ratio = c(
+    neff_ratio(bb_sim, pars = "(Intercept)"),
+    neff_ratio(bb_sim_short, pars = "(Intercept)"),
+    neff_ratio(gp_sim, pars = "(Intercept)")
+  ),
+  rhat = c(
+    rhat(bb_sim, pars = "(Intercept)"),
+    rhat(bb_sim_short, pars = "(Intercept)"),
+    rhat(gp_sim, pars = "(Intercept)")
+  )
+) |>
+  mutate(eff_draws = round(kept_draws * neff_ratio, 1))
+```
+
+###
+
+Both 1,000-iteration simulations pass every benchmark comfortably: `neff_ratio()` is `0.362` and `0.334` (well above the `0.10` warning threshold, yielding `723` and `669` effective independent draws) and `rhat()` sits at `1.00`, whereas the 100-iteration run yields only `72` effective draws and an elevated `rhat` of `1.03`.
+
+### Exercise 7
+
+Quantify Section 6.3.3's warning against thinning a fast-mixing Hamiltonian Monte Carlo chain. Replace the code in that chunk so that it compares the unthinned 1,000-iteration Binomial run (`warmup = 500`, `thin = 1`, `2,000` kept draws) against a thinned run keeping only every 10th draw (`warmup = 500`, `thin = 10`, `200` kept draws, random seed `84735`), computing `kept_draws`, lag-1 autocorrelation in chain 1 `chain1_lag1_acf`, `neff_ratio`, and total `eff_draws`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-7
+#| echo: false
+learnr2::question(
+  "Quantify Section 6.3.3's warning against thinning a fast-mixing Hamiltonian Monte Carlo chain. Replace the code in that chunk so that it compares the unthinned 1,000-iteration Binomial run (warmup = 500, thin = 1, 2,000 kept draws) against a thinned run keeping only every 10th draw (warmup = 500, thin = 10, 200 kept draws, random seed 84735), computing kept_draws, lag-1 autocorrelation in chain 1 chain1_lag1_acf, neff_ratio, and total eff_draws. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-7-answer
+#| echo: true
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, warmup = 500, thin = 1, refresh = 0, seed = 84735
+)
+
+bb_sim_thin <- suppressWarnings(stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, warmup = 500, thin = 10, refresh = 0, seed = 84735
+))
+
+pi_full <- plogis(as.array(bb_sim, pars = "(Intercept)"))
+pi_thin <- plogis(as.array(bb_sim_thin, pars = "(Intercept)"))
+lag1_cor <- function(x) cor(x[-1], x[-length(x)])
+
+tibble(
+  setting = c("Unthinned (thin = 1)", "Thinned (thin = 10)"),
+  kept_draws = c(length(pi_full), length(pi_thin)),
+  chain1_lag1_acf = c(lag1_cor(pi_full[, 1, 1]), lag1_cor(pi_thin[, 1, 1])),
+  neff_ratio = c(
+    neff_ratio(bb_sim, pars = "(Intercept)"),
+    neff_ratio(bb_sim_thin, pars = "(Intercept)")
+  )
+) |>
+  mutate(eff_draws = round(kept_draws * neff_ratio, 1))
+```
+
+###
+
+Discarding 90% of post-warmup draws cuts chain 1's lag-1 autocorrelation from `0.532` to `0.147`, but throwing away `1,800` draws slashes total effective sample size from `723` down to `207`, sacrificing posterior precision rather than improving it.
+
+### Exercise 8
+
+Verify the intuition behind Section 6.3.4's R-hat formula $\text{R-hat} \approx \sqrt{\text{Var}_{\text{combined}} / \text{Var}_{\text{within}}}$ from Figure 6.19. Replace the code in that chunk so that, with random seed `84735`, it constructs two 500-by-4 chain matrices—`"Consistent parallel chains"` (4 chains all drawn from $\text{Beta}(11, 3)$) and `"Conflicting parallel chains"` (4 chains stuck around separate means `0.45`, `0.60`, `0.75`, and `0.90` with `sd = 0.03`)—and calculates `within_sd`, `combined_sd`, and `rhat_approx = combined_sd / within_sd`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-8
+#| echo: false
+learnr2::question(
+  "Verify the intuition behind Section 6.3.4's R-hat formula R-hat approx sqrt(Var_combined / Var_within) from Figure 6.19. Replace the code in that chunk so that, with random seed 84735, it constructs two 500-by-4 chain matrices—\"Consistent parallel chains\" (4 chains all drawn from Beta(11, 3)) and \"Conflicting parallel chains\" (4 chains stuck around separate means 0.45, 0.60, 0.75, and 0.90 with sd = 0.03)—and calculates within_sd, combined_sd, and rhat_approx = combined_sd / within_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-8-answer
+#| echo: true
+set.seed(84735)
+good_mat <- matrix(rbeta(2000, 11, 3), nrow = 500, ncol = 4)
+split_mat <- sapply(c(0.45, 0.60, 0.75, 0.90), \(m) rnorm(500, mean = m, sd = 0.03))
+
+rhat_summary <- function(mat, label) {
+  within_sd <- sqrt(mean(apply(mat, 2, var)))
+  combined_sd <- sd(as.numeric(mat))
+  tibble(
+    scenario = label,
+    within_sd = within_sd,
+    combined_sd = combined_sd,
+    rhat_approx = combined_sd / within_sd
+  )
+}
+
+bind_rows(
+  rhat_summary(good_mat, "Consistent parallel chains"),
+  rhat_summary(split_mat, "Conflicting parallel chains")
+)
+```
+
+###
+
+When all four chains explore the same posterior, pooled spread equals within-chain spread (`0.107` vs `0.107`, `rhat_approx = 1.00`), whereas chains trapped in separate regions inflate pooled spread nearly sixfold (`0.170` vs `0.0296`, `rhat_approx = 5.75`, far past the `1.05` red flag).
+
+### Exercise 9
+
+Plot the 4-chain Markov chain trace plot of post-warmup $\pi$ draws from the 1,000-iteration Binomial simulation (random seed `84735`) using **bayesplot**, matching Figure 6.8. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-9
+#| echo: false
+learnr2::question(
+  "Plot the 4-chain Markov chain trace plot of post-warmup pi draws from the 1,000-iteration Binomial simulation (random seed 84735) using bayesplot, matching Figure 6.8. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-9-answer
+#| echo: true
+#| fig-alt: "Overlaid Markov chain trace plots across 500 post-warmup iterations for 4 parallel chains of parameter pi. All four colored chains overlap tightly as stationary horizontal white noise centered around 0.78 and fluctuating between roughly 0.45 and 0.97 with zero drift or flat stuck segments."
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+pi_chains <- plogis(as.array(bb_sim, pars = "(Intercept)"))
+dimnames(pi_chains)[[3]] <- "pi"
+mcmc_trace(pi_chains, pars = "pi", size = 0.25)
+```
+
+###
+
+All four parallel chains look like stationary horizontal white noise bouncing across `[0.45, 0.97]` around `0.78`, with neither the downward drift of a slow-mixing chain nor the flat horizontal segments of a stuck sampler.
+
+### Exercise 10
+
+Plot the Markov chain autocorrelation curves across lags `0` through `20` for the 4 chains of $\pi$ from the 1,000-iteration Binomial simulation (random seed `84735`) using **bayesplot**, matching Figure 6.15. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-10
+#| echo: false
+learnr2::question(
+  "Plot the Markov chain autocorrelation curves across lags 0 through 20 for the 4 chains of pi from the 1,000-iteration Binomial simulation (random seed 84735) using bayesplot, matching Figure 6.15. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-10-answer
+#| echo: true
+#| fig-alt: "Four-panel autocorrelation plot for chains 1 through 4 of parameter pi across lags 0 to 20. In every chain, autocorrelation starts at 1.0 at lag 0, drops to roughly 0.45 to 0.53 at lag 1, and decays rapidly to hover near 0.00 by lag 5."
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+pi_chains <- plogis(as.array(bb_sim, pars = "(Intercept)"))
+dimnames(pi_chains)[[3]] <- "pi"
+mcmc_acf(pi_chains, pars = "pi", lags = 20)
+```
+
+###
+
+Autocorrelation drops from `1.00` at lag `0` to roughly `0.50` at lag `1` and decays near `0.00` by lag `5` in every chain, confirming fast mixing where draws separated by five steps are nearly uncorrelated.
+
+### Exercise 11
+
+Build a polished faceted density overlay comparing parallel-chain agreement under `"100 Iterations (50 Kept / Chain)"` versus `"1,000 Iterations (500 Kept / Chain)"` for the Binomial model ($Y = 9$ of $10$, random seed `84735`), synthesizing Figures 6.13 and 6.14. Plot the 4 individual chain density curves colored by `"Chain 1"` through `"Chain 4"` alongside the exact $\text{Beta}(11, 3)$ target posterior as a dashed black curve, format $\pi$ as percentages on `[0.3, 1]`, remove the uninterpretable density y-axis label, text, and ticks, apply a minimal theme, and add a clear title, subtitle citing `R-hat` (`1.03` vs `1.00`), x-axis title, legend title, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-11
+#| echo: false
+learnr2::question(
+  "Build a polished faceted density overlay comparing parallel-chain agreement under \"100 Iterations (50 Kept / Chain)\" versus \"1,000 Iterations (500 Kept / Chain)\" for the Binomial model (Y = 9 of 10, random seed 84735), synthesizing Figures 6.13 and 6.14. Plot the 4 individual chain density curves colored by \"Chain 1\" through \"Chain 4\" alongside the exact Beta(11, 3) target posterior as a dashed black curve, format pi as percentages on [0.3, 1], remove the uninterpretable density y-axis label, text, and ticks, apply a minimal theme, and add a clear title, subtitle citing R-hat (1.03 vs 1.00), x-axis title, legend title, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-11-answer
+#| echo: true
+#| fig-alt: "Two-panel faceted density plot of 4 parallel Markov chains for success probability pi from 30% to 100% under 100 Iterations versus 1,000 Iterations, overlaid with a dashed black Beta(11, 3) curve. In the 100-iteration panel, the four chains peak at noticeably different heights and locations between 75% and 88%, whereas in the 1,000-iteration panel all four chains align tightly with one another and the target curve."
+bb_sim_short <- suppressWarnings(stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 100, refresh = 0, seed = 84735
+))
+
+bb_sim <- stan_glm(
+  cbind(y, trials - y) ~ 1,
+  data = tibble(y = 9, trials = 10),
+  family = binomial(link = "logit"),
+  prior_intercept = normal(location = 0, scale = 1.05),
+  chains = 4, iter = 1000, refresh = 0, seed = 84735
+)
+
+extract_pi_df <- function(fit, run_label) {
+  plogis(as.array(fit, pars = "(Intercept)"))[, , 1] |>
+    as_tibble() |>
+    pivot_longer(everything(), names_to = "chain", values_to = "pi") |>
+    mutate(
+      chain = str_replace(chain, "chain:", "Chain "),
+      run = run_label
+    )
+}
+
+bind_rows(
+  extract_pi_df(bb_sim_short, "100 Iterations (50 Kept / Chain)"),
+  extract_pi_df(bb_sim, "1,000 Iterations (500 Kept / Chain)")
+) |>
+  mutate(run = factor(run, levels = c("100 Iterations (50 Kept / Chain)", "1,000 Iterations (500 Kept / Chain)"))) |>
+  ggplot(aes(x = pi, color = chain)) +
+  geom_density(linewidth = 0.8) +
+  stat_function(
+    fun = dbeta,
+    args = list(11, 3),
+    color = "black",
+    linetype = "dashed",
+    linewidth = 0.85
+  ) +
+  facet_wrap(~run) +
+  scale_x_continuous(limits = c(0.3, 1), labels = label_percent()) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  ) +
+  labs(
+    title = "Parallel Markov Chain Posterior Densities by Run Length",
+    subtitle = "Running 1,000 iterations lowers R-hat from 1.03 to 1.00 and aligns all four chains on the target posterior",
+    x = "Success Probability (pi)",
+    y = NULL,
+    color = "Markov Chain",
+    caption = "Source: rstanarm Hamiltonian Monte Carlo (Y = 9 of 10 trials) vs. dashed Beta(11, 3) reference"
+  )
+```
+
+###
+
+At `50` post-warmup draws per chain, sampling noise pulls the four chain densities apart (`R-hat = 1.03`), whereas `500` post-warmup draws per chain bring all four chains into tight agreement (`R-hat = 1.00`) along the target curve.
+
+### Exercise 12
+
+Commit your MCMC simulation and diagnostic work to `analysis.qmd` and push to GitHub. Use a descriptive commit message such as:
+
+```default
+Add MCMC posterior simulations and convergence diagnostics
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: markov-chain-monte-carlo-and-convergence-diagnostics-12
+#| echo: false
+learnr2::question(
+  "Commit your MCMC simulation and diagnostic work to analysis.qmd and push to GitHub. Use a descriptive commit message such as: Add MCMC posterior simulations and convergence diagnostics. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f28b61 Add MCMC posterior simulations and convergence diagnostics
+a4c91e2 Complete Beta-Binomial, Gamma-Poisson, and Normal-Normal grid approximations
+7b10d3f Load Bayesian approximation and diagnostic packages
+```
+
+###
+
+Combining visual diagnostics (`mcmc_trace()` and parallel-chain density overlays) with numerical metrics (`neff_ratio()`, `mcmc_acf()`, and `rhat()`) gives a reliable checklist for trusting posterior approximations when no closed-form conjugate answer exists.
+
+## Summary
+
+This tutorial covered [Chapter 6: Approximating the Posterior](https://www.bayesrulesbook.com/chapter-6.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to discretize and sample conjugate Beta-Binomial, Gamma-Poisson, and Normal-Normal posteriors via grid approximation, why high-dimensional parameter spaces demand Markov chain Monte Carlo, and how to diagnose MCMC convergence using trace plots, parallel-chain overlays, autocorrelation, effective sample size ratios, and R-hat.
+
+For a deeper workflow guide to visual MCMC diagnostics, read Gabry, Simpson, Vehtari, Betancourt, and Gelman's 2019 *Journal of the Royal Statistical Society* paper "[Visualization in Bayesian Workflow](https://doi.org/10.1111/rssa.12378)". For the mathematical derivation of modern rank-normalized split-$\widehat{R}$ and effective sample size, see Vehtari, Gelman, Simpson, Carpenter, and Bürkner's 2021 *Bayesian Analysis* article "[Rank-Normalization, Folding, and Localization: An Improved R-hat for Assessing Convergence of MCMC](https://doi.org/10.1214/20-BA1221)".
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/approximating-posterior/blob/main/analysis.qmd`.
+
+###
+
+Your completed `analysis.qmd` pairs exact conjugate benchmarks with grid approximations and four-chain Hamiltonian Monte Carlo diagnostics.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/approximating-posterior/`.
+
+###
+
+With posterior simulation and MCMC diagnostics in place, Chapter 7 opens the black box of Markov chain transitions by building the Metropolis-Hastings algorithm from scratch.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "approximating-posterior")
+```

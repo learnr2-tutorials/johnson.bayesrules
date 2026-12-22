@@ -1,0 +1,1234 @@
+---
+title: "Evaluating Regression Models"
+subtitle: "Auditing Bayesian regression fairness, checking model assumptions with posterior predictive simulations, and measuring out-of-sample accuracy via cross-validation and ELPD."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 10
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 10: Evaluating Regression Models](https://www.bayesrulesbook.com/chapter-10.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to evaluate Bayesian regression models around three essential questions: whether the data collection and modeling context are fair, how closely structural assumptions match reality under posterior predictive checks, and how accurately posterior predictive distributions generalize to unseen observations via cross-validation and expected log-predictive density.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `evaluating-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Evaluating Regression Models"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named evaluating-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Evaluating Regression Models\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Just as you would inspect a newly built car's crash-test record before riding home in it, you should never deploy a statistical model—Bayesian or frequentist—without testing its fairness, structural assumptions, and predictive accuracy.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, and **[broom.mixed](https://cran.r-project.org/package=broom.mixed)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, and broom.mixed, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+```
+
+###
+
+**bayesrules** supplies the `bikes` and `coffee_ratings` datasets along with posterior prediction summary tools, while **rstanarm** fits precompiled Stan regression models and **bayesplot** visualizes posterior predictive checks.
+
+## Model Fairness and Posterior Predictive Checks
+
+George Box famously observed that all models are wrong, yet some are useful. Before trusting regression estimates, we first audit how the data were collected and whom the analysis affects, and then test the Normal regression assumptions—conditional independence, linearity $\mu_i = \beta_0 + \beta_1 X_i$, and constant Normal variability $\sigma$—by simulating replicated datasets from the posterior.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that summarizes `bikes` by computing the number of daily records `days`, `first_day`, `last_day`, `mean_rides`, `sd_rides`, `mean_temp` for `temp_feel`, and `weekend_share` for the proportion of weekend days. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that summarizes bikes by computing the number of daily records days, first_day, last_day, mean_rides, sd_rides, mean_temp for temp_feel, and weekend_share for the proportion of weekend days. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-1-answer
+#| echo: true
+bikes |>
+  summarize(
+    days = n(),
+    first_day = min(date),
+    last_day = max(date),
+    mean_rides = mean(rides),
+    sd_rides = sd(rides),
+    mean_temp = mean(temp_feel),
+    weekend_share = mean(weekend)
+  )
+```
+
+###
+
+Capital Bikeshare logged `500` anonymized days from `2011-01-01` to `2012-12-31` averaging `3,482` daily rides (`SD = 1,575`) at `69.1°F`. While anonymized trip counts pose little direct harm to riders, no dataset is neutral: `bikes` reflects only existing Capital Bikeshare users and can overlook D.C. neighborhoods underserved by station placement.
+
+### Exercise 2
+
+Turn to `coffee_ratings` from the chapter's applied exercises to check the first Normal regression assumption—independent observations given the predictors. Replace the code in that chunk so that it counts the top 5 non-missing `farm_name` entries in `coffee_ratings` sorted from most batches to fewest, alongside the dataset's `1,339` total batches and `571` distinct non-missing farm names. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-2
+#| echo: false
+learnr2::question(
+  "Turn to coffee_ratings from the chapter's applied exercises to check the first Normal regression assumption—independent observations given the predictors. Replace the code in that chunk so that it counts the top 5 non-missing farm_name entries in coffee_ratings sorted from most batches to fewest, alongside the dataset's 1,339 total batches and 571 distinct non-missing farm names. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-2-answer
+#| echo: true
+coffee_ratings |>
+  filter(!is.na(farm_name)) |>
+  count(farm_name, sort = TRUE) |>
+  mutate(
+    total_batches = nrow(coffee_ratings),
+    distinct_farms = n_distinct(coffee_ratings$farm_name, na.rm = TRUE)
+  ) |>
+  slice_head(n = 5)
+```
+
+###
+
+Across `1,339` rated coffee batches from `571` named farms, single operations contribute up to `23` batches (`rio verde`), `15` batches (`finca medina`), and `13` batches (`doi tung development project`). Batches grown on the same farm share soil, elevation, and processing routines, violating conditional independence unless we either model farm-level grouping hierarchically or sample one batch per farm.
+
+### Exercise 3
+
+Return to `bikes`, where conditioning on daily temperature largely accounts for seasonal serial correlation across days. Replace the code in that chunk so that it fits the Chapter 9 and 10 Bayesian Normal regression `bike_model` of `rides` on `temp_feel` using a centered intercept prior $N(5000, 1000^2)$, a slope prior $N(100, 40^2)$, and an exponential error-scale prior with rate `0.0008`, running `2` chains for `1,000` iterations each with `refresh = 0` and random seed `84735`, and tidies fixed and auxiliary parameters with 90% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-3
+#| echo: false
+learnr2::question(
+  "Return to bikes, where conditioning on daily temperature largely accounts for seasonal serial correlation across days. Replace the code in that chunk so that it fits the Chapter 9 and 10 Bayesian Normal regression bike_model of rides on temp_feel using a centered intercept prior N(5000, 1000^2), a slope prior N(100, 40^2), and an exponential error-scale prior with rate 0.0008, running 2 chains for 1,000 iterations each with refresh = 0 and random seed 84735, and tidies fixed and auxiliary parameters with 90% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-3-answer
+#| echo: true
+bike_model <- stan_glm(
+  rides ~ temp_feel,
+  data = bikes,
+  family = gaussian,
+  prior_intercept = normal(5000, 1000),
+  prior = normal(100, 40),
+  prior_aux = exponential(0.0008),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(bike_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.90)
+```
+
+###
+
+Each additional degree Fahrenheit in `temp_feel` raises expected daily ridership by `81.7` rides (`90% CI: 73.2 to 90.0`), while individual days vary around the regression line with posterior median standard deviation $\sigma = 1,282$ rides (`90% CI: 1,220 to 1,356`).
+
+### Exercise 4
+
+Walk through one step of a posterior predictive check by hand. Replace the code in that chunk so that it converts `bike_model` into a data frame of Markov chain draws, extracts the first draw $(\beta_0^{(1)}, \beta_1^{(1)}, \sigma^{(1)})$, and with random seed `84735` simulates `500` Normal `simulated_rides` values from $\mu_i^{(1)} = \beta_0^{(1)} + \beta_1^{(1)} X_i$ and $\sigma^{(1)}$ across `bikes`, displaying the first 5 days (`date`, `temp_feel`, `rides`, `simulated_rides`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-4
+#| echo: false
+learnr2::question(
+  "Walk through one step of a posterior predictive check by hand. Replace the code in that chunk so that it converts bike_model into a data frame of Markov chain draws, extracts the first draw, and with random seed 84735 simulates 500 Normal simulated_rides values across bikes, displaying the first 5 days (date, temp_feel, rides, simulated_rides). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-4-answer
+#| echo: true
+bike_model_df <- as.data.frame(bike_model)
+first_set <- slice_head(bike_model_df, n = 1)
+
+set.seed(84735)
+one_simulation <- bikes |>
+  mutate(
+    mu = first_set$`(Intercept)` + first_set$temp_feel * temp_feel,
+    simulated_rides = rnorm(n(), mean = mu, sd = first_set$sigma)
+  ) |>
+  select(date, temp_feel, rides, simulated_rides)
+
+slice_head(one_simulation, n = 5)
+```
+
+###
+
+Using the first draw ($\beta_0^{(1)} = -2,149$, $\beta_1^{(1)} = 81.3$, $\sigma^{(1)} = 1,317$), individual daily draws can sit far from reality—such as `3,992` simulated rides versus `654` observed New Year's Day rides at `64.7°F`—because a posterior predictive check tests whether the *collective distribution* across all 500 days looks like the observed sample.
+
+### Exercise 5
+
+Compare that whole 500-day simulated sample against the actual `bikes` data. Replace the code in that chunk so that it reshapes `rides` and `simulated_rides` from `one_simulation` into two groups and computes `mean`, `sd`, `min`, `median`, and `max` for each series. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-5
+#| echo: false
+learnr2::question(
+  "Compare that whole 500-day simulated sample against the actual bikes data. Replace the code in that chunk so that it reshapes rides and simulated_rides from one_simulation into two groups and computes mean, sd, min, median, and max for each series. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-5-answer
+#| echo: true
+one_simulation |>
+  pivot_longer(c(rides, simulated_rides), names_to = "series", values_to = "count") |>
+  summarize(
+    mean = mean(count),
+    sd = sd(count),
+    min = min(count),
+    median = median(count),
+    max = max(count),
+    .by = series
+  )
+```
+
+###
+
+Even a single posterior draw closely mirrors the observed center (`mean = 3,565` vs `3,482`) and overall variability (`SD = 1,605` vs `1,575`), while revealing a structural limitation of the unbounded Normal likelihood: a minimum of `-1,072` simulated rides where real ridership cannot drop below `0` (`min = 20`).
+
+### Exercise 6
+
+Visually inspect the linearity and constant-variance assumptions in the raw data first. Replace the code in that chunk so that it plots a scatterplot of `rides` against `temp_feel` in `bikes` with small points and a straight linear trend line without a confidence ribbon, matching Figure 10.1. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-6
+#| echo: false
+learnr2::question(
+  "Visually inspect the linearity and constant-variance assumptions in the raw data first. Replace the code in that chunk so that it plots a scatterplot of rides against temp_feel in bikes with small points and a straight linear trend line without a confidence ribbon, matching Figure 10.1. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-6-answer
+#| echo: true
+#| fig-alt: "Scatterplot of daily Capital Bikeshare rides against perceived temperature in degrees Fahrenheit across 500 days with a fitted linear trend line. Ridership climbs steadily from under 1,000 rides below 45 degrees to roughly 5,000 rides near 85 degrees with fairly uniform vertical spread except on the coldest days."
+ggplot(bikes, aes(x = temp_feel, y = rides)) +
+  geom_point(size = 0.8, alpha = 0.7) +
+  geom_smooth(method = "lm", se = FALSE)
+```
+
+###
+
+Daily ridership increases roughly linearly across temperatures from `45°F` to `85°F` with broadly consistent vertical scatter around the line, aside from compressed low counts on the coldest winter days and a mild dip on the hottest summer afternoons.
+
+### Exercise 7
+
+Raw scatterplots do not scale once models include multiple predictors, whereas posterior predictive checks work for any regression. Replace the code in that chunk so that with random seed `84735` it plots a posterior predictive density overlay of `50` simulated ridership datasets from `bike_model` against the observed `rides` density, labeling the horizontal axis `"rides"`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-7
+#| echo: false
+learnr2::question(
+  "Raw scatterplots do not scale once models include multiple predictors, whereas posterior predictive checks work for any regression. Replace the code in that chunk so that with random seed 84735 it plots a posterior predictive density overlay of 50 simulated ridership datasets from bike_model against the observed rides density, labeling the horizontal axis \"rides\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-7-answer
+#| echo: true
+#| fig-alt: "Posterior predictive check overlaying 50 light-blue simulated ridership density curves from bike_model onto the dark-blue observed rides density across 500 days. The simulated curves match the center around 3,500 rides and overall width from 0 to 7,000 rides, while missing the two distinct peaks near 1,500 and 4,500 rides in the observed data."
+set.seed(84735)
+pp_check(bike_model, nreps = 50) +
+  xlab("rides")
+```
+
+###
+
+All 50 simulated datasets capture the center near `3,500` rides and overall width of Capital Bikeshare demand, yet smooth over the observed distribution's two distinct humps near `1,500` and `4,500` rides—signaling that additional seasonal or weather predictors could make the model less wrong.
+
+### Exercise 8
+
+Test Section 10.2.2's log-transformation remedy when both linearity and constant variance break down. Replace the code in that chunk so that with random seed `84735` it simulates `200` observations with `x` uniform on `[0, 10]` and `y` equal to the exponential of `1.2 + 0.35 * x` plus Normal noise with mean `0` and standard deviation `0.4`, fits both an untransformed Normal regression of `y` on `x` and a log-transformed Normal regression of `log_y` on `x` (`2` chains, `1,000` iterations, `refresh = 0`, seed `84735`), and compares their posterior predictive summary metrics (`mae`, `mae_scaled`, `within_50`, `within_95`, seed `84735`) alongside each model's share of negative predicted outcomes on the `y` scale. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-8
+#| echo: false
+learnr2::question(
+  "Test Section 10.2.2's log-transformation remedy when both linearity and constant variance break down. Replace the code in that chunk so that with random seed 84735 it simulates 200 observations with x uniform on [0, 10] and y equal to the exponential of 1.2 + 0.35 * x plus Normal noise with mean 0 and standard deviation 0.4, fits both an untransformed Normal regression of y on x and a log-transformed Normal regression of log_y on x (2 chains, 1,000 iterations, refresh = 0, seed 84735), and compares their posterior predictive summary metrics (mae, mae_scaled, within_50, within_95, seed 84735) alongside each model's share of negative predicted outcomes on the y scale. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-8-answer
+#| echo: true
+set.seed(84735)
+skewed_df <- tibble(
+  x = runif(200, min = 0, max = 10),
+  y = exp(1.2 + 0.35 * x + rnorm(200, mean = 0, sd = 0.4)),
+  log_y = log(y)
+)
+
+wrong_mod <- stan_glm(
+  y ~ x, data = skewed_df, family = gaussian,
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+log_mod <- stan_glm(
+  log_y ~ x, data = skewed_df, family = gaussian,
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+set.seed(84735)
+neg_wrong <- mean(posterior_predict(wrong_mod) < 0)
+set.seed(84735)
+neg_log <- mean(exp(posterior_predict(log_mod)) < 0)
+
+set.seed(84735)
+ps_wrong <- prediction_summary(wrong_mod, data = skewed_df) |>
+  mutate(model = "Untransformed y ~ x", share_negative_y = neg_wrong)
+set.seed(84735)
+ps_log <- prediction_summary(log_mod, data = skewed_df) |>
+  mutate(model = "Log-transformed log(y) ~ x", share_negative_y = neg_log)
+
+bind_rows(ps_wrong, ps_log) |>
+  select(model, mae, mae_scaled, within_50, within_95, share_negative_y)
+```
+
+###
+
+Fitting a straight-line homoscedastic Normal model directly to exponentially curved data generates `19.3%` impossible negative predictions and miscalibrated inner intervals (`within_50 = 0.580`), whereas modeling $\log(Y)$ eliminates negative predictions (`0%`) and restores exact `50.0%` inner coverage (`within_95 = 0.970`).
+
+### Exercise 9
+
+Apply the chapter's deduplication fix to `coffee_ratings` (Exercises 10.13 and 10.14). Replace the code in that chunk so that with random seed `84735` it selects `farm_name`, `total_cup_points`, `aroma`, and `aftertaste`, randomly samples `1` batch per `farm_name` into `new_coffee`, fits a Bayesian Normal regression `coffee_aroma_mod` of `total_cup_points` on `aroma` with centered intercept prior $N(75, 10^2)$ (`2` chains, `1,000` iterations, `refresh = 0`, seed `84735`), and tidies its fixed and auxiliary parameters with 90% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-9
+#| echo: false
+learnr2::question(
+  "Apply the chapter's deduplication fix to coffee_ratings (Exercises 10.13 and 10.14). Replace the code in that chunk so that with random seed 84735 it selects farm_name, total_cup_points, aroma, and aftertaste, randomly samples 1 batch per farm_name into new_coffee, fits a Bayesian Normal regression coffee_aroma_mod of total_cup_points on aroma with centered intercept prior N(75, 10^2) (2 chains, 1,000 iterations, refresh = 0, seed 84735), and tidies its fixed and auxiliary parameters with 90% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-9-answer
+#| echo: true
+set.seed(84735)
+new_coffee <- coffee_ratings |>
+  select(farm_name, total_cup_points, aroma, aftertaste) |>
+  group_by(farm_name) |>
+  sample_n(1) |>
+  ungroup()
+
+coffee_aroma_mod <- stan_glm(
+  total_cup_points ~ aroma,
+  data = new_coffee,
+  family = gaussian,
+  prior_intercept = normal(75, 10),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(coffee_aroma_mod, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.90)
+```
+
+###
+
+Across `572` independent coffee farms, a 1-point higher `aroma` grade corresponds to `6.16` additional `total_cup_points` (`90% CI: 5.73 to 6.61`), with residual standard deviation $\sigma = 1.96$ points (`90% CI: 1.86 to 2.06`).
+
+### Exercise 10
+
+Create a polished publication-quality posterior predictive check figure for `bike_model`. Replace the code in that chunk so that with random seed `84735` it draws `50` posterior predictive datasets from `bike_model`, overlays their `50` semi-transparent density curves (`"50 posterior simulated datasets"`) beneath the bold observed `bikes$rides` density curve (`"Observed ridership (500 days)"`) with a vertical dashed line at `0` rides, formats the horizontal axis with commas, and adds an informative title, a subtitle noting both the captured center/spread and the missed bimodal peaks, a legend, a source caption, and a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-10
+#| echo: false
+learnr2::question(
+  "Create a polished publication-quality posterior predictive check figure for bike_model. Replace the code in that chunk so that with random seed 84735 it draws 50 posterior predictive datasets from bike_model, overlays their 50 semi-transparent density curves (\"50 posterior simulated datasets\") beneath the bold observed bikes$rides density curve (\"Observed ridership (500 days)\") with a vertical dashed line at 0 rides, formats the horizontal axis with commas, and adds an informative title, a subtitle noting both the captured center/spread and the missed bimodal peaks, a legend, a source caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-10-answer
+#| echo: true
+#| fig-alt: "Publication-style density plot comparing 50 light-blue posterior predictive ridership curves from bike_model against the dark-navy observed Capital Bikeshare rides curve across 500 days, with a dashed vertical boundary at 0 rides. Simulated curves center near 3,500 rides with realistic spread, whereas observed ridership splits into two peaks near 1,500 and 4,500 rides and never crosses below zero."
+set.seed(84735)
+yrep_50 <- posterior_predict(bike_model, draws = 50)
+
+as_tibble(t(yrep_50), .name_repair = "unique_quiet") |>
+  pivot_longer(everything(), names_to = "draw", values_to = "rides") |>
+  ggplot(aes(x = rides)) +
+  geom_density(
+    aes(group = draw, color = "50 posterior simulated datasets"),
+    linewidth = 0.35,
+    alpha = 0.35
+  ) +
+  geom_density(
+    data = bikes,
+    aes(x = rides, color = "Observed ridership (500 days)"),
+    linewidth = 1.2
+  ) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey40") +
+  scale_x_continuous(labels = scales::label_comma()) +
+  scale_color_manual(
+    values = c(
+      "50 posterior simulated datasets" = "#74a9cf",
+      "Observed ridership (500 days)" = "#045a8d"
+    )
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Posterior Predictive Check of Daily Capital Bikeshare Ridership",
+    subtitle = "Normal temperature regression captures overall center (~3,482 rides) and range but misses seasonal bimodality",
+    x = "Daily Bikeshare Rides",
+    y = "Density",
+    color = NULL,
+    caption = "Source: Capital Bikeshare (2011–2012), bayesrules::bikes (n = 500 days)"
+  )
+```
+
+###
+
+Making the zero boundary and bimodal gap explicit illustrates George Box's maxim in action: `bike_model` is useful for estimating overall temperature sensitivity, yet omits non-temperature drivers that separate cool-season commuting from peak warm-season demand.
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Evaluate model fairness and posterior predictive checks
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: model-fairness-and-posterior-predictive-checks-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Evaluate model fairness and posterior predictive checks In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c8d19 (HEAD -> main, origin/main) Evaluate model fairness and posterior predictive checks
+18c4d90 Initial commit
+```
+
+###
+
+Posterior predictive checks test whether simulated datasets resemble the observed outcome distribution overall. Next we quantify how accurately our posterior predictive distributions predict individual observations and generalize to unseen future days.
+
+## Predictive Accuracy, Cross-Validation, and ELPD
+
+In Bayesian regression, the prediction for an outcome $Y_i$ is an entire posterior predictive distribution with mean $Y_i'$ and standard deviation $\text{sd}_i$. We evaluate predictive quality with raw and scaled errors, 50% and 95% interval coverage, $k$-fold cross-validation, and leave-one-out expected log-predictive density (ELPD).
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that evaluates `bike_model`'s posterior predictive distribution for October 22, 2012 (`6,228` observed rides on a `75°F` day, Section 10.3.1). With random seed `84735`, simulate `y_new` at `75°F` across the Markov chain parameter draws in `bike_model_df` and summarize the posterior predictive `mean`, `sd`, raw `error` (`6228 - mean`), `error_scaled` (`error / sd`), and the 50% and 95% interval bounds (`lower_95`, `lower_50`, `upper_50`, `upper_95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that evaluates bike_model's posterior predictive distribution for October 22, 2012 (6,228 observed rides on a 75F day, Section 10.3.1). With random seed 84735, simulate y_new at 75F across the Markov chain parameter draws in bike_model_df and summarize the posterior predictive mean, sd, raw error (6228 - mean), error_scaled (error / sd), and the 50% and 95% interval bounds (lower_95, lower_50, upper_50, upper_95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-1-answer
+#| echo: true
+set.seed(84735)
+predict_75 <- bike_model_df |>
+  mutate(
+    mu = `(Intercept)` + temp_feel * 75,
+    y_new = rnorm(n(), mean = mu, sd = sigma)
+  )
+
+predict_75 |>
+  summarize(
+    mean = mean(y_new),
+    sd = sd(y_new),
+    error = 6228 - mean(y_new),
+    error_scaled = (6228 - mean(y_new)) / sd(y_new),
+    lower_95 = quantile(y_new, 0.025),
+    lower_50 = quantile(y_new, 0.25),
+    upper_50 = quantile(y_new, 0.75),
+    upper_95 = quantile(y_new, 0.975)
+  )
+```
+
+###
+
+On October 22, 2012, actual ridership (`6,228`) exceeded the posterior predictive mean (`4,022`) by `2,206` rides—or `1.72` standard deviations (`SD = 1,280`)—falling above the 50% interval (`3,144` to `4,881`) yet comfortably inside the 95% prediction interval (`1,586` to `6,428`).
+
+### Exercise 2
+
+Reproduce Figure 10.7's comparison showing why raw prediction error alone can mislead. Replace the code in that chunk so that it creates a two-row table comparing `"Our Bayesian model"` (`mean = 3967`, `sd = 1280`) and `"Alternative model"` (`mean = 3967`, `sd = 500`) against observed `y = 6228`, computing `error`, `error_scaled`, Normal 95% predictive bounds `lower_95` and `upper_95`, and logical `inside_95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-2
+#| echo: false
+learnr2::question(
+  "Reproduce Figure 10.7's comparison showing why raw prediction error alone can mislead. Replace the code in that chunk so that it creates a two-row table comparing \"Our Bayesian model\" (mean = 3967, sd = 1280) and \"Alternative model\" (mean = 3967, sd = 500) against observed y = 6228, computing error, error_scaled, Normal 95% predictive bounds lower_95 and upper_95, and logical inside_95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-2-answer
+#| echo: true
+tibble(
+  model = c("Our Bayesian model", "Alternative model"),
+  mean = c(3967, 3967),
+  sd = c(1280, 500),
+  observed = 6228
+) |>
+  mutate(
+    error = observed - mean,
+    error_scaled = error / sd,
+    lower_95 = mean - qnorm(0.975) * sd,
+    upper_95 = mean + qnorm(0.975) * sd,
+    inside_95 = observed >= lower_95 & observed <= upper_95
+  )
+```
+
+###
+
+Although both models under-predict October 22 ridership by `2,261` rides, scaling by predictive spread shows `6,228` is a plausible `1.77`-SD outcome under our model (`95% PI: 1,458 to 6,476`) whereas the overconfident alternative misses by `4.52` standard deviations (`95% PI: 2,987 to 4,947`).
+
+### Exercise 3
+
+Visualize posterior predictive intervals across multiple days as in Figure 10.8 (right). Replace the code in that chunk so that with random seed `84735` it randomly samples `25` days from `bikes`, generates posterior predictive draws from `bike_model` for those `25` days, and plots their posterior predictive medians, 50% intervals, and 95% intervals against `temp_feel` alongside observed `rides`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-3
+#| echo: false
+learnr2::question(
+  "Visualize posterior predictive intervals across multiple days as in Figure 10.8 (right). Replace the code in that chunk so that with random seed 84735 it randomly samples 25 days from bikes, generates posterior predictive draws from bike_model for those 25 days, and plots their posterior predictive medians, 50% intervals, and 95% intervals against temp_feel alongside observed rides. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-3-answer
+#| echo: true
+#| fig-alt: "Posterior predictive interval plot for 25 sampled days from bikes across perceived temperatures from roughly 45 to 90 degrees Fahrenheit. Almost every dark-blue observed ridership point lies inside its vertical 95% prediction bar and roughly half lie inside the thicker 50% bar, with 95% intervals spanning about 5,000 rides."
+set.seed(84735)
+bikes_25 <- slice_sample(bikes, n = 25)
+predictions_25 <- posterior_predict(bike_model, newdata = bikes_25)
+
+ppc_intervals(
+  bikes_25$rides,
+  yrep = predictions_25,
+  x = bikes_25$temp_feel,
+  prob = 0.5,
+  prob_outer = 0.95
+) +
+  xlab("temp_feel") +
+  ylab("rides")
+```
+
+###
+
+Nearly every dark-blue observed count across the 25 days falls within its narrow 95% predictive bar and roughly half fall within the thicker 50% bar, though each 95% interval spans roughly `5,000` rides because temperature alone leaves substantial day-to-day variation.
+
+### Exercise 4
+
+Formalize those visual patterns across all `500` days of `bikes`. Replace the code in that chunk so that with random seed `84735` it computes the four overall posterior predictive summary statistics (`mae`, `mae_scaled`, `within_50`, and `within_95`) for `bike_model` on `bikes`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-4
+#| echo: false
+learnr2::question(
+  "Formalize those visual patterns across all 500 days of bikes. Replace the code in that chunk so that with random seed 84735 it computes the four overall posterior predictive summary statistics (mae, mae_scaled, within_50, and within_95) for bike_model on bikes. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-4-answer
+#| echo: true
+set.seed(84735)
+prediction_summary(bike_model, data = bikes)
+```
+
+###
+
+Across all `500` days in `bikes`, observed ridership sits a median absolute distance of `997.1` rides—or `0.770` posterior predictive standard deviations—from its posterior predictive mean, with `42.0%` of observations inside their 50% intervals and `96.2%` inside their 95% intervals.
+
+### Exercise 5
+
+Judging a model on the same data that trained it is like testing an anchovy taco recipe only on a friend who loves anchovies (Section 10.3.2). Replace the code in that chunk so that with random seed `84735` it randomly splits `bikes` into `450` training rows and `50` held-out testing rows, refits the same Bayesian Normal regression on the `450` training rows (`2` chains, `1,000` iterations, `refresh = 0`, seed `84735`), and compares posterior predictive summaries (`mae`, `mae_scaled`, `within_50`, `within_95`, seed `84735`) on the training split versus the held-out testing split. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-5
+#| echo: false
+learnr2::question(
+  "Judging a model on the same data that trained it is like testing an anchovy taco recipe only on a friend who loves anchovies (Section 10.3.2). Replace the code in that chunk so that with random seed 84735 it randomly splits bikes into 450 training rows and 50 held-out testing rows, refits the same Bayesian Normal regression on the 450 training rows (2 chains, 1,000 iterations, refresh = 0, seed 84735), and compares posterior predictive summaries (mae, mae_scaled, within_50, within_95, seed 84735) on the training split versus the held-out testing split. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-5-answer
+#| echo: true
+set.seed(84735)
+train_idx <- sample(seq_len(nrow(bikes)), size = 450)
+bikes_train <- bikes[train_idx, ]
+bikes_test <- bikes[-train_idx, ]
+
+train_mod <- stan_glm(
+  rides ~ temp_feel,
+  data = bikes_train,
+  family = gaussian,
+  prior_intercept = normal(5000, 1000),
+  prior = normal(100, 40),
+  prior_aux = exponential(0.0008),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+ps_train <- prediction_summary(train_mod, data = bikes_train) |>
+  mutate(split = "Training (450 days)")
+set.seed(84735)
+ps_test <- prediction_summary(train_mod, data = bikes_test) |>
+  mutate(split = "Testing (50 days)")
+
+bind_rows(ps_train, ps_test) |>
+  select(split, mae, mae_scaled, within_50, within_95)
+```
+
+###
+
+Held-out testing predictions miss by `1,017.8` rides (`0.801` SDs) compared with `967.5` rides (`0.758` SDs) on the 450 training days, showing how in-sample evaluation overstates out-of-sample accuracy while a single 50-day test split remains subject to random split luck.
+
+### Exercise 6
+
+Stabilize out-of-sample evaluation with 10-fold cross-validation, which partitions `bikes` into 10 non-overlapping 50-day folds, trains on 450 days, and tests on each held-out fold in turn. Replace the code in that chunk so that with random seed `84735` it runs 10-fold cross-validation (`k = 10`) on `bike_model` and `bikes`, saves the result to `cv_bikes`, and displays the 10 fold-level rows sorted from smallest `mae` to largest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-6
+#| echo: false
+learnr2::question(
+  "Stabilize out-of-sample evaluation with 10-fold cross-validation, which partitions bikes into 10 non-overlapping 50-day folds, trains on 450 days, and tests on each held-out fold in turn. Replace the code in that chunk so that with random seed 84735 it runs 10-fold cross-validation (k = 10) on bike_model and bikes, saves the result to cv_bikes, and displays the 10 fold-level rows sorted from smallest mae to largest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-6-answer
+#| echo: true
+set.seed(84735)
+cv_bikes <- prediction_summary_cv(model = bike_model, data = bikes, k = 10)
+
+cv_bikes$folds |>
+  arrange(mae)
+```
+
+###
+
+Across the 10 random 50-day folds, median absolute error ranges from `800.5` rides (`within_50 = 0.62`) in Fold 10 up to `1,270.3` rides (`within_50 = 0.30`) in Fold 7, demonstrating why relying on any single 90%/10% split can swing our accuracy estimate by hundreds of rides.
+
+### Exercise 7
+
+Compare the averaged 10-fold cross-validation estimate against the original in-sample summary. Replace the code in that chunk so that it combines the in-sample posterior predictive summary of `bike_model` on `bikes` (with random seed `84735`) and `cv_bikes$cv` into a two-row table labeled `"In-sample (500 days)"` and `"10-fold CV average"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-7
+#| echo: false
+learnr2::question(
+  "Compare the averaged 10-fold cross-validation estimate against the original in-sample summary. Replace the code in that chunk so that it combines the in-sample posterior predictive summary of bike_model on bikes (with random seed 84735) and cv_bikes$cv into a two-row table labeled \"In-sample (500 days)\" and \"10-fold CV average\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-7-answer
+#| echo: true
+set.seed(84735)
+bind_rows(
+  prediction_summary(bike_model, data = bikes) |>
+    mutate(evaluation = "In-sample (500 days)"),
+  cv_bikes$cv |>
+    mutate(evaluation = "10-fold CV average")
+) |>
+  select(evaluation, mae, mae_scaled, within_50, within_95)
+```
+
+###
+
+When predicting ridership on an unseen day tomorrow, we should expect our forecast to miss by roughly `1,026.5` rides (`0.797` SDs) under 10-fold cross-validation rather than the slightly optimistic `997.1` rides (`0.770` SDs) measured in sample.
+
+### Exercise 8
+
+Test Section 10.3.4 and Exercise 10.21's idea of switching predictors from temperature to humidity. Replace the code in that chunk so that it fits `humidity_model` regressing `rides` on `humidity` in `bikes` with centered intercept prior $N(5000, 1000^2)$ (`2` chains, `1,000` iterations, `refresh = 0`, seed `84735`) and compares posterior predictive summaries (`mae`, `mae_scaled`, `within_50`, `within_95`, seed `84735`) between `bike_model` and `humidity_model`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-8
+#| echo: false
+learnr2::question(
+  "Test Section 10.3.4 and Exercise 10.21's idea of switching predictors from temperature to humidity. Replace the code in that chunk so that it fits humidity_model regressing rides on humidity in bikes with centered intercept prior N(5000, 1000^2) (2 chains, 1,000 iterations, refresh = 0, seed 84735) and compares posterior predictive summaries (mae, mae_scaled, within_50, within_95, seed 84735) between bike_model and humidity_model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-8-answer
+#| echo: true
+humidity_model <- stan_glm(
+  rides ~ humidity,
+  data = bikes,
+  family = gaussian,
+  prior_intercept = normal(5000, 1000),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+ps_temp <- prediction_summary(bike_model, data = bikes) |>
+  mutate(model = "rides ~ temp_feel")
+set.seed(84735)
+ps_hum <- prediction_summary(humidity_model, data = bikes) |>
+  mutate(model = "rides ~ humidity")
+
+bind_rows(ps_temp, ps_hum) |>
+  select(model, mae, mae_scaled, within_50, within_95)
+```
+
+###
+
+Replacing `temp_feel` with `humidity` worsens median absolute error by `165` rides (`1,162.2` vs `997.1`), even though `humidity_model`'s larger residual noise inflates its predictive standard deviation enough to make `mae_scaled` (`0.743` vs `0.770`) appear slightly smaller.
+
+### Exercise 9
+
+Evaluate Section 10.3.3's leave-one-out expected log-predictive density (ELPD), which rewards models that assign higher posterior predictive probability density $\log f(y_{\text{new}} \mid \vec{y})$ to held-out observations. Replace the code in that chunk so that it computes leave-one-out ELPD estimates and standard errors for `bike_model` and `humidity_model`, along with their pairwise ELPD difference and standard error. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-9
+#| echo: false
+learnr2::question(
+  "Evaluate Section 10.3.3's leave-one-out expected log-predictive density (ELPD), which rewards models that assign higher posterior predictive probability density to held-out observations. Replace the code in that chunk so that it computes leave-one-out ELPD estimates and standard errors for bike_model and humidity_model, along with their pairwise ELPD difference and standard error. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-9-answer
+#| echo: true
+loo_temp <- loo(bike_model)
+loo_hum <- loo(humidity_model)
+
+tibble(
+  model = c("rides ~ temp_feel", "rides ~ humidity"),
+  elpd_loo = c(
+    loo_temp$estimates["elpd_loo", "Estimate"],
+    loo_hum$estimates["elpd_loo", "Estimate"]
+  ),
+  se_elpd = c(
+    loo_temp$estimates["elpd_loo", "SE"],
+    loo_hum$estimates["elpd_loo", "SE"]
+  )
+) |>
+  mutate(
+    elpd_diff_vs_best = elpd_loo - max(elpd_loo),
+    se_diff_pair = as.numeric(loo_compare(loo_temp, loo_hum)[, "se_diff"])
+  )
+```
+
+###
+
+While an isolated ELPD of `-4,289.1` (`SE = 13.1`) has no universal benchmark scale, comparing models on the exact same 500 days shows `temp_feel` beats `humidity` (`-4,391.6`) by `102.5` log-density points with a pairwise standard error of just `12.3`—over eight standard errors of decisive out-of-sample superiority.
+
+### Exercise 10
+
+Illustrate Section 10.4's distinction between *how good is the MCMC simulation?* and *how good is the model?*. Replace the code in that chunk so that it extracts `Rhat` and effective sample size `n_eff` for the intercept, slope, and `sigma` of both `bike_model` and `humidity_model` alongside each model's `elpd_loo`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-10
+#| echo: false
+learnr2::question(
+  "Illustrate Section 10.4's distinction between how good is the MCMC simulation? and how good is the model?. Replace the code in that chunk so that it extracts Rhat and effective sample size n_eff for the intercept, slope, and sigma of both bike_model and humidity_model alongside each model's elpd_loo. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-10-answer
+#| echo: true
+bind_rows(
+  as_tibble(
+    bike_model$stan_summary[c("(Intercept)", "temp_feel", "sigma"), c("Rhat", "n_eff")],
+    rownames = "parameter"
+  ) |>
+    mutate(model = "rides ~ temp_feel", elpd_loo = loo_temp$estimates["elpd_loo", "Estimate"]),
+  as_tibble(
+    humidity_model$stan_summary[c("(Intercept)", "humidity", "sigma"), c("Rhat", "n_eff")],
+    rownames = "parameter"
+  ) |>
+    mutate(model = "rides ~ humidity", elpd_loo = loo_hum$estimates["elpd_loo", "Estimate"])
+) |>
+  select(model, parameter, Rhat, n_eff, elpd_loo)
+```
+
+###
+
+Both regressions exhibit rock-solid Markov chain mixing (`Rhat` within `0.002` of `1.000` and `n_eff` between `777` and `1,179`), confirming that healthy MCMC diagnostics only guarantee a faithful approximation of your chosen model—you can accurately approximate a weak model (`elpd_loo = -4,391.6`) if you skip predictive evaluation.
+
+### Exercise 11
+
+Return to `new_coffee` to answer Exercise 10.19: if you could choose only one sensory predictor of `total_cup_points`, should it be `aroma` or `aftertaste`? Replace the code in that chunk so that it fits `coffee_after_mod` regressing `total_cup_points` on `aftertaste` in `new_coffee` with centered intercept prior $N(75, 10^2)$ (`2` chains, `1,000` iterations, `refresh = 0`, seed `84735`) and compares posterior predictive summaries (`mae`, `mae_scaled`, `within_50`, `within_95`, seed `84735`) against `coffee_aroma_mod`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-11
+#| echo: false
+learnr2::question(
+  "Return to new_coffee to answer Exercise 10.19: if you could choose only one sensory predictor of total_cup_points, should it be aroma or aftertaste? Replace the code in that chunk so that it fits coffee_after_mod regressing total_cup_points on aftertaste in new_coffee with centered intercept prior N(75, 10^2) (2 chains, 1,000 iterations, refresh = 0, seed 84735) and compares posterior predictive summaries (mae, mae_scaled, within_50, within_95, seed 84735) against coffee_aroma_mod. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-11-answer
+#| echo: true
+coffee_after_mod <- stan_glm(
+  total_cup_points ~ aftertaste,
+  data = new_coffee,
+  family = gaussian,
+  prior_intercept = normal(75, 10),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+ps_aroma <- prediction_summary(coffee_aroma_mod, data = new_coffee) |>
+  mutate(predictor = "aroma")
+set.seed(84735)
+ps_after <- prediction_summary(coffee_after_mod, data = new_coffee) |>
+  mutate(predictor = "aftertaste")
+
+bind_rows(ps_aroma, ps_after) |>
+  select(predictor, mae, mae_scaled, within_50, within_95)
+```
+
+###
+
+Across the `572` independent farms in `new_coffee`, `aftertaste` outperforms `aroma` on predictive accuracy, reducing median absolute error by nearly a fifth from `0.885` to `0.712` cup points while maintaining `96.3%` coverage on 95% prediction intervals.
+
+### Exercise 12
+
+Create a polished publication-quality posterior predictive accuracy chart across all `500` days of `bikes`. Replace the code in that chunk so that with random seed `84735` it computes posterior predictive 50% and 95% bands and the predictive median across a smooth `100`-point `temp_feel` grid from `bike_model`, classifies each of the `500` observed `bikes` days from posterior predictions (seed `84735`) into `"Inside 50% PI"`, `"50%–95% PI"`, or `"Outside 95% PI"`, overlays shaded 95% and 50% predictive ribbons, the median line, and colored observed points, formats ridership with commas, and adds an informative title, a subtitle citing the 10-fold CV MAE (`1,027` rides) and `96.2%` interval coverage, a caption, and a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-12
+#| echo: false
+learnr2::question(
+  "Create a polished publication-quality posterior predictive accuracy chart across all 500 days of bikes. Replace the code in that chunk so that with random seed 84735 it computes posterior predictive 50% and 95% bands and the predictive median across a smooth 100-point temp_feel grid from bike_model, classifies each of the 500 observed bikes days from posterior predictions (seed 84735) into \"Inside 50% PI\", \"50%–95% PI\", or \"Outside 95% PI\", overlays shaded 95% and 50% predictive ribbons, the median line, and colored observed points, formats ridership with commas, and adds an informative title, a subtitle citing the 10-fold CV MAE (1,027 rides) and 96.2% interval coverage, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-12-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 500 daily Capital Bikeshare ride counts against perceived temperature overlaid with shaded 95% and 50% posterior predictive bands and the posterior predictive median line from bike_model. Exactly 96.2% of days fall inside the 95% band (42.0% inside the 50% band), with only a handful of extreme high- or low-ridership days landing outside the 95% bounds."
+temp_grid <- tibble(
+  temp_feel = seq(min(bikes$temp_feel), max(bikes$temp_feel), length.out = 100)
+)
+set.seed(84735)
+grid_pred <- posterior_predict(bike_model, newdata = temp_grid)
+band_df <- temp_grid |>
+  mutate(
+    q025 = apply(grid_pred, 2, quantile, probs = 0.025),
+    q25 = apply(grid_pred, 2, quantile, probs = 0.25),
+    q50 = apply(grid_pred, 2, quantile, probs = 0.50),
+    q75 = apply(grid_pred, 2, quantile, probs = 0.75),
+    q975 = apply(grid_pred, 2, quantile, probs = 0.975)
+  )
+
+set.seed(84735)
+obs_pred <- posterior_predict(bike_model, newdata = bikes)
+bikes_cov <- bikes |>
+  mutate(
+    q025 = apply(obs_pred, 2, quantile, probs = 0.025),
+    q25 = apply(obs_pred, 2, quantile, probs = 0.25),
+    q75 = apply(obs_pred, 2, quantile, probs = 0.75),
+    q975 = apply(obs_pred, 2, quantile, probs = 0.975),
+    coverage = case_when(
+      rides >= q25 & rides <= q75 ~ "Inside 50% PI",
+      rides >= q025 & rides <= q975 ~ "50%–95% PI",
+      TRUE ~ "Outside 95% PI"
+    ) |>
+      factor(levels = c("Inside 50% PI", "50%–95% PI", "Outside 95% PI"))
+  )
+
+ggplot() +
+  geom_ribbon(
+    data = band_df,
+    aes(x = temp_feel, ymin = q025, ymax = q975),
+    fill = "#bdd7e7",
+    alpha = 0.45
+  ) +
+  geom_ribbon(
+    data = band_df,
+    aes(x = temp_feel, ymin = q25, ymax = q75),
+    fill = "#6baed6",
+    alpha = 0.55
+  ) +
+  geom_line(
+    data = band_df,
+    aes(x = temp_feel, y = q50),
+    color = "#08519c",
+    linewidth = 0.9
+  ) +
+  geom_point(
+    data = bikes_cov,
+    aes(x = temp_feel, y = rides, color = coverage),
+    size = 1.6,
+    alpha = 0.85
+  ) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  scale_color_manual(
+    values = c(
+      "Inside 50% PI" = "#08519c",
+      "50%–95% PI" = "#2b8cbe",
+      "Outside 95% PI" = "#d95f0e"
+    )
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Capital Bikeshare Ridership vs. Posterior Predictive Intervals",
+    subtitle = "96.2% of days fall inside 95% intervals (42.0% inside 50% PIs), with 10-fold CV MAE of 1,027 rides",
+    x = "Perceived Temperature (°F)",
+    y = "Daily Bikeshare Rides",
+    color = "Interval Membership",
+    caption = "Source: Capital Bikeshare (2011–2012), bayesrules::bikes (n = 500 days, shaded 50% and 95% PIs)"
+  )
+```
+
+###
+
+Well-calibrated 95% posterior predictive bands (`96.2%` empirical coverage) faithfully communicate uncertainty around the linear trend, while their ~`5,000`-ride width motivates Chapter 11's multivariable models that combine temperature with humidity, windspeed, and weekend indicators.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare predictive accuracy with cross-validation and ELPD
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: predictive-accuracy-cross-validation-and-elpd-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare predictive accuracy with cross-validation and ELPD In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f39b71c (HEAD -> main, origin/main) Compare predictive accuracy with cross-validation and ELPD
+a4c8d19 Evaluate model fairness and posterior predictive checks
+18c4d90 Initial commit
+```
+
+###
+
+Combining ethical reflection, graphical posterior predictive checks, cross-validated MAE, and LOO ELPD provides a disciplined evaluation checklist for every Bayesian regression model you build.
+
+## Summary
+
+This tutorial covered [Chapter 10: Evaluating Regression Models](https://www.bayesrulesbook.com/chapter-10.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to evaluate data collection and modeling fairness, diagnose violations of independence, linearity, and constant variance through posterior predictive checks and transformations, quantify predictive accuracy using raw and scaled errors plus 50% and 95% prediction intervals, and compare out-of-sample generalization using 10-fold cross-validation and leave-one-out expected log-predictive density.
+
+For deeper reading on graphical posterior predictive checks across applied Bayesian workflows, see Gabry, Simpson, Vehtari, Betancourt, and Gelman's 2019 *Journal of the Royal Statistical Society* paper "[Visualization in Bayesian Workflow](https://doi.org/10.1111/rssa.12378)". For the theory and Pareto-smoothed importance sampling diagnostics behind leave-one-out ELPD, explore Vehtari, Gelman, and Gabry's "[Practical Bayesian Model Evaluation Using Leave-One-Out Cross-Validation and WAIC](https://doi.org/10.1007/s11222-016-9696-4)" and the **[loo](https://mc-stan.org/loo/)** package documentation.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/evaluating-regression/blob/main/analysis.qmd`.
+
+###
+
+Your published repository documents posterior predictive checks, log transformations for heteroscedastic data, 10-fold cross-validation, and ELPD model comparisons on Capital Bikeshare and specialty coffee ratings.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/evaluating-regression/`.
+
+###
+
+Evaluating fairness, model assumptions, and out-of-sample predictive accuracy prepares you for multivariable and generalized linear Bayesian models in the chapters ahead.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "evaluating-regression")
+```

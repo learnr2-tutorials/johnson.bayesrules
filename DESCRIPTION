@@ -1,0 +1,47 @@
+Package: johnson.bayesrules
+Title: Tutorials for Bayes Rules!
+Version: 0.1.0
+Authors@R:
+    c(
+    person(given = "David",
+           family = "Kane",
+           role = c("aut", "cre", "cph"),
+           email = "dave.kane@gmail.com",
+           comment = c(ORCID = "0000-0002-6660-3934")))
+Description: Collection of tutorials, one per chapter, accompanying 'Bayes
+    Rules! An Introduction to Applied Bayesian Modeling' (1st edition) by
+    Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. Students work through
+    each chapter's Bayesian foundations, MCMC algorithms, regression,
+    classification, and hierarchical modeling workflows in R, using AI to
+    build an analysis in their own Quarto document. Built with the 'learnr2'
+    package.
+Depends: R (>= 4.1.0)
+License: MIT + file LICENSE
+Copyright: See file inst/COPYRIGHTS for passages adapted from 'Bayes
+    Rules! An Introduction to Applied Bayesian Modeling', which is under
+    CC BY-NC-SA 4.0.
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/testthat/edition: 3
+BugReports: https://github.com/learnr2-tutorials/johnson.bayesrules/issues
+URL: https://learnr2-tutorials.github.io/johnson.bayesrules/, https://github.com/learnr2-tutorials/johnson.bayesrules
+Imports:
+    learnr2
+Suggests:
+    bayesplot,
+    bayesrules,
+    broom.mixed,
+    e1071,
+    janitor,
+    knitr,
+    lme4,
+    posterior,
+    quarto,
+    rstanarm,
+    scales,
+    testthat,
+    tidybayes,
+    tidyverse
+SystemRequirements: Quarto command line tool
+    (https://github.com/quarto-dev/quarto-cli).
+Config/roxygen2/version: 8.1.2

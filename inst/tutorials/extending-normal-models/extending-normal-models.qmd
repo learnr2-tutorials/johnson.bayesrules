@@ -1,0 +1,1159 @@
+---
+title: "Extending the Normal Regression Model"
+subtitle: "Categorical predictors, multivariable Bayesian regression, interaction terms, ELPD model comparison, and the bias-variance trade-off."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 11
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 11: Extending the Normal Regression Model](https://www.bayesrulesbook.com/chapter-11.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to incorporate categorical predictors, multiple quantitative and categorical predictors, and interaction terms into Bayesian Normal regression models, and how to compare competing models using posterior predictive checks, cross-validation, expected log-predictive density (ELPD), and the bias-variance trade-off.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `extending-normal-models`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Extending the Normal Regression Model"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named extending-normal-models. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Extending the Normal Regression Model\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Simple Bayesian Normal regression models one quantitative outcome $Y$ from a single quantitative predictor $X_1$, assuming $Y_i \mid \beta_0, \beta_1, \sigma \stackrel{\text{ind}}{\sim} \text{Normal}(\beta_0 + \beta_1 X_{i1}, \sigma^2)$. Extending $\mu_i$ to indicator variables, additional predictors, and product terms lets the Normal model capture group shifts, multivariable adjustments, and group-specific slopes.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[tidybayes](https://mjskay.github.io/tidybayes/)**, **[broom.mixed](https://cran.r-project.org/package=broom.mixed/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, tidybayes, broom.mixed, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+library(scales)
+```
+
+###
+
+**bayesrules** supplies the Australian weather dataset `weather_WU`, Capital Bikeshare dataset `bike_users`, and Palmer Archipelago dataset `penguins_bayes`, while **rstanarm** fits precompiled Stan regression models without C++ compilation overhead.
+
+## Categorical, multivariable, and interaction models
+
+Predicting afternoon temperature (`temp3pm`, in degrees Celsius) from morning weather readings in `weather_WU` shows why a single quantitative predictor often leaves systematic structure unexplained. This section builds Normal Bayesian models with a binary location indicator, both morning temperature and location together, and an interaction between location and morning humidity.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that groups `weather_WU` by `location` and summarizes the day count `n`, mean morning temperature `mean_temp9am`, mean afternoon temperature `mean_temp3pm`, afternoon temperature standard deviation `sd_temp3pm`, and mean morning humidity `mean_humidity9am`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that groups weather_WU by location and summarizes the day count n, mean morning temperature mean_temp9am, mean afternoon temperature mean_temp3pm, afternoon temperature standard deviation sd_temp3pm, and mean morning humidity mean_humidity9am. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-1-answer
+#| echo: true
+weather_WU |>
+  group_by(location) |>
+  summarize(
+    n = n(),
+    mean_temp9am = mean(temp9am),
+    mean_temp3pm = mean(temp3pm),
+    sd_temp3pm = sd(temp3pm),
+    mean_humidity9am = mean(humidity9am)
+  )
+```
+
+###
+
+Across 100 days in each city, desert Uluru averages `29.7` °C at 3 p.m. (`sd = 6.82` °C) with dry `41.5%` morning humidity, whereas coastal Wollongong averages `19.4` °C at 3 p.m. (`sd = 3.66` °C) with `65.7%` morning humidity.
+
+### Exercise 2
+
+Replace the code in that chunk so that it fits a simple Normal Bayesian regression `weather_model_1` of `temp3pm` on `temp9am` using `weather_WU`, with a $\text{Normal}(25, 5^2)$ prior on the centered intercept, autoscaled weakly informative $\text{Normal}(0, 2.5^2)$ slope and $\text{Exp}(1)$ residual-scale priors, `2` chains of `1000` iterations, `refresh = 0`, and random seed `84735`. Display a tidy table of fixed and auxiliary parameters with 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a simple Normal Bayesian regression weather_model_1 of temp3pm on temp9am using weather_WU, with a Normal(25, 5^2) prior on the centered intercept, autoscaled weakly informative Normal(0, 2.5^2) slope and Exp(1) residual-scale priors, 2 chains of 1000 iterations, refresh = 0, and random seed 84735. Display a tidy table of fixed and auxiliary parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-2-answer
+#| echo: true
+weather_model_1 <- stan_glm(
+  temp3pm ~ temp9am,
+  data = weather_WU,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(weather_model_1, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+The 80% credible interval for `temp9am` runs from `0.981` to `1.10` °C per 1 °C warmer morning, while the residual standard deviation `sigma` has posterior median `4.11` °C (`80% CI: 3.88, 4.38`).
+
+### Exercise 3
+
+Keep the `weather_model_1` fit in that chunk and replace the summary line with a posterior predictive density check overlaying 50 simulated afternoon-temperature datasets against the observed `temp3pm` distribution, using random seed `84735`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-3
+#| echo: false
+learnr2::question(
+  "Keep the weather_model_1 fit in that chunk and replace the summary line with a posterior predictive density check overlaying 50 simulated afternoon-temperature datasets against the observed temp3pm distribution, using random seed 84735. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-3-answer
+#| echo: true
+#| fig-alt: "Posterior predictive density plot comparing observed temp3pm (dark curve) against 50 simulated datasets from weather_model_1 (light curves). Observed afternoon temperatures show two distinct peaks near 19 C and 34 C, whereas the simulated curves form a single broad mound centered near 25 C."
+set.seed(84735)
+pp_check(weather_model_1, nreps = 50) +
+  labs(x = "3 p.m. Temperature (C)", y = "Density")
+```
+
+###
+
+Although the 50 posterior predictive draws from `pp_check()` match the overall center (`24.5` °C) and spread of `temp3pm`, none of them reproduce the two distinct peaks near `19` °C and `34` °C created by pooling coastal Wollongong with desert Uluru.
+
+### Exercise 4
+
+Replace the code in that chunk so that it fits a categorical-predictor Normal Bayesian model `weather_model_2` of `temp3pm` on `location` (with the same $\text{Normal}(25, 5^2)$ centered-intercept prior, autoscaled weakly informative priors, `2` chains of `1000` iterations, `refresh = 0`, and random seed `84735`). Extract the posterior Markov chain draws to compute the posterior median and 10th and 90th percentiles (`q10` and `q90`) of the typical 3 p.m. temperature in Uluru ($\beta_0$) and in Wollongong ($\beta_0 + \beta_1$). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-4
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits a categorical-predictor Normal Bayesian model weather_model_2 of temp3pm on location (with the same Normal(25, 5^2) centered-intercept prior, autoscaled weakly informative priors, 2 chains of 1000 iterations, refresh = 0, and random seed 84735). Extract the posterior Markov chain draws to compute the posterior median and 10th and 90th percentiles (q10 and q90) of the typical 3 p.m. temperature in Uluru (beta_0) and in Wollongong (beta_0 + beta_1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-4-answer
+#| echo: true
+weather_model_2 <- stan_glm(
+  temp3pm ~ location,
+  data = weather_WU,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+as_tibble(weather_model_2) |>
+  transmute(
+    Uluru = `(Intercept)`,
+    Wollongong = `(Intercept)` + locationWollongong
+  ) |>
+  pivot_longer(everything(), names_to = "city", values_to = "typical_temp3pm") |>
+  group_by(city) |>
+  summarize(
+    median = median(typical_temp3pm),
+    q10 = quantile(typical_temp3pm, 0.10),
+    q90 = quantile(typical_temp3pm, 0.90)
+  )
+```
+
+###
+
+Because `"Uluru"` is first alphabetically, R sets $X_{i2} = 0$ for Uluru ($\mu = \beta_0$, median `29.7` °C, 80% CI `29.0` to `30.4`) and $X_{i2} = 1$ for Wollongong ($\mu = \beta_0 + \beta_1$, median `19.4` °C, 80% CI `18.7` to `20.1`), reflecting a `-10.3` °C city difference.
+
+### Exercise 5
+
+Before fitting the two-predictor model to the data, check what its weakly informative priors imply. Replace the code in that chunk so that it runs a prior predictive simulation `weather_model_3_prior` of `temp3pm` on `temp9am + location` (sampling from the prior predictive distribution only, with centered intercept prior $\text{Normal}(25, 5^2)$, autoscaled weakly informative priors, `2` chains of `1000` iterations, `refresh = 0`, and seed `84735`). Draw `100` prior predicted datasets across `weather_WU` with random seed `84735` and summarize the mean, standard deviation, and 5th and 95th percentiles of `.prediction`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-5
+#| echo: false
+learnr2::question(
+  "Before fitting the two-predictor model to the data, check what its weakly informative priors imply. Replace the code in that chunk so that it runs a prior predictive simulation weather_model_3_prior of temp3pm on temp9am + location (sampling from the prior predictive distribution only, with centered intercept prior Normal(25, 5^2), autoscaled weakly informative priors, 2 chains of 1000 iterations, refresh = 0, and seed 84735). Draw 100 prior predicted datasets across weather_WU with random seed 84735 and summarize the mean, standard deviation, and 5th and 95th percentiles of .prediction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-5-answer
+#| echo: true
+weather_model_3_prior <- stan_glm(
+  temp3pm ~ temp9am + location,
+  data = weather_WU,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  prior_PD = TRUE,
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+set.seed(84735)
+weather_WU |>
+  add_predicted_draws(weather_model_3_prior, ndraws = 100) |>
+  ungroup() |>
+  summarize(
+    mean_pred = mean(.prediction),
+    sd_pred = sd(.prediction),
+    q05 = quantile(.prediction, 0.05),
+    q95 = quantile(.prediction, 0.95)
+  )
+```
+
+###
+
+Setting `prior_PD = TRUE` confirms that our weakly informative priors center prior simulated temperatures at `25.1` °C while allowing wide 5th-to-95th-percentile uncertainty (`-22.7` °C to `73.2` °C) and zero prior preference for positive versus negative slopes or city shifts.
+
+### Exercise 6
+
+Replace the code in that chunk so that it fits the posterior two-predictor model `weather_model_3` of `temp3pm` on `temp9am + location` (`2` chains of `1000` iterations, `refresh = 0`, seed `84735`, and centered intercept prior $\text{Normal}(25, 5^2)$) and displays a tidy summary of fixed and auxiliary parameters with 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-6
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it fits the posterior two-predictor model weather_model_3 of temp3pm on temp9am + location (2 chains of 1000 iterations, refresh = 0, seed 84735, and centered intercept prior Normal(25, 5^2)) and displays a tidy summary of fixed and auxiliary parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-6-answer
+#| echo: true
+weather_model_3 <- stan_glm(
+  temp3pm ~ temp9am + location,
+  data = weather_WU,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(weather_model_3, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+Controlling for `location`, each 1 °C increase in `temp9am` corresponds to `0.858` °C warmer afternoon temperatures (`80% CI: 0.821, 0.894`), and on mornings with equal `temp9am`, Wollongong averages `7.04` °C cooler at 3 p.m. than Uluru (`80% CI: -7.53, -6.60`), cutting `sigma` down to `2.38` °C.
+
+### Exercise 7
+
+Keep `weather_model_3` in that chunk and replace the tidy table with posterior predictions for two new mornings where `temp9am = 10`—one in `"Uluru"` and one in `"Wollongong"`—using random seed `84735`. Summarize the posterior predictive median and 10th and 90th percentiles (`q10` and `q90`) for each city. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-7
+#| echo: false
+learnr2::question(
+  "Keep weather_model_3 in that chunk and replace the tidy table with posterior predictions for two new mornings where temp9am = 10—one in \"Uluru\" and one in \"Wollongong\"—using random seed 84735. Summarize the posterior predictive median and 10th and 90th percentiles (q10 and q90) for each city. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-7-answer
+#| echo: true
+set.seed(84735)
+pred_10c <- posterior_predict(
+  weather_model_3,
+  newdata = tibble(temp9am = c(10, 10), location = c("Uluru", "Wollongong"))
+)
+colnames(pred_10c) <- c("Uluru", "Wollongong")
+
+as_tibble(pred_10c) |>
+  pivot_longer(everything(), names_to = "location", values_to = "pred_temp3pm") |>
+  group_by(location) |>
+  summarize(
+    median = median(pred_temp3pm),
+    q10 = quantile(pred_temp3pm, 0.10),
+    q90 = quantile(pred_temp3pm, 0.90)
+  )
+```
+
+###
+
+On a 10 °C morning, `posterior_predict()` combines parameter uncertainty in $(\beta_0, \beta_1, \beta_2)$ with day-to-day scatter $\sigma$, forecasting `19.9` °C (`80% PI: 16.9, 23.3`) in Uluru versus `12.9` °C (`80% PI: 9.96, 16.0`) in Wollongong.
+
+### Exercise 8
+
+Parallel slopes do not hold for every predictor pair. Replace the code in that chunk so that it fits `interaction_model` regressing `temp3pm` on `location`, `humidity9am`, and their interaction (`2` chains of `1000` iterations, `refresh = 0`, seed `84735`, centered intercept prior $\text{Normal}(25, 5^2)$) and displays a tidy table of fixed and auxiliary parameters with 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-8
+#| echo: false
+learnr2::question(
+  "Parallel slopes do not hold for every predictor pair. Replace the code in that chunk so that it fits interaction_model regressing temp3pm on location, humidity9am, and their interaction (2 chains of 1000 iterations, refresh = 0, seed 84735, centered intercept prior Normal(25, 5^2)) and displays a tidy table of fixed and auxiliary parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-8-answer
+#| echo: true
+interaction_model <- stan_glm(
+  temp3pm ~ location * humidity9am,
+  data = weather_WU,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(interaction_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+In Uluru ($X_2 = 0$), afternoon temperature falls by `-0.189` °C per percentage point of morning humidity (`80% CI: -0.215, -0.166`), whereas the interaction coefficient `locationWollongong:humidity9am` adds `+0.247` (`80% CI: 0.195, 0.292`, entirely above zero), flipping Wollongong's humidity slope to `-0.189 + 0.247 = +0.058` °C per percentage point.
+
+### Exercise 9
+
+Domain context and exploratory summaries help decide when an interaction term is warranted before running MCMC. Temporarily replace the code in that chunk to group `bike_users` by `user` (`"casual"` versus `"registered"`) and `weekend`, computing `days`, `mean_rides`, and the ordinary least-squares slope `temp_slope` of `rides` on `temp_actual` within each group. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-9
+#| echo: false
+learnr2::question(
+  "Domain context and exploratory summaries help decide when an interaction term is warranted before running MCMC. Temporarily replace the code in that chunk to group bike_users by user (\"casual\" versus \"registered\") and weekend, computing days, mean_rides, and the ordinary least-squares slope temp_slope of rides on temp_actual within each group. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-9-answer
+#| echo: true
+bike_users |>
+  group_by(user, weekend) |>
+  summarize(
+    days = n(),
+    mean_rides = mean(rides),
+    temp_slope = coef(lm(rides ~ temp_actual))[2],
+    .groups = "drop"
+  )
+```
+
+###
+
+Registered commuters respond to warmer weather at nearly identical rates on weekdays (`69.4` rides per °F) and weekends (`72.4` rides per °F), whereas casual riders nearly triple their temperature sensitivity on weekends (`55.3` versus `19.2` rides per °F)—a clear interaction driven by recreational weekend riding.
+
+### Exercise 10
+
+Return to the Australian weather interaction model. Replace the code in that chunk so that it fits `interaction_model` (`temp3pm` on `location`, `humidity9am`, and their interaction with seed `84735`), draws `100` posterior expected-value lines across `weather_WU` with random seed `84735`, and plots those semi-transparent lines alongside the observed `(humidity9am, temp3pm)` points colored by `location`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-10
+#| echo: false
+learnr2::question(
+  "Return to the Australian weather interaction model. Replace the code in that chunk so that it fits interaction_model (temp3pm on location, humidity9am, and their interaction with seed 84735), draws 100 posterior expected-value lines across weather_WU with random seed 84735, and plots those semi-transparent lines alongside the observed (humidity9am, temp3pm) points colored by location. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 3 p.m. temperature versus 9 a.m. humidity for 200 days in Uluru and Wollongong overlaid with 100 posterior regression lines per city. All 100 Uluru lines slope steeply downward from roughly 36 C at 10% humidity to 20 C at 90% humidity, while all 100 Wollongong lines slope gently upward around 18 C to 21 C."
+set.seed(84735)
+weather_WU |>
+  add_epred_draws(interaction_model, ndraws = 100) |>
+  ggplot(aes(x = humidity9am, y = temp3pm, color = location)) +
+  geom_point(data = weather_WU, size = 1.2, alpha = 0.7) +
+  geom_line(aes(y = .epred, group = paste(location, .draw)), alpha = 0.12)
+```
+
+###
+
+Every one of the 100 posterior draws from `add_epred_draws()` slopes steeply downward in Uluru and slightly upward in Wollongong, visually confirming that the two cities' lines cross near `90%` morning humidity rather than running parallel.
+
+### Exercise 11
+
+Improve the `interaction_model` posterior regression plot so it is ready to publish. Format the x-axis with `%` suffixes and the y-axis with `°C` suffixes, use a minimal theme, add clear axis and legend titles, add a title, add a subtitle stating the opposing posterior median slopes (`-0.19` °C per percentage point in Uluru versus `+0.06` in Wollongong), and add a source caption naming `weather_WU` (`200` days across Uluru and Wollongong). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-11
+#| echo: false
+learnr2::question(
+  "Improve the interaction_model posterior regression plot so it is ready to publish. Format the x-axis with % suffixes and the y-axis with C suffixes, use a minimal theme, add clear axis and legend titles, add a title, add a subtitle stating the opposing posterior median slopes (-0.19 C per percentage point in Uluru versus +0.06 in Wollongong), and add a source caption naming weather_WU (200 days across Uluru and Wollongong). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-11-answer
+#| echo: true
+#| fig-alt: "Polished scatterplot and 100 posterior expected-value regression lines per city showing 3 p.m. temperature in degrees Celsius against 9 a.m. relative humidity in percent for Uluru and Wollongong. Uluru afternoon heat drops by 0.19 C per humidity point from near 36 C to 20 C, whereas coastal Wollongong rises slightly by 0.06 C per humidity point around 19 C."
+set.seed(84735)
+weather_WU |>
+  add_epred_draws(interaction_model, ndraws = 100) |>
+  ggplot(aes(x = humidity9am, y = temp3pm, color = location)) +
+  geom_point(data = weather_WU, size = 1.4, alpha = 0.75) +
+  geom_line(aes(y = .epred, group = paste(location, .draw)), alpha = 0.12) +
+  scale_x_continuous(labels = label_number(suffix = "%")) +
+  scale_y_continuous(labels = label_number(suffix = " °C")) +
+  theme_minimal() +
+  labs(
+    title = "Afternoon Temperature by Morning Humidity in Uluru and Wollongong",
+    subtitle = "Morning humidity cools desert Uluru (-0.19 °C/%) but slightly warms coastal Wollongong (+0.06 °C/%)",
+    x = "9 a.m. Relative Humidity",
+    y = "3 p.m. Temperature",
+    color = "Location",
+    caption = "Source: Australian weather observations, bayesrules::weather_WU (200 days, 100 per city)"
+  )
+```
+
+###
+
+Humid desert mornings in Uluru signal cloud cover or rare rain that suppresses afternoon desert heating, whereas humid coastal mornings in Wollongong accompany warmer maritime air masses.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model categorical, multivariable, and interaction predictors
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: categorical-multivariable-and-interaction-models-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model categorical, multivariable, and interaction predictors In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8c3f1a2 (HEAD -> main, origin/main) Model categorical, multivariable, and interaction predictors
+2d91b04 Initial commit
+```
+
+###
+
+Adding predictors can sharpen posterior predictions, yet stuffing every available variable or high-degree term into $\mu_i$ risks overfitting sample noise—a tension resolved by cross-validation, ELPD comparison, and the bias-variance trade-off.
+
+## Multivariable model comparison and the bias-variance trade-off
+
+When competing Normal regression models include one, two, or many predictors, we evaluate how fair they are, how well their posterior predictive distributions match the data, and how accurately they predict new observations. This section compares four Australian weather models, tests polynomial complexity on Wollongong seasonal data, and evaluates competing body-mass models on `penguins_bayes`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that selects `location`, `windspeed9am`, `humidity9am`, `pressure9am`, `temp9am`, and `temp3pm` from `weather_WU` into `weather_sub`, fits a five-predictor Normal Bayesian model `weather_model_4` of `temp3pm` on all five morning predictors (`2` chains of `1000` iterations, `refresh = 0`, seed `84735`, centered intercept prior $\text{Normal}(25, 5^2)$), and displays 95% credible intervals for all fixed and auxiliary parameters. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that selects location, windspeed9am, humidity9am, pressure9am, temp9am, and temp3pm from weather_WU into weather_sub, fits a five-predictor Normal Bayesian model weather_model_4 of temp3pm on all five morning predictors (2 chains of 1000 iterations, refresh = 0, seed 84735, centered intercept prior Normal(25, 5^2)), and displays 95% credible intervals for all fixed and auxiliary parameters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-1-answer
+#| echo: true
+weather_sub <- weather_WU |>
+  select(location, windspeed9am, humidity9am, pressure9am, temp9am, temp3pm)
+
+weather_model_4 <- stan_glm(
+  temp3pm ~ .,
+  data = weather_sub,
+  family = gaussian,
+  prior_intercept = normal(25, 5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(weather_model_4, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.95)
+```
+
+###
+
+Holding the other four morning predictors constant, `temp9am` has a clear positive association (`95% CI: 0.728, 0.871`), `locationWollongong` (`-7.19, -5.60`) and `humidity9am` (`-0.0529, -0.0145`) have negative associations, and both `windspeed9am` (`-0.0543, 0.0311`) and `pressure9am` (`-0.0817, 0.0383`) have 95% intervals straddling zero.
+
+### Exercise 2
+
+Visual posterior predictive intervals check how tightly the two-predictor model `weather_model_3` tracks observed afternoon temperatures across both cities. Replace the code in that chunk so that it simulates posterior predictive draws across `weather_WU` from `weather_model_3` with random seed `84735` and plots grouped 50% and 95% predictive intervals against `temp9am` faceted by `location`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-2
+#| echo: false
+learnr2::question(
+  "Visual posterior predictive intervals check how tightly the two-predictor model weather_model_3 tracks observed afternoon temperatures across both cities. Replace the code in that chunk so that it simulates posterior predictive draws across weather_WU from weather_model_3 with random seed 84735 and plots grouped 50% and 95% predictive intervals against temp9am faceted by location. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-2-answer
+#| echo: true
+#| fig-alt: "Two-panel posterior predictive interval plot faceted by Uluru and Wollongong showing 50% and 95% predictive intervals and observed 3 p.m. temperatures across 9 a.m. temperatures. Observed points track tightly along linear upward bands in both facets, with narrow 95% intervals spanning roughly plus or minus 4.7 C around each city's trend."
+set.seed(84735)
+predictions_3 <- posterior_predict(weather_model_3, newdata = weather_WU)
+
+ppc_intervals_grouped(
+  weather_WU$temp3pm,
+  yrep = predictions_3,
+  x = weather_WU$temp9am,
+  group = weather_WU$location,
+  prob = 0.5,
+  prob_outer = 0.95,
+  facet_args = list(scales = "fixed")
+) +
+  labs(x = "9 a.m. Temperature (C)", y = "3 p.m. Temperature (C)")
+```
+
+###
+
+Combining `temp9am` and `location` in `ppc_intervals_grouped()` narrows the 95% predictive bands dramatically relative to either single-predictor model while still capturing roughly 95% of the observed afternoon temperatures in both cities.
+
+### Exercise 3
+
+Compare in-sample predictive summaries across all four candidate models (`weather_model_1` using `temp9am`, `weather_model_2` using `location`, `weather_model_3` using `temp9am + location`, and `weather_model_4` using all five morning predictors). Replace the code in that chunk so that it computes the posterior prediction summary on `weather_sub` for each of the four models with random seed `84735` and binds them into a four-row table labeled `model_1` through `model_4`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-3
+#| echo: false
+learnr2::question(
+  "Compare in-sample predictive summaries across all four candidate models (weather_model_1 using temp9am, weather_model_2 using location, weather_model_3 using temp9am + location, and weather_model_4 using all five morning predictors). Replace the code in that chunk so that it computes the posterior prediction summary on weather_sub for each of the four models with random seed 84735 and binds them into a four-row table labeled model_1 through model_4. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-3-answer
+#| echo: true
+set.seed(84735)
+bind_rows(
+  model_1 = prediction_summary(model = weather_model_1, data = weather_sub),
+  model_2 = prediction_summary(model = weather_model_2, data = weather_sub),
+  model_3 = prediction_summary(model = weather_model_3, data = weather_sub),
+  model_4 = prediction_summary(model = weather_model_4, data = weather_sub),
+  .id = "model"
+)
+```
+
+###
+
+In-sample `prediction_summary()` shows that combining `temp9am` and `location` (`model_3`) slashes median absolute error (`mae`) more than three-fold from `3.29` °C (`model_1`) and `3.73` °C (`model_2`) down to `1.05` °C, slightly beating even the five-predictor `model_4` (`1.08` °C) with `95.0%` coverage inside 95% intervals.
+
+### Exercise 4
+
+In-sample error evaluates models on the same 200 days used to fit them, so check out-of-sample generalization with $k$-fold cross-validation. Replace the code in that chunk so that it runs 5-fold cross-validation (`k = 5`) with random seed `84735` comparing `weather_model_1` and `weather_model_3` on `weather_sub` and binds their cross-validated summary rows (`mae`, `mae_scaled`, `within_50`, and `within_95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-4
+#| echo: false
+learnr2::question(
+  "In-sample error evaluates models on the same 200 days used to fit them, so check out-of-sample generalization with k-fold cross-validation. Replace the code in that chunk so that it runs 5-fold cross-validation (k = 5) with random seed 84735 comparing weather_model_1 and weather_model_3 on weather_sub and binds their cross-validated summary rows (mae, mae_scaled, within_50, and within_95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-4-answer
+#| echo: true
+set.seed(84735)
+bind_rows(
+  model_1 = prediction_summary_cv(model = weather_model_1, data = weather_sub, k = 5)$cv,
+  model_3 = prediction_summary_cv(model = weather_model_3, data = weather_sub, k = 5)$cv,
+  .id = "model"
+)
+```
+
+###
+
+Across held-out test folds in `prediction_summary_cv()`, `model_3` reduces cross-validated `mae` from `3.33` °C to `1.09` °C (`mae_scaled` from `0.790` to `0.449`) while maintaining well-calibrated `95.5%` coverage inside 95% prediction intervals.
+
+### Exercise 5
+
+Compare all four weather models simultaneously via expected log-predictive density (ELPD). Replace the code in that chunk (adding `#| warning: false` so Pareto-$k$ diagnostic messages stay quiet) so that it estimates leave-one-out ELPD for `weather_model_1` through `weather_model_4` with random seed `84735` and ranks the four models from highest to lowest ELPD. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-5
+#| echo: false
+learnr2::question(
+  "Compare all four weather models simultaneously via expected log-predictive density (ELPD). Replace the code in that chunk (adding #| warning: false so Pareto-k diagnostic messages stay quiet) so that it estimates leave-one-out ELPD for weather_model_1 through weather_model_4 with random seed 84735 and ranks the four models from highest to lowest ELPD. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-5-answer
+#| echo: true
+#| warning: false
+set.seed(84735)
+loo_compare(
+  loo(weather_model_1),
+  loo(weather_model_2),
+  loo(weather_model_3),
+  loo(weather_model_4)
+)
+```
+
+###
+
+In `loo_compare()`, `weather_model_3` trails `weather_model_4` by only `-3.1` ELPD units with standard error `4.0`—well within two standard errors of zero (`-3.1 ± 8.0`)—whereas both two-or-more-predictor models beat `weather_model_1` (`-110.5`, `SE = 18.1`) and `weather_model_2` (`-168.0`, `SE = 21.5`) overwhelmingly, making parsimonious `weather_model_3` the preferred choice.
+
+### Exercise 6
+
+To see the bias-variance trade-off in action, split the 100 Wollongong days in `weather_WU` into two non-overlapping 40-day samples. Replace the code in that chunk so that, with random seed `84735`, it filters `weather_WU` to `location == "Wollongong"`, randomly shuffles all rows, assigns the first 40 rows to `sample_1` and the last 40 rows to `sample_2`, and summarizes `n`, `mean_day` (`day_of_year`), `mean_temp3pm`, and `sd_temp3pm` for each sample. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-6
+#| echo: false
+learnr2::question(
+  "To see the bias-variance trade-off in action, split the 100 Wollongong days in weather_WU into two non-overlapping 40-day samples. Replace the code in that chunk so that, with random seed 84735, it filters weather_WU to location == \"Wollongong\", randomly shuffles all rows, assigns the first 40 rows to sample_1 and the last 40 rows to sample_2, and summarizes n, mean_day (day_of_year), mean_temp3pm, and sd_temp3pm for each sample. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-6-answer
+#| echo: true
+set.seed(84735)
+woll_days <- weather_WU |>
+  filter(location == "Wollongong") |>
+  slice_sample(prop = 1)
+
+sample_1 <- head(woll_days, 40)
+sample_2 <- tail(woll_days, 40)
+
+bind_rows(Sample_1 = sample_1, Sample_2 = sample_2, .id = "sample") |>
+  group_by(sample) |>
+  summarize(
+    n = n(),
+    mean_day = mean(day_of_year),
+    mean_temp3pm = mean(temp3pm),
+    sd_temp3pm = sd(temp3pm)
+  )
+```
+
+###
+
+Both 40-day Wollongong samples span the full southern-hemisphere calendar (`mean_day` of `189` and `192`), with mean 3 p.m. temperatures of `20.0` °C (`sd = 4.40`) in `Sample_1` and `18.9` °C (`sd = 3.19`) in `Sample_2`.
+
+### Exercise 7
+
+Keep `sample_1` and `sample_2` and fit three Normal Bayesian models of `temp3pm` on `day_of_year` using `sample_1`: a linear model (`poly_1`), a quadratic degree-2 orthogonal polynomial (`poly_2`), and a degree-12 orthogonal polynomial (`poly_12`), each with centered intercept prior $\text{Normal}(25, 5^2)$, autoscaled weakly informative priors, `2` chains of `1000` iterations, `refresh = 0`, and seed `84735`. With random seed `84735`, build a three-row tibble comparing each model's training `train_mae` on `sample_1`, independent holdout `test_mae` on `sample_2`, and `test_to_train` ratio (`test_mae / train_mae`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-7
+#| echo: false
+learnr2::question(
+  "Keep sample_1 and sample_2 and fit three Normal Bayesian models of temp3pm on day_of_year using sample_1: a linear model (poly_1), a quadratic degree-2 orthogonal polynomial (poly_2), and a degree-12 orthogonal polynomial (poly_12), each with centered intercept prior Normal(25, 5^2), autoscaled weakly informative priors, 2 chains of 1000 iterations, refresh = 0, and seed 84735. With random seed 84735, build a three-row tibble comparing each model's training train_mae on sample_1, independent holdout test_mae on sample_2, and test_to_train ratio (test_mae / train_mae). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-7-answer
+#| echo: true
+poly_1 <- stan_glm(
+  temp3pm ~ day_of_year, data = sample_1, family = gaussian,
+  prior_intercept = normal(25, 5), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+poly_2 <- stan_glm(
+  temp3pm ~ poly(day_of_year, 2), data = sample_1, family = gaussian,
+  prior_intercept = normal(25, 5), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+poly_12 <- stan_glm(
+  temp3pm ~ poly(day_of_year, 12), data = sample_1, family = gaussian,
+  prior_intercept = normal(25, 5), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+set.seed(84735)
+tibble(
+  model = c("Linear (degree 1)", "Quadratic (degree 2)", "Polynomial (degree 12)"),
+  train_mae = c(
+    prediction_summary(model = poly_1, data = sample_1)$mae,
+    prediction_summary(model = poly_2, data = sample_1)$mae,
+    prediction_summary(model = poly_12, data = sample_1)$mae
+  ),
+  test_mae = c(
+    prediction_summary(model = poly_1, data = sample_2)$mae,
+    prediction_summary(model = poly_2, data = sample_2)$mae,
+    prediction_summary(model = poly_12, data = sample_2)$mae
+  )
+) |>
+  mutate(test_to_train = test_mae / train_mae)
+```
+
+###
+
+The linear fit is underfit (`train_mae = 3.00` °C, `test_mae = 1.85` °C) because a straight line misses southern-hemisphere winter cooling, whereas the degree-12 polynomial chases noise (`train_mae = 1.32` °C, jumping `1.48`-fold to `test_mae = 1.95` °C on `sample_2`). The quadratic model balances low bias and low variance best, achieving the lowest holdout error (`test_mae = 1.21` °C).
+
+### Exercise 8
+
+Apply multivariable Bayesian Normal regression to a three-level categorical predictor in `penguins_bayes`. Replace the code in that chunk so that it selects `flipper_length_mm`, `body_mass_g`, `species`, `bill_length_mm`, and `bill_depth_mm`, drops rows with missing values into `penguins_complete`, fits `peng_m3` regressing `body_mass_g` on `flipper_length_mm + species` (centered intercept prior $\text{Normal}(4000, 250^2)$, autoscaled weakly informative priors, `2` chains of `1000` iterations, `refresh = 0`, seed `84735`), and displays 95% credible intervals for all fixed and auxiliary parameters. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-8
+#| echo: false
+learnr2::question(
+  "Apply multivariable Bayesian Normal regression to a three-level categorical predictor in penguins_bayes. Replace the code in that chunk so that it selects flipper_length_mm, body_mass_g, species, bill_length_mm, and bill_depth_mm, drops rows with missing values into penguins_complete, fits peng_m3 regressing body_mass_g on flipper_length_mm + species (centered intercept prior Normal(4000, 250^2), autoscaled weakly informative priors, 2 chains of 1000 iterations, refresh = 0, seed 84735), and displays 95% credible intervals for all fixed and auxiliary parameters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-8-answer
+#| echo: true
+penguins_complete <- penguins_bayes |>
+  select(flipper_length_mm, body_mass_g, species, bill_length_mm, bill_depth_mm) |>
+  drop_na()
+
+peng_m3 <- stan_glm(
+  body_mass_g ~ flipper_length_mm + species,
+  data = penguins_complete,
+  family = gaussian,
+  prior_intercept = normal(4000, 250),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(peng_m3, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.95)
+```
+
+###
+
+Across `342` complete penguins, holding `species` constant, each extra millimeter of flipper length adds `40.6` g of body mass (`95% CI: 34.8, 46.5`), while relative to baseline `"Adelie"` penguins of the same flipper length, `"Chinstrap"` penguins weigh `208` g less (`-314, -99.2`) and `"Gentoo"` penguins weigh `264` g more (`82.8, 453`).
+
+### Exercise 9
+
+Keep `penguins_complete` and `peng_m3` in that chunk, fit the remaining three candidate models from Chapter 11 (`peng_m1` using `flipper_length_mm` alone, `peng_m2` using `species` alone, and `peng_m4` using `flipper_length_mm + bill_length_mm + bill_depth_mm`, all with centered intercept prior $\text{Normal}(4000, 250^2)$, `2` chains of `1000` iterations, `refresh = 0`, and seed `84735`), and rank all four models by ELPD with random seed `84735`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-9
+#| echo: false
+learnr2::question(
+  "Keep penguins_complete and peng_m3 in that chunk, fit the remaining three candidate models from Chapter 11 (peng_m1 using flipper_length_mm alone, peng_m2 using species alone, and peng_m4 using flipper_length_mm + bill_length_mm + bill_depth_mm, all with centered intercept prior Normal(4000, 250^2), 2 chains of 1000 iterations, refresh = 0, and seed 84735), and rank all four models by ELPD with random seed 84735. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-9-answer
+#| echo: true
+peng_m1 <- stan_glm(
+  body_mass_g ~ flipper_length_mm, data = penguins_complete, family = gaussian,
+  prior_intercept = normal(4000, 250), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+peng_m2 <- stan_glm(
+  body_mass_g ~ species, data = penguins_complete, family = gaussian,
+  prior_intercept = normal(4000, 250), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+peng_m4 <- stan_glm(
+  body_mass_g ~ flipper_length_mm + bill_length_mm + bill_depth_mm,
+  data = penguins_complete, family = gaussian,
+  prior_intercept = normal(4000, 250), prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+set.seed(84735)
+loo_compare(loo(peng_m1), loo(peng_m2), loo(peng_m3), loo(peng_m4))
+```
+
+###
+
+`peng_m3` (`flipper_length_mm + species`) ranks first by a decisive margin—outperforming `peng_m1` by `15.7` ELPD units (`SE = 5.1`, more than `3` standard errors), three-quantitative-predictor `peng_m4` by `16.1` (`SE = 6.4`), and `species`-only `peng_m2` by `70.4` (`SE = 9.8`).
+
+### Exercise 10
+
+Return to the two 40-day Wollongong samples to visualize how sample-to-sample variance explodes when polynomial degree grows too large. Replace the code in that chunk so that, with random seed `84735`, it reconstructs `sample_1` and `sample_2` from the 100 Wollongong rows of `weather_WU` and plots `temp3pm` versus `day_of_year` faceted by sample, overlaying unshaded linear, quadratic, and degree-12 polynomial least-squares curves colored by model complexity. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-10
+#| echo: false
+learnr2::question(
+  "Return to the two 40-day Wollongong samples to visualize how sample-to-sample variance explodes when polynomial degree grows too large. Replace the code in that chunk so that, with random seed 84735, it reconstructs sample_1 and sample_2 from the 100 Wollongong rows of weather_WU and plots temp3pm versus day_of_year faceted by sample, overlaying unshaded linear, quadratic, and degree-12 polynomial least-squares curves colored by model complexity. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-10-answer
+#| echo: true
+#| fig-alt: "Two-panel scatterplot of 3 p.m. temperature against day of year for Sample_1 and Sample_2 in Wollongong, overlaid with linear, quadratic, and degree-12 polynomial fits. The linear lines are flat near 19 to 20 C and the U-shaped quadratic curves dip smoothly to ~16 C near day 200 in both panels, whereas the degree-12 curves oscillate wildly in completely different places across the two samples."
+set.seed(84735)
+woll_days <- weather_WU |>
+  filter(location == "Wollongong") |>
+  slice_sample(prop = 1)
+
+bind_rows(Sample_1 = head(woll_days, 40), Sample_2 = tail(woll_days, 40), .id = "sample") |>
+  ggplot(aes(x = day_of_year, y = temp3pm)) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(aes(color = "Linear (deg 1)"), method = "lm", formula = y ~ x, se = FALSE) +
+  geom_smooth(aes(color = "Quadratic (deg 2)"), method = "lm", formula = y ~ poly(x, 2), se = FALSE) +
+  geom_smooth(aes(color = "Polynomial (deg 12)"), method = "lm", formula = y ~ poly(x, 12), se = FALSE) +
+  facet_wrap(~ sample)
+```
+
+###
+
+Across `Sample_1` and `Sample_2`, the linear fit stays stable but misses the mid-year austral winter trough, the degree-12 curve swings wildly between samples to chase isolated days, and the U-shaped quadratic curve tracks the seasonal cycle consistently in both panels.
+
+### Exercise 11
+
+Polish the two-sample Wollongong bias-variance graphic for publication. Label the facets `"Sample 1 (n = 40)"` and `"Sample 2 (n = 40)"`, order the legend `"Linear (degree 1)"`, `"Quadratic (degree 2)"`, and `"Polynomial (degree 12)"`, format the y-axis with `°C` suffixes, constrain the vertical view to `10` through `34` °C so extreme boundary wiggles do not crush the temperature scale, use a minimal theme, and add a title, a subtitle citing the quadratic holdout MAE (`1.21` °C versus `1.85` °C linear and `1.95` °C degree-12), and a source caption naming `weather_WU`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-11
+#| echo: false
+learnr2::question(
+  "Polish the two-sample Wollongong bias-variance graphic for publication. Label the facets \"Sample 1 (n = 40)\" and \"Sample 2 (n = 40)\", order the legend \"Linear (degree 1)\", \"Quadratic (degree 2)\", and \"Polynomial (degree 12)\", format the y-axis with C suffixes, constrain the vertical view to 10 through 34 C so extreme boundary wiggles do not crush the temperature scale, use a minimal theme, and add a title, a subtitle citing the quadratic holdout MAE (1.21 C versus 1.85 C linear and 1.95 C degree-12), and a source caption naming weather_WU. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: multivariable-model-comparison-and-the-bias-variance-trade-off-11-answer
+#| echo: true
+#| fig-alt: "Polished two-panel plot comparing Linear (degree 1), Quadratic (degree 2), and Polynomial (degree 12) fits of 3 p.m. temperature in degrees Celsius across day of year 1 to 365 for two 40-day Wollongong samples. The quadratic curve smoothly captures the austral winter dip near day 200 in both samples (holdout MAE 1.21 C), while the linear fit stays flat (1.85 C) and the degree-12 curve oscillates erratically between samples (1.95 C)."
+set.seed(84735)
+woll_days <- weather_WU |>
+  filter(location == "Wollongong") |>
+  slice_sample(prop = 1)
+
+bind_rows(
+  `Sample 1 (n = 40)` = head(woll_days, 40),
+  `Sample 2 (n = 40)` = tail(woll_days, 40),
+  .id = "sample"
+) |>
+  ggplot(aes(x = day_of_year, y = temp3pm)) +
+  geom_point(size = 1.6, alpha = 0.75, color = "gray30") +
+  geom_smooth(
+    aes(color = "Linear (degree 1)"),
+    method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.9
+  ) +
+  geom_smooth(
+    aes(color = "Quadratic (degree 2)"),
+    method = "lm", formula = y ~ poly(x, 2), se = FALSE, linewidth = 1.1
+  ) +
+  geom_smooth(
+    aes(color = "Polynomial (degree 12)"),
+    method = "lm", formula = y ~ poly(x, 12), se = FALSE, linewidth = 0.8
+  ) +
+  scale_color_discrete(
+    breaks = c("Linear (degree 1)", "Quadratic (degree 2)", "Polynomial (degree 12)")
+  ) +
+  scale_y_continuous(labels = label_number(suffix = " °C")) +
+  coord_cartesian(ylim = c(10, 34)) +
+  facet_wrap(~ sample) +
+  theme_minimal() +
+  labs(
+    title = "Seasonal Temperature Models Across Two Wollongong Samples",
+    subtitle = "Quadratic regression balances bias and variance (holdout MAE 1.21 °C vs. 1.85 °C linear and 1.95 °C degree-12)",
+    x = "Day of Year (1–365)",
+    y = "3 p.m. Temperature",
+    color = "Model Complexity",
+    caption = "Source: Wollongong weather observations, bayesrules::weather_WU (two disjoint random samples of 40 days)"
+  )
+```
+
+###
+
+Good Bayesian model building seeks the sweet spot exemplified by the quadratic curve and two-predictor `weather_model_3`: expressive enough to capture real structure without memorizing sample-specific noise.
+
+## Summary
+
+This tutorial covered [Chapter 11: Extending the Normal Regression Model](https://www.bayesrulesbook.com/chapter-11.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to incorporate categorical predictors, multiple quantitative and categorical predictors, and interaction terms into Bayesian Normal regression models, and how to compare competing models using posterior predictive checks, cross-validation, expected log-predictive density (ELPD), and the bias-variance trade-off.
+
+For the mathematical foundations and Pareto-smoothed importance sampling diagnostics behind `loo()` and `loo_compare()`, read Aki Vehtari, Andrew Gelman, and Jonah Gabry's 2017 article "[Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC](https://doi.org/10.1007/s11222-016-9696-4)" in *Statistics and Computing*. For broader guidance on multivariable regression, interactions, and predictive model checking with **rstanarm**, see Andrew Gelman, Jennifer Hill, and Aki Vehtari's [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/extending-normal-models/blob/main/analysis.qmd`.
+
+###
+
+Your finished report brings together posterior interaction trajectories across Uluru and Wollongong and a two-sample demonstration of the bias-variance trade-off.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/extending-normal-models/`.
+
+###
+
+Multivariable Normal regression assumes an unbounded, symmetric continuous outcome—a baseline that generalizes naturally to count and binary outcomes when we introduce link functions in generalized linear models.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "extending-normal-models")
+```

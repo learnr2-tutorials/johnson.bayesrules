@@ -1,0 +1,1136 @@
+---
+title: "Logistic Regression"
+subtitle: "Modeling binary outcomes on log-odds, odds, and probability scales, tuning Bayesian logistic priors, and evaluating classification cut-offs."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 13
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(tidybayes)
+library(broom.mixed)
+library(janitor)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 13: Logistic Regression](https://www.bayesrulesbook.com/chapter-13.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to connect binary categorical outcomes to predictors through odds and log-odds, specify and simulate Bayesian logistic regression models, and evaluate binary classifications across probability cut-offs, cross-validation, and expected log-predictive density.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `logistic-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Logistic Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named logistic-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Logistic Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer -> Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+When a response variable $Y$ is binary (`1` for an event such as rain tomorrow and `0` otherwise), Normal and Poisson regression can predict impossible values outside $[0, 1]$, whereas a Bernoulli model with a logit link keeps probabilities strictly between `0` and `1`.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[tidybayes](https://mjskay.github.io/tidybayes/)**, **[broom.mixed](https://cran.r-project.org/package=broom.mixed)**, **[janitor](https://sfirke.github.io/janitor/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, tidybayes, broom.mixed, janitor, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(tidybayes)
+library(broom.mixed)
+library(janitor)
+library(scales)
+```
+
+###
+
+**bayesrules** provides the `weather_perth` dataset of `1,000` daily weather records from Perth, Australia along with Bayesian classification summary helpers, while **rstanarm** and **tidybayes** handle precompiled Stan MCMC simulation and posterior draw extraction.
+
+## Odds, Logit Links, and Posterior Rain Predictions
+
+A probability $\pi \in [0, 1]$ maps to non-negative odds $\pi / (1 - \pi) \in [0, \infty)$ and unrestricted log-odds $\log(\pi / (1 - \pi)) \in (-\infty, \infty)$, making the logit link ideal for equating to a linear predictor $\beta_0 + \beta_1 X_{i1}$. This section builds, tunes, fits, and predicts from a single-predictor Bayesian logistic regression of tomorrow's rain in Perth using today's 9 a.m. humidity.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that creates a five-row table for probabilities `0.20`, `1/3`, `0.50`, `2/3`, and `0.80`, computing `odds = prob / (1 - prob)`, `log_odds = log(odds)`, and the inverse recovery `prob_back = odds / (1 + odds)`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that creates a five-row table for probabilities 0.20, 1/3, 0.50, 2/3, and 0.80, computing odds = prob / (1 - prob), log_odds = log(odds), and the inverse recovery prob_back = odds / (1 + odds). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-1-answer
+#| echo: true
+tibble(prob = c(0.20, 1 / 3, 0.50, 2 / 3, 0.80)) |>
+  mutate(
+    odds = prob / (1 - prob),
+    log_odds = log(odds),
+    prob_back = odds / (1 + odds)
+  )
+```
+
+###
+
+Even chances (`prob = 0.50`) correspond to `odds = 1` and `log_odds = 0`, whereas Perth's vague prior baseline of a `20%` chance of rain (`prob = 0.20`) corresponds to `odds = 0.25` (one rainy day for every four dry days) and `log_odds = -1.39` (roughly `-1.4`).
+
+### Exercise 2
+
+Select `day_of_year`, `raintomorrow`, `humidity9am`, `humidity3pm`, and `raintoday` from `weather_perth` into an object named `weather`. Replace the code in that chunk so that it defines `weather` and summarizes day count `n`, `mean_humidity9am`, `sd_humidity9am`, and sample proportion `prop` grouped by `raintomorrow`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-2
+#| echo: false
+learnr2::question(
+  "Select day_of_year, raintomorrow, humidity9am, humidity3pm, and raintoday from weather_perth into an object named weather. Replace the code in that chunk so that it defines weather and summarizes day count n, mean_humidity9am, sd_humidity9am, and sample proportion prop grouped by raintomorrow. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-2-answer
+#| echo: true
+weather <- weather_perth |>
+  select(day_of_year, raintomorrow, humidity9am, humidity3pm, raintoday)
+
+weather |>
+  summarize(
+    n = n(),
+    mean_humidity9am = mean(humidity9am),
+    sd_humidity9am = sd(humidity9am),
+    .by = raintomorrow
+  ) |>
+  mutate(prop = n / sum(n))
+```
+
+###
+
+Across `1,000` Perth days, rain occurred tomorrow on `186` days (`18.6%`) versus `814` dry days (`81.4%`), and days preceding rain averaged substantially higher 9 a.m. humidity (`71.6%` vs `58.4%`).
+
+### Exercise 3
+
+Examine how empirical rain frequency rises across morning humidity levels before fitting the model. Replace the code in that chunk so that it groups `humidity9am` in `weather` into 10-percentage-point brackets from `10` to `100` and summarizes `days`, `rain_days`, and `rain_rate` (proportion of `"Yes"` in `raintomorrow`) sorted by bracket. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-3
+#| echo: false
+learnr2::question(
+  "Examine how empirical rain frequency rises across morning humidity levels before fitting the model. Replace the code in that chunk so that it groups humidity9am in weather into 10-percentage-point brackets from 10 to 100 and summarizes days, rain_days, and rain_rate (proportion of \"Yes\" in raintomorrow) sorted by bracket. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-3-answer
+#| echo: true
+weather |>
+  mutate(humidity_bracket = cut(humidity9am, breaks = seq(10, 100, by = 10))) |>
+  summarize(
+    days = n(),
+    rain_days = sum(raintomorrow == "Yes"),
+    rain_rate = mean(raintomorrow == "Yes"),
+    .by = humidity_bracket
+  ) |>
+  arrange(humidity_bracket)
+```
+
+###
+
+Tomorrow's rain rate hovers around `6.6%` to `14.8%` whenever 9 a.m. humidity sits below `60%`, then climbs steeply through `17.9%` in `(60,70]`, `30.7%` in `(70,80]`, and `38.4%` in `(80,90]`, barely breaking even at `51.9%` (`27 / 52` days) in `(90,100]`.
+
+### Exercise 4
+
+Check our prior tuning $\beta_{0c} \sim N(-1.4, 0.7^2)$ and $\beta_1 \sim N(0.07, 0.035^2)$ by simulating from the prior predictive distribution. Replace the code in that chunk so that it fits `rain_model_prior` for `raintomorrow` on `humidity9am` in `weather` using the binomial family with `prior_PD = TRUE`, `2` chains, `1,000` iterations, `refresh = 0`, and random seed `84735`, then with random seed `84735` draws `100` prior predictive datasets across `weather` and summarizes `min_rain`, `q05`, `median_rain`, `q95`, and `max_rain` of the simulated rain proportions. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-4
+#| echo: false
+learnr2::question(
+  "Check our prior tuning for the centered intercept (Normal mean -1.4, SD 0.7) and humidity9am slope (Normal mean 0.07, SD 0.035) by simulating from the prior predictive distribution. Replace the code in that chunk so that it fits rain_model_prior for raintomorrow on humidity9am in weather using the binomial family with prior_PD = TRUE, 2 chains, 1,000 iterations, refresh = 0, and random seed 84735, then with random seed 84735 draws 100 prior predictive datasets across weather and summarizes min_rain, q05, median_rain, q95, and max_rain of the simulated rain proportions. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-4-answer
+#| echo: true
+rain_model_prior <- stan_glm(
+  raintomorrow ~ humidity9am,
+  data = weather,
+  family = binomial,
+  prior_intercept = normal(-1.4, 0.7),
+  prior = normal(0.07, 0.035),
+  prior_PD = TRUE,
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+weather |>
+  add_predicted_draws(rain_model_prior, ndraws = 100) |>
+  ungroup() |>
+  summarize(proportion_rain = mean(.prediction == 1), .by = .draw) |>
+  summarize(
+    min_rain = min(proportion_rain),
+    q05 = quantile(proportion_rain, 0.05),
+    median_rain = median(proportion_rain),
+    q95 = quantile(proportion_rain, 0.95),
+    max_rain = max(proportion_rain)
+  )
+```
+
+###
+
+Across `100` prior simulated datasets, the overall fraction of rainy days spans `7.6%` to `57.3%` with a `27.0%` median (`90%` interval: `13.6%` to `41.0%`), matching our vague prior belief that Perth is mostly dry while allowing substantial uncertainty.
+
+### Exercise 5
+
+Incorporate the `1,000` observed Perth days to obtain the posterior logistic model. Replace the code in that chunk so that it updates `rain_model_prior` with `prior_PD = FALSE`, `refresh = 0`, and random seed `84735` into `rain_model_1`, and tidies the fixed-effect posterior medians, standard errors, and 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-5
+#| echo: false
+learnr2::question(
+  "Incorporate the 1,000 observed Perth days to obtain the posterior logistic model. Replace the code in that chunk so that it updates rain_model_prior with prior_PD = FALSE, refresh = 0, and random seed 84735 into rain_model_1, and tidies the fixed-effect posterior medians, standard errors, and 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-5-answer
+#| echo: true
+rain_model_1 <- update(rain_model_prior, prior_PD = FALSE, refresh = 0, seed = 84735)
+
+tidy(rain_model_1, effects = "fixed", conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+The posterior median intercept is `-4.58` (`80% CI: -5.06 to -4.13`) and the `humidity9am` slope is `0.0479` (`80% CI: 0.0413 to 0.0549`), confirming a positive association with morning humidity that is gentler than our `0.07` prior slope mean.
+
+### Exercise 6
+
+Translate `rain_model_1`'s 80% posterior credible intervals from log-odds to multiplicative changes in odds. Replace the code in that chunk so that it computes a summary table for `(Intercept)`, `humidity9am` (per 1-point increase), and `humidity9am_15pt` (per 15-point increase) showing the 10th and 90th posterior percentiles on both the log-odds scale and the exponentiated odds scale. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-6
+#| echo: false
+learnr2::question(
+  "Translate rain_model_1's 80% posterior credible intervals from log-odds to multiplicative changes in odds. Replace the code in that chunk so that it computes a summary table for (Intercept), humidity9am (per 1-point increase), and humidity9am_15pt (per 15-point increase) showing the 10th and 90th posterior percentiles on both the log-odds scale and the exponentiated odds scale. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-6-answer
+#| echo: true
+ci_80 <- posterior_interval(rain_model_1, prob = 0.80)
+
+tibble(
+  quantity = c("(Intercept)", "humidity9am (1 pt)", "humidity9am (15 pts)"),
+  log_odds_10 = c(ci_80["(Intercept)", 1], ci_80["humidity9am", 1], 15 * ci_80["humidity9am", 1]),
+  log_odds_90 = c(ci_80["(Intercept)", 2], ci_80["humidity9am", 2], 15 * ci_80["humidity9am", 2])
+) |>
+  mutate(
+    odds_10 = exp(log_odds_10),
+    odds_90 = exp(log_odds_90)
+  )
+```
+
+###
+
+Each 1-percentage-point rise in 9 a.m. humidity multiplies the odds of rain tomorrow by `1.042` to `1.056` (a `4.2%` to `5.6%` increase), so a 15-percentage-point jump roughly doubles the odds of rain (`80% CI: 1.86 to 2.28`).
+
+### Exercise 7
+
+Run a posterior predictive check on `rain_model_1` to verify that simulated binary datasets match Perth's observed rain incidence. Replace the code in that chunk so that with random seed `84735` it simulates `100` posterior predictive datasets across `weather`, computes the proportion of rainy days in each simulated dataset, and summarizes `observed_rain_rate`, `pp_mean`, `pp_min`, `pp_q10`, `pp_q90`, and `pp_max`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-7
+#| echo: false
+learnr2::question(
+  "Run a posterior predictive check on rain_model_1 to verify that simulated binary datasets match Perth's observed rain incidence. Replace the code in that chunk so that with random seed 84735 it simulates 100 posterior predictive datasets across weather, computes the proportion of rainy days in each simulated dataset, and summarizes observed_rain_rate, pp_mean, pp_min, pp_q10, pp_q90, and pp_max. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-7-answer
+#| echo: true
+set.seed(84735)
+pp_rain_rates <- rowMeans(posterior_predict(rain_model_1, draws = 100))
+
+tibble(
+  observed_rain_rate = mean(weather$raintomorrow == "Yes"),
+  pp_mean = mean(pp_rain_rates),
+  pp_min = min(pp_rain_rates),
+  pp_q10 = quantile(pp_rain_rates, 0.10),
+  pp_q90 = quantile(pp_rain_rates, 0.90),
+  pp_max = max(pp_rain_rates)
+)
+```
+
+###
+
+The `100` posterior simulated datasets average a `18.5%` rain rate (`10th–90th percentiles: 16.7% to 20.4%`, full range `13.7%` to `24.0%`), centering right on the `18.6%` observed rain rate in `weather`.
+
+### Exercise 8
+
+Suppose today in Perth had `99%` humidity at 9 a.m. Build the posterior predictive distribution of tomorrow's binary outcome $Y$ from scratch. Replace the code in that chunk so that it converts `rain_model_1` into a data frame of parameter draws, with random seed `84735` computes `log_odds`, `odds`, `prob`, and simulated Bernoulli draws `Y` at `humidity9am = 99`, and summarizes `n_draws`, `mean_prob`, `rain_draws`, `prop_rain`, and the `0`/`1` classification decisions at cut-offs `0.50`, `0.25`, and `0.75`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-8
+#| echo: false
+learnr2::question(
+  "Suppose today in Perth had 99% humidity at 9 a.m. Build the posterior predictive distribution of tomorrow's binary outcome Y from scratch. Replace the code in that chunk so that it converts rain_model_1 into a data frame of parameter draws, with random seed 84735 computes log_odds, odds, prob, and simulated Bernoulli draws Y at humidity9am = 99, and summarizes n_draws, mean_prob, rain_draws, prop_rain, and the 0/1 classification decisions at cut-offs 0.50, 0.25, and 0.75. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-8-answer
+#| echo: true
+set.seed(84735)
+as.data.frame(rain_model_1) |>
+  mutate(
+    log_odds = `(Intercept)` + humidity9am * 99,
+    odds = exp(log_odds),
+    prob = odds / (1 + odds),
+    Y = rbinom(n(), size = 1, prob = prob)
+  ) |>
+  summarize(
+    n_draws = n(),
+    mean_prob = mean(prob),
+    rain_draws = sum(Y == 1),
+    prop_rain = mean(Y == 1),
+    class_c50 = as.integer(mean(Y == 1) >= 0.50),
+    class_c25 = as.integer(mean(Y == 1) >= 0.25),
+    class_c75 = as.integer(mean(Y == 1) >= 0.75)
+  )
+```
+
+###
+
+At `99%` morning humidity, `558` of `1,000` posterior predictive draws (`55.8%`, mean $\pi = 0.539$) call for rain, classifying tomorrow as rain (`1`) under both the `0.50` majority rule and a cautious `0.25` umbrella-carrying cut-off, while classifying it as dry (`0`) under a strict `0.75` cut-off.
+
+### Exercise 9
+
+Compare posterior predictive rain probabilities across four representative 9 a.m. humidity levels (`30`, `60`, `90`, and `99` percent). Replace the code in that chunk so that with random seed `84735` it generates posterior binary predictions from `rain_model_1` at those four humidity values and reports `humidity9am`, `post_rain_prob`, `classify_0.50` (`"Yes"` or `"No"`), and `classify_0.20` (`"Yes"` or `"No"`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-9
+#| echo: false
+learnr2::question(
+  "Compare posterior predictive rain probabilities across four representative 9 a.m. humidity levels (30, 60, 90, and 99 percent). Replace the code in that chunk so that with random seed 84735 it generates posterior binary predictions from rain_model_1 at those four humidity values and reports humidity9am, post_rain_prob, classify_0.50 (\"Yes\" or \"No\"), and classify_0.20 (\"Yes\" or \"No\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-9-answer
+#| echo: true
+set.seed(84735)
+grid_pred <- posterior_predict(
+  rain_model_1,
+  newdata = tibble(humidity9am = c(30, 60, 90, 99))
+)
+
+tibble(
+  humidity9am = c(30, 60, 90, 99),
+  post_rain_prob = colMeans(grid_pred),
+  classify_0.50 = if_else(post_rain_prob >= 0.50, "Yes", "No"),
+  classify_0.20 = if_else(post_rain_prob >= 0.20, "Yes", "No")
+)
+```
+
+###
+
+Posterior rain probability climbs nonlinearly from `5.4%` at `30%` humidity and `13.9%` at `60%` humidity to `43.6%` at `90%` and `53.9%` at `99%`, meaning a `0.50` cut-off never predicts rain until humidity nears `95%`, whereas a `0.20` cut-off flags `90%` humidity days as rainy.
+
+### Exercise 10
+
+Visualize uncertainty in the logistic probability curve by plotting `100` posterior plausible models from `rain_model_1`, matching Figure 13.4 of the chapter. Replace the code in that chunk so that with random seed `84735` it evaluates `100` posterior expected-probability draws across `humidity9am` values `10` through `100` and plots semi-transparent curves of rain probability against `humidity9am`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-10
+#| echo: false
+learnr2::question(
+  "Visualize uncertainty in the logistic probability curve by plotting 100 posterior plausible models from rain_model_1, matching Figure 13.4 of the chapter. Replace the code in that chunk so that with random seed 84735 it evaluates 100 posterior expected-probability draws across humidity9am values 10 through 100 and plots semi-transparent curves of rain probability against humidity9am. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-10-answer
+#| echo: true
+#| fig-alt: "Line plot of 100 posterior plausible logistic curves showing the probability of rain tomorrow against 9 a.m. humidity from 10 to 100 percent in Perth. The tightly bundled curves stay below 0.05 when humidity is under 25 percent and curve upward to cross 0.50 only around 95 percent humidity."
+set.seed(84735)
+tibble(humidity9am = seq(10, 100, by = 1)) |>
+  add_epred_draws(rain_model_1, ndraws = 100) |>
+  ggplot(aes(x = humidity9am, y = .epred)) +
+  geom_line(aes(group = .draw), alpha = 0.15) +
+  labs(x = "9 a.m. humidity (%)", y = "probability of rain")
+```
+
+###
+
+Conditioning on `1,000` weather observations narrows the `100` posterior curves into a tight S-shaped bundle that stays below `3.2%` at `25%` humidity and reaches `49.8%` only at `95%` humidity.
+
+### Exercise 11
+
+Polish the morning-humidity logistic regression plot for publication. Overlay the nine empirical 10-point humidity-bracket rain rates (plotted at bracket midpoints `15` through `95` and sized by day count) onto the `100` posterior curves, add horizontal dashed reference lines at the `0.50` and `0.20` classification cut-offs, format both axes as percentages, and include a clear title, subtitle citing the `4.2%–5.6%` odds increase per humidity point, source caption, and minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-11
+#| echo: false
+learnr2::question(
+  "Polish the morning-humidity logistic regression plot for publication. Overlay the nine empirical 10-point humidity-bracket rain rates (plotted at bracket midpoints 15 through 95 and sized by day count) onto the 100 posterior curves, add horizontal dashed reference lines at the 0.50 and 0.20 classification cut-offs, format both axes as percentages, and include a clear title, subtitle citing the 4.2%–5.6% odds increase per humidity point, source caption, and minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-11-answer
+#| echo: true
+#| fig-alt: "Polished plot of 100 posterior logistic probability curves and nine empirical humidity-bracket rain-rate points (sized from 11 to 257 days) across 9 a.m. humidity from 10% to 100%, with dashed horizontal lines at 20% and 50%. Empirical rain rates track the logistic bundle closely, crossing the 20% cut-off around 65% humidity and the 50% cut-off around 95% humidity."
+bracket_summary <- weather |>
+  mutate(
+    bracket_id = as.integer(cut(humidity9am, breaks = seq(10, 100, by = 10))),
+    midpoint = 5 + 10 * bracket_id
+  ) |>
+  summarize(
+    days = n(),
+    rain_rate = mean(raintomorrow == "Yes"),
+    .by = midpoint
+  )
+
+set.seed(84735)
+tibble(humidity9am = seq(10, 100, by = 1)) |>
+  add_epred_draws(rain_model_1, ndraws = 100) |>
+  ggplot(aes(x = humidity9am, y = .epred)) +
+  geom_line(aes(group = .draw), color = "#2b6cb0", alpha = 0.15) +
+  geom_hline(yintercept = c(0.20, 0.50), linetype = "dashed", color = "gray40") +
+  geom_point(
+    data = bracket_summary,
+    aes(x = midpoint, y = rain_rate, size = days),
+    color = "#c53030",
+    alpha = 0.85
+  ) +
+  scale_x_continuous(labels = label_percent(scale = 1)) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 0.75)) +
+  labs(
+    title = "Perth Tomorrow-Rain Probability Rises Steeply Past 60% Morning Humidity",
+    subtitle = "Each +1% in 9 a.m. humidity multiplies rain odds by 4.2%–5.6% (80% CI), crossing 50% only near 95% humidity",
+    x = "Today's 9 a.m. Humidity",
+    y = "Posterior Probability of Rain Tomorrow",
+    size = "Observed days",
+    caption = "Source: weather_perth dataset in bayesrules (1,000 daily observations from Perth, Australia)."
+  ) +
+  theme_minimal()
+```
+
+###
+
+Overlaying the empirical bracket rates shows why a `50%` classification cut-off catches almost no rainy days: the bulk of Perth mornings (`533` of `1,000` days) fall below `60%` humidity, and only the `52` days in `(90,100]` exceed `50%` rain incidence (`51.9%`).
+
+### Exercise 12
+
+Commit your work from this section so your repository history records the single-predictor Perth logistic regression analysis. Stage and commit `analysis.qmd` (and any updated files) with a clear message such as:
+
+```default
+Model Perth rain probability from morning humidity
+```
+
+Push to GitHub, then in the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: odds-logit-links-and-posterior-rain-predictions-12
+#| echo: false
+learnr2::question(
+  "Commit your work from this section so your repository history records the single-predictor Perth logistic regression analysis. Stage and commit analysis.qmd (and any updated files) with a clear message such as: Model Perth rain probability from morning humidity Push to GitHub, then in the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 Model Perth rain probability from morning humidity
+7b10d3f Load packages for logistic regression analysis
+1e82f04 Initial commit with analysis.qmd and .gitignore
+```
+
+###
+
+Saving clean checkpoints after verifying priors, posteriors, and posterior predictive checks ensures you can always compare single-predictor diagnostics against extended models later.
+
+## Classification Cut-Offs and Multi-Predictor Logistic Models
+
+Overall classification accuracy can hide severe imbalance between *sensitivity* (the true positive rate among actual rain days) and *specificity* (the true negative rate among actual dry days). This section evaluates confusion matrices across probability cut-offs, extends the logistic regression to include afternoon humidity and today's rain status, and compares models with 5-fold cross-validation and leave-one-out expected log-predictive density.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that builds the in-sample confusion matrix for `rain_model_1` from scratch. With random seed `84735`, simulate posterior binary predictions for all `1,000` rows of `weather`, compute `rain_prob` as the column means and `rain_class_1` as `1` when `rain_prob >= 0.5` (and `0` otherwise), and cross-tabulate `raintomorrow` against `rain_class_1` with row and column totals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that builds the in-sample confusion matrix for rain_model_1 from scratch. With random seed 84735, simulate posterior binary predictions for all 1,000 rows of weather, compute rain_prob as the column means and rain_class_1 as 1 when rain_prob >= 0.5 (and 0 otherwise), and cross-tabulate raintomorrow against rain_class_1 with row and column totals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-1-answer
+#| echo: true
+set.seed(84735)
+rain_pred_1 <- posterior_predict(rain_model_1, newdata = weather)
+
+weather_classifications <- weather |>
+  mutate(
+    rain_prob = colMeans(rain_pred_1),
+    rain_class_1 = as.numeric(rain_prob >= 0.5)
+  ) |>
+  select(humidity9am, rain_prob, rain_class_1, raintomorrow)
+
+weather_classifications |>
+  tabyl(raintomorrow, rain_class_1) |>
+  adorn_totals(c("row", "col"))
+```
+
+###
+
+At a `0.5` cut-off, the classifier predicts rain on only `24` of `1,000` days: it correctly identifies `806` of `814` dry days (`8` false alarms) yet catches only `16` of `186` rainy days (`170` missed rainstorms).
+
+### Exercise 2
+
+Confirm the confusion matrix and exact classification rates for `rain_model_1` on `weather` at cut-off `0.5` with random seed `84735` using **bayesrules**'s built-in classification summary helper. Replace the code in that chunk accordingly and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-2
+#| echo: false
+learnr2::question(
+  "Confirm the confusion matrix and exact classification rates for rain_model_1 on weather at cut-off 0.5 with random seed 84735 using bayesrules's built-in classification summary helper. Replace the code in that chunk accordingly and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-2-answer
+#| echo: true
+set.seed(84735)
+classification_summary(model = rain_model_1, data = weather, cutoff = 0.5)
+```
+
+###
+
+Headline `overall_accuracy` of `82.2%` (`(806 + 16) / 1,000`) masks a lopsided classifier: `specificity` reaches `99.0%` (`806 / 814`), whereas `sensitivity` is just `8.60%` (`16 / 186`)—barely better than never carrying an umbrella (`81.4%` dry days).
+
+### Exercise 3
+
+Lower the classification cut-off from `0.5` to `0.2` so the rule predicts rain whenever at least `20%` of posterior draws call for rain. Replace the code in that chunk so that it evaluates `rain_model_1` on `weather` at cut-off `0.2` with random seed `84735`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-3
+#| echo: false
+learnr2::question(
+  "Lower the classification cut-off from 0.5 to 0.2 so the rule predicts rain whenever at least 20% of posterior draws call for rain. Replace the code in that chunk so that it evaluates rain_model_1 on weather at cut-off 0.2 with random seed 84735. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-3-answer
+#| echo: true
+set.seed(84735)
+classification_summary(model = rain_model_1, data = weather, cutoff = 0.2)
+```
+
+###
+
+Lowering the cut-off to `0.2` boosts `sensitivity` more than sevenfold from `8.60%` to `64.0%` (`119 / 186` rainy days caught), at the cost of reducing `specificity` from `99.0%` to `71.7%` (`584 / 814` dry days) and shifting `overall_accuracy` to `70.3%`.
+
+### Exercise 4
+
+Quantify the full sensitivity–specificity trade-off across candidate thresholds. Replace the code in that chunk so that with random seed `84735` it computes posterior `rain_prob` across `weather` from `rain_model_1` and evaluates `sensitivity`, `specificity`, and `overall_accuracy` across cut-offs `0.10`, `0.20`, `0.30`, `0.40`, and `0.50`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-4
+#| echo: false
+learnr2::question(
+  "Quantify the full sensitivity-specificity trade-off across candidate thresholds. Replace the code in that chunk so that with random seed 84735 it computes posterior rain_prob across weather from rain_model_1 and evaluates sensitivity, specificity, and overall_accuracy across cut-offs 0.10, 0.20, 0.30, 0.40, and 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-4-answer
+#| echo: true
+set.seed(84735)
+rain_probs_1 <- colMeans(posterior_predict(rain_model_1, newdata = weather))
+obs_rain <- weather$raintomorrow == "Yes"
+
+map_dfr(seq(0.10, 0.50, by = 0.10), function(c_val) {
+  pred_rain <- rain_probs_1 >= c_val
+  tibble(
+    cutoff = c_val,
+    sensitivity = mean(pred_rain[obs_rain]),
+    specificity = mean(!pred_rain[!obs_rain]),
+    overall_accuracy = mean(pred_rain == obs_rain)
+  )
+})
+```
+
+###
+
+Every step down in `cutoff` trades specificity for sensitivity: `cutoff = 0.10` catches `87.6%` of rainy days while misclassifying `70.3%` of dry days (`specificity = 0.297`), whereas `cutoff = 0.20` balances both rates near two-thirds (`0.640` sensitivity and `0.717` specificity).
+
+### Exercise 5
+
+Check whether `rain_model_1`'s accuracy at cut-off `0.2` holds up out of sample. Replace the code in that chunk so that with random seed `84735` it runs 5-fold cross-validated classification evaluation on `rain_model_1` across `weather` at cut-off `0.2` and prints the cross-validated metrics. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-5
+#| echo: false
+learnr2::question(
+  "Check whether rain_model_1's accuracy at cut-off 0.2 holds up out of sample. Replace the code in that chunk so that with random seed 84735 it runs 5-fold cross-validated classification evaluation on rain_model_1 across weather at cut-off 0.2 and prints the cross-validated metrics. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-5-answer
+#| echo: true
+set.seed(84735)
+cv_accuracy_1 <- classification_summary_cv(
+  model = rain_model_1,
+  data = weather,
+  cutoff = 0.2,
+  k = 5
+)
+
+cv_accuracy_1$cv
+```
+
+###
+
+Five-fold cross-validation yields `65.5%` sensitivity, `71.2%` specificity, and `70.0%` overall accuracy—virtually identical to the in-sample rates (`64.0%`, `71.7%`, and `70.3%`), confirming that `rain_model_1` is not overfit to the training days.
+
+### Exercise 6
+
+Inspect how afternoon humidity (`humidity3pm`) and today's rain indicator (`raintoday`) relate to both morning humidity and tomorrow's rain before extending the model. Replace the code in that chunk so that it summarizes `days`, `mean_humidity9am`, `mean_humidity3pm`, and `rain_tomorrow_rate` grouped by `raintoday`, along with the overall correlation `cor_9am_3pm` between `humidity9am` and `humidity3pm`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-6
+#| echo: false
+learnr2::question(
+  "Inspect how afternoon humidity (humidity3pm) and today's rain indicator (raintoday) relate to both morning humidity and tomorrow's rain before extending the model. Replace the code in that chunk so that it summarizes days, mean_humidity9am, mean_humidity3pm, and rain_tomorrow_rate grouped by raintoday, along with the overall correlation cor_9am_3pm between humidity9am and humidity3pm. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-6-answer
+#| echo: true
+weather |>
+  summarize(
+    days = n(),
+    mean_humidity9am = mean(humidity9am),
+    mean_humidity3pm = mean(humidity3pm),
+    rain_tomorrow_rate = mean(raintomorrow == "Yes"),
+    .by = raintoday
+  ) |>
+  mutate(cor_9am_3pm = cor(weather$humidity9am, weather$humidity3pm))
+```
+
+###
+
+Tomorrow's rain rate jumps more than fourfold from `11.5%` following dry days (`816` days) to `50.0%` following rainy days (`184` days), while `humidity9am` and `humidity3pm` share a strong positive correlation of $r = 0.692$.
+
+### Exercise 7
+
+Fit the extended three-predictor Bayesian logistic regression `rain_model_2` of `raintomorrow` on `humidity9am + humidity3pm + raintoday` in `weather` using the binomial family, centered intercept Normal prior with mean `-1.4` and SD `0.7`, autoscaled weakly informative Normal priors (mean `0`, scale `2.5`) on the slopes, `2` chains, `1,000` iterations, `refresh = 0`, and random seed `84735`. Tidy the fixed effects with 80% credible intervals and add `odds_ratio`, `or_low`, and `or_high` by exponentiating the log-odds estimates and bounds. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-7
+#| echo: false
+learnr2::question(
+  "Fit the extended three-predictor Bayesian logistic regression rain_model_2 of raintomorrow on humidity9am + humidity3pm + raintoday in weather using the binomial family, centered intercept Normal prior with mean -1.4 and SD 0.7, autoscaled weakly informative Normal priors (mean 0, scale 2.5) on the slopes, 2 chains, 1,000 iterations, refresh = 0, and random seed 84735. Tidy the fixed effects with 80% credible intervals and add odds_ratio, or_low, and or_high by exponentiating the log-odds estimates and bounds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-7-answer
+#| echo: true
+rain_model_2 <- stan_glm(
+  raintomorrow ~ humidity9am + humidity3pm + raintoday,
+  data = weather,
+  family = binomial,
+  prior_intercept = normal(-1.4, 0.7),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(rain_model_2, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |>
+  mutate(
+    odds_ratio = exp(estimate),
+    or_low = exp(conf.low),
+    or_high = exp(conf.high)
+  )
+```
+
+###
+
+Controlling for the other predictors, each percentage point of `humidity3pm` raises rain odds by `8.3%` (`OR = 1.08`, `80% CI: 1.07 to 1.09`) and rain today more than triples tomorrow's rain odds (`OR = 3.19`, `80% CI: 2.42 to 4.15`), whereas `humidity9am`'s 80% log-odds interval (`-0.0165` to `0.00251`) straddles `0` because morning humidity becomes redundant once afternoon humidity and today's rain are known.
+
+### Exercise 8
+
+Evaluate `rain_model_2`'s out-of-sample classification accuracy at cut-off `0.2` using 5-fold cross-validation with random seed `84735`, and display a two-row comparison table pairing `cv_accuracy_1$cv` and `cv_accuracy_2$cv`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-8
+#| echo: false
+learnr2::question(
+  "Evaluate rain_model_2's out-of-sample classification accuracy at cut-off 0.2 using 5-fold cross-validation with random seed 84735, and display a two-row comparison table pairing cv_accuracy_1$cv and cv_accuracy_2$cv. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-8-answer
+#| echo: true
+set.seed(84735)
+cv_accuracy_2 <- classification_summary_cv(
+  model = rain_model_2,
+  data = weather,
+  cutoff = 0.2,
+  k = 5
+)
+
+bind_rows(
+  mutate(cv_accuracy_1$cv, model = "rain_model_1"),
+  mutate(cv_accuracy_2$cv, model = "rain_model_2")
+) |>
+  relocate(model)
+```
+
+###
+
+Adding `humidity3pm` and `raintoday` lifts 5-fold cross-validated sensitivity from `65.5%` to `76.7%`, specificity from `71.2%` to `80.3%`, and overall accuracy from `70.0%` to `79.6%`—an improvement of roughly `9` to `11` percentage points on every metric.
+
+### Exercise 9
+
+Compare `rain_model_1` and `rain_model_2` without fixing a single classification cut-off by computing leave-one-out expected log-predictive density (`loo`) for both models with random seed `84735` and printing their `loo_compare` difference table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-9
+#| echo: false
+learnr2::question(
+  "Compare rain_model_1 and rain_model_2 without fixing a single classification cut-off by computing leave-one-out expected log-predictive density (loo) for both models with random seed 84735 and printing their loo_compare difference table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-9-answer
+#| echo: true
+set.seed(84735)
+loo_1 <- loo(rain_model_1)
+loo_2 <- loo(rain_model_2)
+
+loo_compare(loo_1, loo_2)
+```
+
+###
+
+`rain_model_2` outperforms `rain_model_1` by `80.2` ELPD units (`elpd_diff = -80.2`, `se_diff = 13.5`—nearly six standard errors), providing decisive out-of-sample evidence for the three-predictor model across all probability thresholds.
+
+### Exercise 10
+
+Explore how `rain_model_2` separates dry and rainy days across afternoon humidity. Replace the code in that chunk so that it builds a prediction grid across `humidity3pm` from `10` to `100` (in steps of `2`) and `raintoday` (`"No"` and `"Yes"`) with `humidity9am` held at its sample median (`59`), draws `100` posterior expected-probability curves with random seed `84735`, and plots them colored by `raintoday`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-10
+#| echo: false
+learnr2::question(
+  "Explore how rain_model_2 separates dry and rainy days across afternoon humidity. Replace the code in that chunk so that it builds a prediction grid across humidity3pm from 10 to 100 (in steps of 2) and raintoday (\"No\" and \"Yes\") with humidity9am held at its sample median (59), draws 100 posterior expected-probability curves with random seed 84735, and plots them colored by raintoday. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-10-answer
+#| echo: true
+#| fig-alt: "Spaghetti line chart of 100 posterior logistic probability curves each for raintoday = No and raintoday = Yes across 3 p.m. humidity from 10 to 100 percent (holding 9 a.m. humidity at 59 percent). Today's rain shifts the entire S-shaped probability bundle substantially upward, reaching 0.50 probability around 58 percent afternoon humidity when it rained today versus about 74 percent when today was dry."
+set.seed(84735)
+expand_grid(
+  humidity9am = median(weather$humidity9am),
+  humidity3pm = seq(10, 100, by = 2),
+  raintoday = c("No", "Yes")
+) |>
+  add_epred_draws(rain_model_2, ndraws = 100) |>
+  ggplot(aes(x = humidity3pm, y = .epred, color = raintoday)) +
+  geom_line(aes(group = interaction(.draw, raintoday)), alpha = 0.2) +
+  labs(x = "3 p.m. humidity (%)", y = "probability of rain tomorrow")
+```
+
+###
+
+At `50%` afternoon humidity (with median `59%` morning humidity), posterior median rain probability jumps from `13.2%` when today is dry to `32.8%` when it rained today, crossing the `20%` umbrella cut-off far earlier on rainy days.
+
+### Exercise 11
+
+Create a polished publication graphic summarizing `rain_model_2`. Compute the posterior median probability curve and 80% credible ribbon (`10th` to `90th` percentiles) across `humidity3pm` from `10` to `100` for `raintoday = "No"` and `"Yes"` at median `humidity9am` (`59`), add a horizontal dashed line at the `0.20` classification cut-off, format both axes as percentages, apply a high-contrast colorblind-safe palette, and include an informative title, subtitle citing the `3.19` odds ratio and `79.6%` 5-fold CV accuracy, source caption, and minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-11
+#| echo: false
+learnr2::question(
+  "Create a polished publication graphic summarizing rain_model_2. Compute the posterior median probability curve and 80% credible ribbon (10th to 90th percentiles) across humidity3pm from 10 to 100 for raintoday = \"No\" and \"Yes\" at median humidity9am (59), add a horizontal dashed line at the 0.20 classification cut-off, format both axes as percentages, apply a high-contrast colorblind-safe palette, and include an informative title, subtitle citing the 3.19 odds ratio and 79.6% 5-fold CV accuracy, source caption, and minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-11-answer
+#| echo: true
+#| fig-alt: "Polished logistic probability curves with 80% credible ribbons across 3 p.m. humidity from 10% to 100% for dry days (blue) versus rainy days (orange) at median 9 a.m. humidity (59%), with a dashed horizontal threshold at 20%. Rainy days cross the 20% classification cut-off near 41% afternoon humidity compared with 56% on dry days, reaching 70.3% versus 42.6% rain probability at 70% afternoon humidity."
+set.seed(84735)
+expand_grid(
+  humidity9am = median(weather$humidity9am),
+  humidity3pm = seq(10, 100, by = 2),
+  raintoday = c("No", "Yes")
+) |>
+  add_epred_draws(rain_model_2) |>
+  ungroup() |>
+  summarize(
+    median_prob = median(.epred),
+    lower_80 = quantile(.epred, 0.10),
+    upper_80 = quantile(.epred, 0.90),
+    .by = c(humidity3pm, raintoday)
+  ) |>
+  ggplot(aes(x = humidity3pm, y = median_prob, color = raintoday, fill = raintoday)) +
+  geom_ribbon(aes(ymin = lower_80, ymax = upper_80), alpha = 0.20, color = NA) +
+  geom_line(linewidth = 1.1) +
+  geom_hline(yintercept = 0.20, linetype = "dashed", color = "gray35") +
+  scale_color_manual(values = c("No" = "#0072B2", "Yes" = "#D55E00")) +
+  scale_fill_manual(values = c("No" = "#0072B2", "Yes" = "#D55E00")) +
+  scale_x_continuous(labels = label_percent(scale = 1)) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1)) +
+  labs(
+    title = "Afternoon Humidity and Today's Rain Jointly Drive Tomorrow's Rain Risk in Perth",
+    subtitle = "Rain today multiplies tomorrow's odds by 3.19x (80% ribbons, 79.6% 5-fold CV accuracy at 20% cut-off)",
+    x = "Today's 3 p.m. Humidity (with 9 a.m. Humidity at Median 59%)",
+    y = "Posterior Probability of Rain Tomorrow",
+    color = "Rained Today?",
+    fill = "Rained Today?",
+    caption = "Source: weather_perth dataset in bayesrules (n = 1,000 days). Dashed line marks the 20% classification cut-off."
+  ) +
+  theme_minimal()
+```
+
+###
+
+At `70%` afternoon humidity, posterior median rain probability reaches `70.3%` (`80% CI: 63.7% to 76.5%`) when it rained today versus `42.6%` (`80% CI: 36.4% to 49.5%`) when today was dry, illustrating why combining afternoon humidity with today's rain status sharply separates rainy from dry tomorrows.
+
+### Exercise 12
+
+Commit your model-evaluation and multi-predictor classification work to Git. Stage and commit `analysis.qmd` (and any updated files) with a clear message such as:
+
+```default
+Evaluate cut-offs and extend Perth rain logistic model
+```
+
+Push to GitHub, then in the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: classification-cut-offs-and-multi-predictor-logistic-models-12
+#| echo: false
+learnr2::question(
+  "Commit your model-evaluation and multi-predictor classification work to Git. Stage and commit analysis.qmd (and any updated files) with a clear message such as: Evaluate cut-offs and extend Perth rain logistic model Push to GitHub, then in the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c93b5d1 Evaluate cut-offs and extend Perth rain logistic model
+a4c91e2 Model Perth rain probability from morning humidity
+7b10d3f Load packages for logistic regression analysis
+```
+
+###
+
+Recording separate commits for baseline modeling and multi-predictor evaluation creates a clear audit trail of why predictors and classification thresholds were chosen.
+
+## Summary
+
+This tutorial covered [Chapter 13: Logistic Regression](https://www.bayesrulesbook.com/chapter-13.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to translate between probabilities, odds, and log-odds, specify and simulate Bayesian Bernoulli logit models in **rstanarm**, classify binary outcomes across custom probability cut-offs, and compare single-predictor and multi-predictor classifiers using confusion matrices, cross-validation, and leave-one-out expected log-predictive density.
+
+For deeper guidance on Bayesian logistic regression, prior calibration, and out-of-sample predictive evaluation, see Andrew Gelman, Jennifer Hill, and Aki Vehtari's [*Regression and Other Stories*](https://avehtari.github.io/ROS-Examples/) (Chapters 13 and 14) and the [**rstanarm** binomial GLM vignette](https://mc-stan.org/rstanarm/articles/binomial.html).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/logistic-regression/blob/main/analysis.qmd`.
+
+###
+
+Interpreting logistic slopes on the odds scale ($e^{\beta_k}$) keeps predictor effects multiplicative and transparent while the inverse-logit transformation $\pi = e^{\eta} / (1 + e^{\eta})$ respects probability bounds.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/logistic-regression/`.
+
+###
+
+Choosing a classification cut-off $c$ is always a context-dependent decision that balances the cost of false negatives ($1 - \text{sensitivity}$) against the cost of false positives ($1 - \text{specificity}$).
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "logistic-regression")
+```

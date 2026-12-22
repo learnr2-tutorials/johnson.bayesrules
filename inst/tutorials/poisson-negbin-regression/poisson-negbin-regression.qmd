@@ -1,0 +1,1177 @@
+---
+title: "Poisson and Negative Binomial Regression"
+subtitle: "Bayesian generalized linear models with log links for skewed and overdispersed count responses."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 12
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 12: Poisson and Negative Binomial Regression](https://www.bayesrulesbook.com/chapter-12.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to model non-negative count responses with a natural log link, interpret exponentiated Poisson regression coefficients as multiplicative rate ratios, diagnose conditional overdispersion, and fit Bayesian Negative Binomial generalized linear models.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `poisson-negbin-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Poisson and Negative Binomial Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named poisson-negbin-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Poisson and Negative Binomial Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Bayesian Normal regression assumes a symmetric, continuous response variable $Y$ spanning the entire real line, which misfits skewed count outcomes $Y \in \{0, 1, 2, \ldots\}$. Poisson and Negative Binomial regression replace the Normal likelihood and identity link with discrete count distributions and a natural log link so expected counts stay strictly positive.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[tidybayes](https://mjskay.github.io/tidybayes/)**, **[broom.mixed](https://bbolker.github.io/broom.mixed/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, tidybayes, broom.mixed, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+library(scales)
+```
+
+###
+
+**bayesrules** provides the 2019 Human Rights Campaign `equality_index` dataset of state LGBTQ+ anti-discrimination laws and the September 2017 `pulse_of_the_nation` survey on annual book readership, while **rstanarm** simulates precompiled Bayesian generalized linear models via Markov chain Monte Carlo.
+
+## Poisson regression for state equality laws
+
+For state $i \in \{1, \ldots, 50\}$ in `equality_index`, let $Y_i$ count state-level LGBTQ+ anti-discrimination laws (`laws`), $X_{i1}$ measure the urban population share (`percent_urban`), and $X_{i2}$ and $X_{i3}$ indicate `"gop"` and `"swing"` presidential voting history (`historical`) relative to the `"dem"` reference group. Under the Bayesian Poisson regression model, $Y_i \mid \beta_0, \beta_1, \beta_2, \beta_3 \stackrel{\text{ind}}{\sim} \text{Pois}(\lambda_i)$ with log link $\log(\lambda_i) = \beta_0 + \beta_1 X_{i1} + \beta_2 X_{i2} + \beta_3 X_{i3}$, so $E(Y_i \mid \lambda_i) = \text{Var}(Y_i \mid \lambda_i) = \lambda_i = e^{\beta_0 + \beta_1 X_{i1} + \beta_2 X_{i2} + \beta_3 X_{i3}} > 0$.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that filters `equality_index` to states at the minimum or maximum of `laws`, along with `"minnesota"`, so we can inspect extreme counts and a key benchmark state. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that filters equality_index to states at the minimum or maximum of laws, along with \"minnesota\", so we can inspect extreme counts and a key benchmark state. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-1-answer
+#| echo: true
+equality_index |>
+  filter(laws == max(laws) | laws == min(laws) | state == "minnesota")
+```
+
+###
+
+California stands out as an extreme outlier with `155` anti-discrimination laws (`95.0%` urban, historically `"dem"`), whereas seven states tie at the minimum of `1` law and Minnesota has only `4` laws despite being `73.3%` urban and historically Democratic.
+
+### Exercise 2
+
+Because California's `155` laws exceed the next-highest state (`38` in Illinois) more than fourfold, follow Chapter 12 by excluding `"california"` for the rest of this section. Replace the code in that chunk so that it stores the 49 remaining states in `equality` and summarizes `n`, `mean_laws`, `var_laws`, and `mean_urban` grouped by `historical` voting category. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-2
+#| echo: false
+learnr2::question(
+  "Because California's 155 laws exceed the next-highest state (38 in Illinois) more than fourfold, follow Chapter 12 by excluding \"california\" for the rest of this section. Replace the code in that chunk so that it stores the 49 remaining states in equality and summarizes n, mean_laws, var_laws, and mean_urban grouped by historical voting category. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-2-answer
+#| echo: true
+equality <- equality_index |>
+  filter(state != "california")
+
+equality |>
+  summarize(
+    n = n(),
+    mean_laws = mean(laws),
+    var_laws = var(laws),
+    mean_urban = mean(percent_urban),
+    .by = historical
+  )
+```
+
+###
+
+Across the `49` non-California states, average law counts climb from `3.73` across `22` historically GOP states (`67.1%` urban) to `10.6` across `13` swing states (`76.1%` urban) and `21.3` across `14` Democratic states (`80.0%` urban), while group variances (`10.8` to `102`) rise alongside the means.
+
+### Exercise 3
+
+Verify why a Normal regression model fails on these right-skewed state counts. Keep `equality` in that chunk and fit `equality_normal` as a Bayesian Normal linear regression of `laws` on `percent_urban` and `historical` with centered-intercept prior $N(7, 1.5^2)$, autoscaled Normal slope priors $N(0, 2.5^2)$, autoscaled Exponential auxiliary prior $\text{Exp}(1)$, `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then draw posterior predictions (with random seed `84735`) and summarize the negative-prediction share `prop_negative` and minimum predicted value `min_pred`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-3
+#| echo: false
+learnr2::question(
+  "Verify why a Normal regression model fails on these right-skewed state counts. Keep equality in that chunk and fit equality_normal as a Bayesian Normal linear regression of laws on percent_urban and historical with centered-intercept prior N(7, 1.5^2), autoscaled Normal slope priors N(0, 2.5^2), autoscaled Exponential auxiliary prior Exp(1), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then draw posterior predictions (with random seed 84735) and summarize the negative-prediction share prop_negative and minimum predicted value min_pred. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-3-answer
+#| echo: true
+equality_normal <- stan_glm(
+  laws ~ percent_urban + historical,
+  data = equality,
+  family = gaussian,
+  prior_intercept = normal(7, 1.5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+normal_pp <- posterior_predict(equality_normal)
+
+tibble(
+  prop_negative = mean(normal_pp < 0),
+  min_pred = min(normal_pp)
+)
+```
+
+###
+
+Under a Normal likelihood with an identity link, `19.7%` of posterior predicted state law counts fall below zero—reaching `-30.2` laws—because symmetric Gaussian errors around low GOP-state means spill across the zero boundary.
+
+### Exercise 4
+
+Switch to the Poisson log-link model, setting $\beta_{0c} \sim N(2, 0.5^2)$ on the logged baseline rate because $\log(7) \approx 1.95$ and $(e^1, e^3) \approx (2.7, 20.1)$ laws, paired with weakly informative autoscaled Normal priors $N(0, 2.5^2)$ on the slopes. Keep `equality` in that chunk and replace the Normal model with a prior predictive Poisson simulation `equality_prior` (`prior_PD = TRUE`, `2` chains, `1000` iterations, `refresh = 0`, random seed `84735`), summarizing its parameter estimates and 80% prior intervals rounded to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-4
+#| echo: false
+learnr2::question(
+  "Switch to the Poisson log-link model, setting beta_0c ~ N(2, 0.5^2) on the logged baseline rate because log(7) is about 1.95 and (e^1, e^3) spans roughly (2.7, 20.1) laws, paired with weakly informative autoscaled Normal priors N(0, 2.5^2) on the slopes. Keep equality in that chunk and replace the Normal model with a prior predictive Poisson simulation equality_prior (prior_PD = TRUE, 2 chains, 1000 iterations, refresh = 0, random seed 84735), summarizing its parameter estimates and 80% prior intervals rounded to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-4-answer
+#| echo: true
+equality_prior <- stan_glm(
+  laws ~ percent_urban + historical,
+  data = equality,
+  family = poisson,
+  prior_intercept = normal(2, 0.5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_PD = TRUE,
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(equality_prior, conf.int = TRUE, conf.level = 0.80) |>
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+```
+
+###
+
+Autoscaling tunes the weakly informative slope priors to standard deviations of `0.174` for `percent_urban` (80% prior interval `-0.218` to `0.212`, or multiplicative rate ratios $e^{-0.218} = 0.80$ to $e^{0.212} = 1.24$ per urban point) and roughly `5.0` to `5.4` on the log scale for the political indicators, allowing positive or negative associations before seeing data.
+
+### Exercise 5
+
+Condition the Poisson model on the 49 observed states. Keep `equality` in that chunk and replace `equality_prior` with `equality_model` using the same Poisson family, priors, `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735` without `prior_PD`, then construct a diagnostic tibble of `parameter`, effective sample size ratio `neff_ratio`, and `rhat`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-5
+#| echo: false
+learnr2::question(
+  "Condition the Poisson model on the 49 observed states. Keep equality in that chunk and replace equality_prior with equality_model using the same Poisson family, priors, 2 chains, 1000 iterations, refresh = 0, and random seed 84735 without prior_PD, then construct a diagnostic tibble of parameter, effective sample size ratio neff_ratio, and rhat. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-5-answer
+#| echo: true
+equality_model <- stan_glm(
+  laws ~ percent_urban + historical,
+  data = equality,
+  family = poisson,
+  prior_intercept = normal(2, 0.5),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tibble(
+  parameter = names(neff_ratio(equality_model)),
+  neff_ratio = round(as.numeric(neff_ratio(equality_model)), 3),
+  rhat = round(as.numeric(rhat(equality_model)), 3)
+)
+```
+
+###
+
+Across the `1,000` retained post-warmup MCMC draws, effective sample size ratios span `0.610` to `0.808` (well above the `0.10` warning threshold) and all four $\hat{R}$ statistics round to `1.00`, confirming stable mixing across chains.
+
+### Exercise 6
+
+Interpret the Poisson regression coefficients on both the linear $\log(\lambda)$ scale and the multiplicative $\lambda = e^{\beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3}$ scale. Keep `equality` and `equality_model` in that chunk and replace the diagnostic table below it with an 80% posterior parameter summary augmented with `rate_ratio = exp(estimate)`, `rr_low = exp(conf.low)`, and `rr_high = exp(conf.high)`, rounding all numeric columns to three decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-6
+#| echo: false
+learnr2::question(
+  "Interpret the Poisson regression coefficients on both the linear log(lambda) scale and the multiplicative lambda scale. Keep equality and equality_model in that chunk and replace the diagnostic table below it with an 80% posterior parameter summary augmented with rate_ratio = exp(estimate), rr_low = exp(conf.low), and rr_high = exp(conf.high), rounding all numeric columns to three decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-6-answer
+#| echo: true
+tidy(equality_model, conf.int = TRUE, conf.level = 0.80) |>
+  mutate(
+    rate_ratio = exp(estimate),
+    rr_low = exp(conf.low),
+    rr_high = exp(conf.high),
+    across(where(is.numeric), ~ round(.x, 3))
+  )
+```
+
+###
+
+Holding voting history fixed, each additional urban percentage point multiplies expected state laws by $e^{0.016} = 1.016$ (`+1.6%`, 80% credible interval `1.012` to `1.021`). Holding urban share fixed, historically GOP states average $e^{-1.522} = 0.220$ (`22.0%`) as many laws as Democratic states and swing states average $e^{-0.614} = 0.541$ (`54.1%`) as many, with all three 80% intervals excluding `1.000`.
+
+### Exercise 7
+
+Build the posterior predictive distribution of anti-discrimination laws for Minnesota (`73.3%` urban, historically `"dem"`, observed `4` laws) directly from the MCMC draws $\left(\beta_0^{(i)}, \beta_1^{(i)}, \beta_2^{(i)}, \beta_3^{(i)}\right)$. Keep `equality` and `equality_model` in that chunk and, with random seed `84735`, convert `equality_model` to a tibble, compute `log_lambda` and `lambda = exp(log_lambda)` at `73.3%` urban and `"dem"`, simulate Poisson draws `y_new`, and summarize `mean_lambda`, `median_y`, the central 95% predictive bounds (`q025` and `q975`), and the probability `prob_le_4` of `4` or fewer laws. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-7
+#| echo: false
+learnr2::question(
+  "Build the posterior predictive distribution of anti-discrimination laws for Minnesota (73.3% urban, historically \"dem\", observed 4 laws) directly from the MCMC draws. Keep equality and equality_model in that chunk and, with random seed 84735, convert equality_model to a tibble, compute log_lambda and lambda = exp(log_lambda) at 73.3% urban and \"dem\", simulate Poisson draws y_new, and summarize mean_lambda, median_y, the central 95% predictive bounds (q025 and q975), and the probability prob_le_4 of 4 or fewer laws. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-7-answer
+#| echo: true
+set.seed(84735)
+as_tibble(as.data.frame(equality_model)) |>
+  mutate(
+    log_lambda = `(Intercept)` + percent_urban * 73.3,
+    lambda = exp(log_lambda),
+    y_new = rpois(n(), lambda = lambda)
+  ) |>
+  summarize(
+    mean_lambda = mean(lambda),
+    median_y = median(y_new),
+    q025 = quantile(y_new, 0.025),
+    q975 = quantile(y_new, 0.975),
+    prob_le_4 = mean(y_new <= 4)
+  )
+```
+
+###
+
+States with Minnesota's `73.3%` urban population and Democratic voting record average $\lambda = 18.4$ laws with a 95% posterior predictive interval of `10` to `28` laws, and zero of the `1,000` simulated counts fall at or below Minnesota's actual `4` laws—showing that broad demographic and partisan predictors do not capture every state's legislative history or law scope.
+
+### Exercise 8
+
+Evaluate predictive accuracy across all 49 states in `equality`. Keep `equality` and `equality_model` in that chunk and, with random seed `84735`, compute the posterior prediction summary metrics (`mae`, `mae_scaled`, `within_50`, and `within_95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-8
+#| echo: false
+learnr2::question(
+  "Evaluate predictive accuracy across all 49 states in equality. Keep equality and equality_model in that chunk and, with random seed 84735, compute the posterior prediction summary metrics (mae, mae_scaled, within_50, and within_95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-8-answer
+#| echo: true
+set.seed(84735)
+prediction_summary(model = equality_model, data = equality)
+```
+
+###
+
+Across all `49` states (where `laws` spans `1` to `38`), observed counts fall a median of `3.26` laws (`1.32` posterior predictive standard deviations) from their posterior predictive medians, though only `77.6%` (`38` of `49` states) land inside their 95% predictive intervals—hinting at mild state-to-state overdispersion beyond pure Poisson variation.
+
+### Exercise 9
+
+Check visually whether the Poisson regression model reproduces the non-negative right skew of `laws`. Keep `equality` and `equality_model` in that chunk and replace the summary table below it with a histogram posterior predictive check comparing the observed state law counts to `5` posterior simulated datasets (with random seed `1`), labeling the horizontal axis `"laws"`, matching Figure 12.8 (left). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-9
+#| echo: false
+learnr2::question(
+  "Check visually whether the Poisson regression model reproduces the non-negative right skew of laws. Keep equality and equality_model in that chunk and replace the summary table below it with a histogram posterior predictive check comparing the observed state law counts to 5 posterior simulated datasets (with random seed 1), labeling the horizontal axis \"laws\", matching Figure 12.8 (left). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-9-answer
+#| echo: true
+#| fig-alt: "Six-panel histogram posterior predictive check comparing observed state equality laws y against five posterior simulated datasets y_rep from equality_model. Both the observed data and all five simulated replicates stay strictly non-negative and right-skewed, peaking below 10 laws and tapering toward 35 to 40 laws."
+set.seed(1)
+pp_check(equality_model, plotfun = "hist", nreps = 5) +
+  xlab("laws")
+```
+
+###
+
+Unlike the Normal regression fit that placed nearly one-fifth of simulated states below zero, all five Poisson posterior predictive replicates stay strictly non-negative and mirror the sharp right skew from `0–5` laws out to roughly `35–40` laws.
+
+### Exercise 10
+
+Visualize the posterior expected-count curves $\lambda = e^{\beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3}$ across `percent_urban` and `historical`. Keep `equality` and `equality_model` in that chunk and replace the histogram check with `50` posterior plausible expected-count curves sampled with random seed `84735`, colored by `historical` and overlaid with the observed state points, matching Figure 12.9. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-10
+#| echo: false
+learnr2::question(
+  "Visualize the posterior expected-count curves across percent_urban and historical. Keep equality and equality_model in that chunk and replace the histogram check with 50 posterior plausible expected-count curves sampled with random seed 84735, colored by historical and overlaid with the observed state points, matching Figure 12.9. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of state anti-discrimination laws against urban population percentage for 49 states, overlaid with 50 semi-transparent exponential posterior mean curves per historical voting group. Democratic curves sit highest and curve steepest upward past 25 laws near 90% urban, swing curves sit in the middle near 10 to 15 laws, and GOP curves stay lowest below 7 laws."
+set.seed(84735)
+equality |>
+  add_epred_draws(equality_model, ndraws = 50) |>
+  ggplot(aes(x = percent_urban, y = laws, color = historical)) +
+  geom_line(aes(y = .epred, group = paste(historical, .draw)), alpha = 0.15) +
+  geom_point(data = equality, size = 1.4)
+```
+
+###
+
+Transforming parallel lines on the $\log(\lambda)$ scale via $e^{\log(\lambda)}$ produces upward-curving exponential trajectories whose vertical gap widens at higher urban shares even though the multiplicative ratios (`0.54` for swing and `0.22` for GOP vs. Democratic) remain constant across all `percent_urban` levels.
+
+### Exercise 11
+
+Improve the state equality laws plot for publication. Recode `historical` to ordered labels (`"Democratic"`, `"Swing"`, `"GOP"`), plot `50` semi-transparent posterior expected-count curves per group (sampled with random seed `84735`) alongside observed state points, format horizontal axis ticks with `"%"`, use a blue-purple-red palette (`"#1d4ed8"`, `"#7c3aed"`, `"#dc2626"`) and minimal theme, and add a declarative title, a subtitle citing the `+1.6%` increase per urban percentage point and `0.22` GOP-to-Democratic rate ratio, clear axis and legend labels, and a source caption naming the 2019 Human Rights Campaign State Equality Index (`n = 49` states excluding California). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-11
+#| echo: false
+learnr2::question(
+  "Improve the state equality laws plot for publication. Recode historical to ordered labels (\"Democratic\", \"Swing\", \"GOP\"), plot 50 semi-transparent posterior expected-count curves per group (sampled with random seed 84735) alongside observed state points, format horizontal axis ticks with \"%\", use a blue-purple-red palette (\"#1d4ed8\", \"#7c3aed\", \"#dc2626\") and minimal theme, and add a declarative title, a subtitle citing the +1.6% increase per urban percentage point and 0.22 GOP-to-Democratic rate ratio, clear axis and legend labels, and a source caption naming the 2019 Human Rights Campaign State Equality Index (n = 49 states excluding California). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-11-answer
+#| echo: true
+#| fig-alt: "Polished scatterplot and 50 posterior plausible Poisson regression curves per voting group showing state LGBTQ+ anti-discrimination laws by urban population share across 49 US states in 2019. Expected law counts grow by 1.6% per urban percentage point, rising past 25 laws in highly urban Democratic states while remaining near 2 to 6 laws across GOP states (0.22 rate ratio)."
+equality_labeled <- equality |>
+  mutate(
+    voting_climate = factor(
+      historical,
+      levels = c("dem", "swing", "gop"),
+      labels = c("Democratic", "Swing", "GOP")
+    )
+  )
+
+set.seed(84735)
+equality |>
+  add_epred_draws(equality_model, ndraws = 50) |>
+  mutate(
+    voting_climate = factor(
+      historical,
+      levels = c("dem", "swing", "gop"),
+      labels = c("Democratic", "Swing", "GOP")
+    )
+  ) |>
+  ggplot(aes(x = percent_urban, y = laws, color = voting_climate)) +
+  geom_line(aes(y = .epred, group = paste(voting_climate, .draw)), alpha = 0.16) +
+  geom_point(data = equality_labeled, size = 1.9, alpha = 0.85) +
+  scale_x_continuous(labels = scales::label_number(suffix = "%")) +
+  scale_color_manual(values = c("Democratic" = "#1d4ed8", "Swing" = "#7c3aed", "GOP" = "#dc2626")) +
+  theme_minimal() +
+  labs(
+    title = "State LGBTQ+ Anti-Discrimination Laws by Urban Population and Voting History",
+    subtitle = "Expected laws rise 1.6% per urban point, with GOP states averaging 0.22 times Democratic states",
+    x = "Urban Population Share",
+    y = "Number of Anti-Discrimination Laws",
+    color = "Historical Voting",
+    caption = "Source: Human Rights Campaign State Equality Index, 2019, bayesrules::equality_index (n = 49 states, excluding California)"
+  )
+```
+
+###
+
+The three non-overlapping posterior curve ribbons summarize both predictors at once: urban share drives steady multiplicative growth within each political climate, while partisan history separates Democratic, swing, and GOP baselines by roughly twofold and fourfold factors.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model state equality laws with Bayesian Poisson regression
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: poisson-regression-for-state-equality-laws-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model state equality laws with Bayesian Poisson regression In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+8d3a91c (HEAD -> main, origin/main) Model state equality laws with Bayesian Poisson regression
+18c4d90 Initial commit
+```
+
+###
+
+Poisson regression enforces $E(Y_i \mid \lambda_i) = \text{Var}(Y_i \mid \lambda_i) = \lambda_i$. When real-world counts vary far more widely than their conditional mean, forcing a Poisson model produces severely underdispersed predictions and motivates the Negative Binomial distribution.
+
+## Negative binomial regression for overdispersed counts
+
+A count variable $Y \in \{0, 1, 2, \ldots\}$ is *overdispersed* when its conditional variance exceeds the variance implied by the assumed probability model. In the September 2017 Cards Against Humanity `pulse_of_the_nation` poll, annual `books` read ($Y_i$) modeled by respondent `age` ($X_{i1}$) and whether they would rather be `"Wise but Unhappy"` than `"Happy but Unwise"` ($X_{i2}$ in `wise_unwise`) exhibits variance more than an order of magnitude above its mean. Replacing $\text{Pois}(\lambda_i)$ with $Y_i \mid \beta_0, \beta_1, \beta_2, r \stackrel{\text{ind}}{\sim} \text{NegBin}(\mu_i, r)$ and $\log(\mu_i) = \beta_0 + \beta_1 X_{i1} + \beta_2 X_{i2}$ preserves $E(Y_i \mid \mu_i, r) = \mu_i$ while adding a reciprocal dispersion parameter $r > 0$ so that $\text{Var}(Y_i \mid \mu_i, r) = \mu_i + \mu_i^2 / r$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that filters `pulse_of_the_nation` to respondents reporting fewer than `100` books (`books < 100`, removing `49` extreme outlier responses), stores the result in `pulse`, and summarizes `n`, `mean`, `var`, `median`, `max`, and the zero-book share `prop_zero`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that filters pulse_of_the_nation to respondents reporting fewer than 100 books (books < 100, removing 49 extreme outlier responses), stores the result in pulse, and summarizes n, mean, var, median, max, and the zero-book share prop_zero. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-1-answer
+#| echo: true
+pulse <- pulse_of_the_nation |>
+  filter(books < 100)
+
+pulse |>
+  summarize(
+    n = n(),
+    mean = mean(books),
+    var = var(books),
+    median = median(books),
+    max = max(books),
+    prop_zero = mean(books == 0)
+  )
+```
+
+###
+
+Across `951` respondents, annual readership averages `10.9` books (`median = 5`, `14.2%` reading `0` books, maximum `90`), yet the sample variance reaches `198` squared books—more than `18` times larger than the mean.
+
+### Exercise 2
+
+Check whether conditioning on `age` and `wise_unwise` accounts for that variance gap or whether readership remains overdispersed within covariate subgroups. Keep `pulse` in that chunk and replace the overall summary by cutting `age` into `3` equal-width intervals (`age_group`) and computing `n`, `mean`, `var`, and `disp_ratio = var / mean` for each `age_group` and `wise_unwise` pair, sorted by `age_group` and `wise_unwise`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-2
+#| echo: false
+learnr2::question(
+  "Check whether conditioning on age and wise_unwise accounts for that variance gap or whether readership remains overdispersed within covariate subgroups. Keep pulse in that chunk and replace the overall summary by cutting age into 3 equal-width intervals (age_group) and computing n, mean, var, and disp_ratio = var / mean for each age_group and wise_unwise pair, sorted by age_group and wise_unwise. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-2-answer
+#| echo: true
+pulse |>
+  mutate(age_group = cut(age, breaks = 3)) |>
+  summarize(
+    n = n(),
+    mean = mean(books),
+    var = var(books),
+    disp_ratio = var(books) / mean(books),
+    .by = c(age_group, wise_unwise)
+  ) |>
+  arrange(age_group, wise_unwise)
+```
+
+###
+
+Every age-by-attitude subgroup has a variance-to-mean ratio between `9.49` and `21.6`—reaching a variance of `270` against a mean of `12.5` books among `45`-to-`72`-year-olds who prefer wisdom—violating the Poisson equal-mean-and-variance assumption (`disp_ratio` $\approx 1$).
+
+### Exercise 3
+
+Examine mathematically how the Negative Binomial reciprocal dispersion parameter $r$ controls variance $\mu + \mu^2 / r$ and tail probabilities at a fixed mean of $\mu = 5$ (matching Figure 12.15). Replace the code in that chunk so that it constructs a three-row comparison tibble for `"Poisson (lambda = 5)"`, `"NegBin (mu = 5, r = 10000)"`, and `"NegBin (mu = 5, r = 2)"` with exact probabilities at `0` (`p_zero`), at `5` (`p_five`), and at `10` or above (`p_ge_10`), along with theoretical variance `theo_var`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-3
+#| echo: false
+learnr2::question(
+  "Examine mathematically how the Negative Binomial reciprocal dispersion parameter r controls variance mu + mu^2 / r and tail probabilities at a fixed mean of mu = 5 (matching Figure 12.15). Replace the code in that chunk so that it constructs a three-row comparison tibble for \"Poisson (lambda = 5)\", \"NegBin (mu = 5, r = 10000)\", and \"NegBin (mu = 5, r = 2)\" with exact probabilities at 0 (p_zero), at 5 (p_five), and at 10 or above (p_ge_10), along with theoretical variance theo_var. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-3-answer
+#| echo: true
+tibble(
+  model = c("Poisson (lambda = 5)", "NegBin (mu = 5, r = 10000)", "NegBin (mu = 5, r = 2)"),
+  p_zero = c(dpois(0, 5), dnbinom(0, size = 10000, mu = 5), dnbinom(0, size = 2, mu = 5)),
+  p_five = c(dpois(5, 5), dnbinom(5, size = 10000, mu = 5), dnbinom(5, size = 2, mu = 5)),
+  p_ge_10 = c(1 - ppois(9, 5), 1 - pnbinom(9, size = 10000, mu = 5), 1 - pnbinom(9, size = 2, mu = 5)),
+  theo_var = c(5, 5 + 25 / 10000, 5 + 25 / 2)
+)
+```
+
+###
+
+As $r \to \infty$ ($r = 10000$), $\mu^2 / r \to 0$ and the Negative Binomial converges to $\text{Pois}(5)$ (`theo_var = 5.00`, `p_zero = 0.0067`), whereas shrinking $r$ to `2` raises variance to `17.5`, boosts $P(Y = 0)$ twelvefold to `0.0816`, and quadruples $P(Y \ge 10)$ from `0.0318` to `0.133`.
+
+### Exercise 4
+
+Compare Bayesian Poisson and Negative Binomial regression side by side on `pulse`. Replace the code in that chunk so that it defines `pulse` (`books < 100`), fits `books_poisson_sim` (Poisson family) and `books_negbin_sim` (Negative Binomial family with $\text{Exp}(1)$ prior on $r$) modeling `books` by `age` and `wise_unwise` under weakly informative autoscaled Normal priors (`2` chains, `1000` iterations, `refresh = 0`, random seed `84735`), and computes a two-row posterior predictive comparison (with random seed `84735`) of simulated zero-book share `sim_prop_zero`, average replicate SD `sim_sd`, 50% interval coverage `within_50`, and 95% interval coverage `within_95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-4
+#| echo: false
+learnr2::question(
+  "Compare Bayesian Poisson and Negative Binomial regression side by side on pulse. Replace the code in that chunk so that it defines pulse (books < 100), fits books_poisson_sim (Poisson family) and books_negbin_sim (Negative Binomial family with Exp(1) prior on r) modeling books by age and wise_unwise under weakly informative autoscaled Normal priors (2 chains, 1000 iterations, refresh = 0, random seed 84735), and computes a two-row posterior predictive comparison (with random seed 84735) of simulated zero-book share sim_prop_zero, average replicate SD sim_sd, 50% interval coverage within_50, and 95% interval coverage within_95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-4-answer
+#| echo: true
+books_poisson_sim <- stan_glm(
+  books ~ age + wise_unwise,
+  data = pulse,
+  family = poisson,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+books_negbin_sim <- stan_glm(
+  books ~ age + wise_unwise,
+  data = pulse,
+  family = neg_binomial_2,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+pp_pois <- posterior_predict(books_poisson_sim)
+set.seed(84735)
+pp_nb <- posterior_predict(books_negbin_sim)
+
+bind_rows(
+  tibble(
+    model = "Poisson",
+    sim_prop_zero = mean(pp_pois == 0),
+    sim_sd = mean(apply(pp_pois, 1, sd)),
+    within_50 = mean(pulse$books >= apply(pp_pois, 2, quantile, 0.25) & pulse$books <= apply(pp_pois, 2, quantile, 0.75)),
+    within_95 = mean(pulse$books >= apply(pp_pois, 2, quantile, 0.025) & pulse$books <= apply(pp_pois, 2, quantile, 0.975))
+  ),
+  tibble(
+    model = "Negative Binomial",
+    sim_prop_zero = mean(pp_nb == 0),
+    sim_sd = mean(apply(pp_nb, 1, sd)),
+    within_50 = mean(pulse$books >= apply(pp_nb, 2, quantile, 0.25) & pulse$books <= apply(pp_nb, 2, quantile, 0.75)),
+    within_95 = mean(pulse$books >= apply(pp_nb, 2, quantile, 0.025) & pulse$books <= apply(pp_nb, 2, quantile, 0.975))
+  )
+)
+```
+
+###
+
+Poisson regression predicts practically zero non-readers (`0.004%` vs. `14.2%` observed), understates the sample standard deviation nearly fourfold (`3.60` vs. `14.1`), and captures only `38.2%` of respondents inside its 95% predictive intervals, whereas Negative Binomial regression matches the `14.2%` zero share, reproduces a `13.6`-book SD, and achieves `96.4%` coverage at the 95% level.
+
+### Exercise 5
+
+Because Negative Binomial regression also uses the log link $\log(\mu_i) = \beta_0 + \beta_1 X_{i1} + \beta_2 X_{i2}$, its regression coefficients carry the exact same multiplicative interpretation as in Poisson regression. Keep `pulse` and `books_negbin_sim` in that chunk and summarize the fixed effects with 80% credible intervals alongside exponentiated rate ratios (`rate_ratio`, `rr_low`, `rr_high`) rounded to four decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-5
+#| echo: false
+learnr2::question(
+  "Because Negative Binomial regression also uses the log link, its regression coefficients carry the exact same multiplicative interpretation as in Poisson regression. Keep pulse and books_negbin_sim in that chunk and summarize the fixed effects with 80% credible intervals alongside exponentiated rate ratios (rate_ratio, rr_low, rr_high) rounded to four decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-5-answer
+#| echo: true
+tidy(books_negbin_sim, conf.int = TRUE, conf.level = 0.80) |>
+  mutate(
+    rate_ratio = exp(estimate),
+    rr_low = exp(conf.low),
+    rr_high = exp(conf.high),
+    across(where(is.numeric), ~ round(.x, 4))
+  )
+```
+
+###
+
+Holding wisdom preference constant, `age` shows essentially zero association with readership (`estimate = 0.0004`, 80% credible interval `-0.0027` to `0.0035`, spanning `0`). Holding age constant, respondents who prefer `"Wise but Unhappy"` read $e^{0.2667} = 1.3056$ times as many books (`+30.6%`, 80% credible interval `1.1707` to `1.4488`) as respondents who prefer `"Happy but Unwise"`.
+
+### Exercise 6
+
+Inspect the posterior distribution of the reciprocal dispersion parameter $r$ (`reciprocal_dispersion`) in `books_negbin_sim`. Keep `pulse` and `books_negbin_sim` in that chunk and convert the MCMC draws of `books_negbin_sim` to a tibble to compute `r_median`, the 80% credible bounds `r_q10` and `r_q90`, the implied variance `implied_var_at_mean` at $\mu = 10.9$ ($\mu + \mu^2 / r$), and the posterior probability `prob_wise_positive` that the `"Wise but Unhappy"` slope exceeds `0`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-6
+#| echo: false
+learnr2::question(
+  "Inspect the posterior distribution of the reciprocal dispersion parameter r (reciprocal_dispersion) in books_negbin_sim. Keep pulse and books_negbin_sim in that chunk and convert the MCMC draws of books_negbin_sim to a tibble to compute r_median, the 80% credible bounds r_q10 and r_q90, the implied variance implied_var_at_mean at mu = 10.9 (mu + mu^2 / r), and the posterior probability prob_wise_positive that the \"Wise but Unhappy\" slope exceeds 0. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-6-answer
+#| echo: true
+as_tibble(as.data.frame(books_negbin_sim)) |>
+  summarize(
+    r_median = median(reciprocal_dispersion),
+    r_q10 = quantile(reciprocal_dispersion, 0.10),
+    r_q90 = quantile(reciprocal_dispersion, 0.90),
+    implied_var_at_mean = median(10.9 + 10.9^2 / reciprocal_dispersion),
+    prob_wise_positive = mean(`wise_unwiseWise but Unhappy` > 0)
+  )
+```
+
+###
+
+Posterior draws concentrate tightly around $r = 0.702$ (80% credible interval `0.662` to `0.746`), inflating the conditional variance at $\mu = 10.9$ from `10.9` under Poisson to `180` squared books (close to the empirical `198`), while `100%` of the `1,000` MCMC draws agree that preferring wisdom is associated with higher readership.
+
+### Exercise 7
+
+Contrast posterior uncertainty in the *expected* readership rate $\mu = e^{\beta_0 + \beta_1 X_1 + \beta_2 X_2}$ across ages `25`, `50`, and `75` for both `wise_unwise` groups. Keep `pulse` and `books_negbin_sim` in that chunk and evaluate posterior expected draws across all six combinations of `age` (`25`, `50`, `75`) and `wise_unwise`, summarizing `median_mu`, `mu_q10`, and `mu_q90` by `age` and `wise_unwise`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-7
+#| echo: false
+learnr2::question(
+  "Contrast posterior uncertainty in the expected readership rate mu across ages 25, 50, and 75 for both wise_unwise groups. Keep pulse and books_negbin_sim in that chunk and evaluate posterior expected draws across all six combinations of age (25, 50, 75) and wise_unwise, summarizing median_mu, mu_q10, and mu_q90 by age and wise_unwise. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-7-answer
+#| echo: true
+expand_grid(
+  age = c(25, 50, 75),
+  wise_unwise = c("Happy but Unwise", "Wise but Unhappy")
+) |>
+  add_epred_draws(books_negbin_sim) |>
+  ungroup() |>
+  summarize(
+    median_mu = median(.epred),
+    mu_q10 = quantile(.epred, 0.10),
+    mu_q90 = quantile(.epred, 0.90),
+    .by = c(age, wise_unwise)
+  )
+```
+
+###
+
+Expected annual readership barely budges across five decades of age (`9.41` to `9.65` books for `"Happy but Unwise"` and `12.3` to `12.6` books for `"Wise but Unhappy"`), with non-overlapping 80% credible intervals for the group averages at every age (`8.90`–`10.2` vs. `11.5`–`13.3` at age `50`).
+
+### Exercise 8
+
+Compare those narrow group-mean intervals with posterior predictions for *individual* `40`-year-old respondents in each `wise_unwise` category. Keep `pulse` and `books_negbin_sim` in that chunk and, with random seed `84735`, draw posterior predictions at `age = 40` for `"Happy but Unwise"` and `"Wise but Unhappy"`, summarizing `mean`, `sd`, `median`, 80% predictive bounds (`q10` and `q90`), `prob_zero`, and `prob_gt_20`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-8
+#| echo: false
+learnr2::question(
+  "Compare those narrow group-mean intervals with posterior predictions for individual 40-year-old respondents in each wise_unwise category. Keep pulse and books_negbin_sim in that chunk and, with random seed 84735, draw posterior predictions at age = 40 for \"Happy but Unwise\" and \"Wise but Unhappy\", summarizing mean, sd, median, 80% predictive bounds (q10 and q90), prob_zero, and prob_gt_20. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-8-answer
+#| echo: true
+set.seed(84735)
+nb_pred_40 <- posterior_predict(
+  books_negbin_sim,
+  newdata = tibble(
+    age = c(40, 40),
+    wise_unwise = c("Happy but Unwise", "Wise but Unhappy")
+  )
+)
+colnames(nb_pred_40) <- c("Happy but Unwise", "Wise but Unhappy")
+
+as_tibble(nb_pred_40) |>
+  pivot_longer(everything(), names_to = "wise_unwise", values_to = "books_pred") |>
+  summarize(
+    mean = mean(books_pred),
+    sd = sd(books_pred),
+    median = median(books_pred),
+    q10 = quantile(books_pred, 0.10),
+    q90 = quantile(books_pred, 0.90),
+    prob_zero = mean(books_pred == 0),
+    prob_gt_20 = mean(books_pred > 20),
+    .by = wise_unwise
+  )
+```
+
+###
+
+Because $r \approx 0.70$ reflects heavy person-to-person reading variation, individual `40`-year-olds span 80% predictive ranges from `0` to `24.1` books (`"Happy but Unwise"`, median `5`, `15.0%` reading zero) and `0` to `29.1` books (`"Wise but Unhappy"`, median `7`, `17.5%` exceeding `20` books).
+
+### Exercise 9
+
+Inspect visually how the Poisson regression model misfits `pulse` in a posterior predictive check. Keep `pulse` and `books_poisson_sim` in that chunk and plot a density posterior predictive check with horizontal axis label `"books"`, matching Figure 12.14. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-9
+#| echo: false
+learnr2::question(
+  "Inspect visually how the Poisson regression model misfits pulse in a posterior predictive check. Keep pulse and books_poisson_sim in that chunk and plot a density posterior predictive check with horizontal axis label \"books\", matching Figure 12.14. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-9-answer
+#| echo: true
+#| fig-alt: "Posterior predictive density check for books_poisson_sim comparing the dark-blue observed book-count curve y against 50 light-blue Poisson simulated curves y_rep. Whereas observed readership peaks sharply near 0 to 2 books and stretches out to 90 books, the 50 Poisson simulations form a tall, narrow symmetric bell centered near 11 books."
+set.seed(84735)
+pp_check(books_poisson_sim) +
+  xlab("books")
+```
+
+###
+
+Forcing $\text{Var}(Y_i) = E(Y_i) \approx 11$ piles all `50` simulated Poisson datasets into a tall, symmetric spike around `11` books (`SD` $\approx \sqrt{11} \approx 3.3$), completely missing both the sharp peak near `0`–`2` books and the long upper tail toward `90` books.
+
+### Exercise 10
+
+Replace that Poisson check with a density posterior predictive check of `books_negbin_sim`, restricting the horizontal axis to `(0, 75)` and labeling it `"books"`, matching Figure 12.16. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-10
+#| echo: false
+learnr2::question(
+  "Replace that Poisson check with a density posterior predictive check of books_negbin_sim, restricting the horizontal axis to (0, 75) and labeling it \"books\", matching Figure 12.16. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-10-answer
+#| echo: true
+#| fig-alt: "Posterior predictive density check for books_negbin_sim across 0 to 75 books comparing observed readership y against 50 light-blue Negative Binomial simulated curves y_rep. All 50 simulated curves closely track the observed sharp peak near 0 to 3 books and smooth exponential decay across 20 to 75 books."
+set.seed(84735)
+pp_check(books_negbin_sim) +
+  xlim(0, 75) +
+  xlab("books")
+```
+
+###
+
+Allowing $\text{Var}(Y_i \mid \mu_i, r) = \mu_i + \mu_i^2 / r$ lets the `50` Negative Binomial predictive curves trace both the steep mode near `0`–`3` books and the long right tail past `50` books.
+
+### Exercise 11
+
+Create a polished grouped bar chart directly comparing the **Observed Survey**, **Poisson Posterior**, and **Negative Binomial Posterior** distributions (drawn with random seed `84735`) across six annual book-count brackets: `"0"`, `"1-5"`, `"6-10"`, `"11-20"`, `"21-40"`, and `"41+"`. Complete all six brackets across all three series so zero-count bars stay explicit, format vertical axis ticks as percentages, apply a minimal theme, and add a declarative title, a subtitle citing $r = 0.70$ and the jump in 95% interval coverage from `38.2%` to `96.4%`, clear axis and legend labels, and a source caption naming the September 2017 Cards Against Humanity Pulse of the Nation poll (`n = 951` respondents with fewer than 100 books). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-11
+#| echo: false
+learnr2::question(
+  "Create a polished grouped bar chart directly comparing the Observed Survey, Poisson Posterior, and Negative Binomial Posterior distributions (drawn with random seed 84735) across six annual book-count brackets: \"0\", \"1-5\", \"6-10\", \"11-20\", \"21-40\", and \"41+\". Complete all six brackets across all three series so zero-count bars stay explicit, format vertical axis ticks as percentages, apply a minimal theme, and add a declarative title, a subtitle citing r = 0.70 and the jump in 95% interval coverage from 38.2% to 96.4%, clear axis and legend labels, and a source caption naming the September 2017 Cards Against Humanity Pulse of the Nation poll (n = 951 respondents with fewer than 100 books). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart comparing Observed Survey, Poisson Posterior, and Negative Binomial Posterior percentages across six annual book-reading brackets from 0 to 41+ books for 951 adults. Negative Binomial closely matches Observed shares in every bracket including 0 books (14.2% vs. 14.2%) and 41+ books (4.3% vs. 5.4%), whereas Poisson places 93.8% of predictions in 6-10 and 11-20 books and virtually 0% at 0 or 41+ books."
+set.seed(84735)
+pp_pois_vec <- as.vector(posterior_predict(books_poisson_sim))
+set.seed(84735)
+pp_nb_vec <- as.vector(posterior_predict(books_negbin_sim))
+
+bin_books <- function(x) {
+  cut(
+    x,
+    breaks = c(-Inf, 0, 5, 10, 20, 40, Inf),
+    labels = c("0", "1-5", "6-10", "11-20", "21-40", "41+")
+  )
+}
+
+bind_rows(
+  tibble(series = "Observed Survey", bin = bin_books(pulse$books)),
+  tibble(series = "Poisson Posterior", bin = bin_books(pp_pois_vec)),
+  tibble(series = "Negative Binomial Posterior", bin = bin_books(pp_nb_vec))
+) |>
+  mutate(
+    series = factor(
+      series,
+      levels = c("Observed Survey", "Poisson Posterior", "Negative Binomial Posterior")
+    )
+  ) |>
+  count(series, bin) |>
+  complete(series, bin, fill = list(n = 0)) |>
+  mutate(prop = n / sum(n), .by = series) |>
+  ggplot(aes(x = bin, y = prop, fill = series)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.72) +
+  scale_y_continuous(labels = scales::label_percent()) +
+  scale_fill_manual(
+    values = c(
+      "Observed Survey" = "#1e293b",
+      "Poisson Posterior" = "#dc2626",
+      "Negative Binomial Posterior" = "#2563eb"
+    )
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Observed Annual Book Readership vs. Poisson and Negative Binomial Models",
+    subtitle = "Negative Binomial dispersion (r = 0.70) lifts 95% interval coverage from 38.2% under Poisson to 96.4%",
+    x = "Books Read in the Past Year",
+    y = "Share of Respondents",
+    fill = "Distribution",
+    caption = "Source: Cards Against Humanity Pulse of the Nation Poll, September 2017, bayesrules::pulse_of_the_nation (n = 951 with < 100 books)"
+  )
+```
+
+###
+
+Across every bracket, the blue Negative Binomial bars track the dark observed bars—matching the `14.2%` zero-book share identically and capturing the `4.3%`–`5.4%` avid-reader tail at `41+` books—while the red Poisson bars crowd `93.8%` of predictions into `6-20` books.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model overdispersed book readership with Negative Binomial regression
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: negative-binomial-regression-for-overdispersed-counts-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model overdispersed book readership with Negative Binomial regression In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+f39e402 (HEAD -> main, origin/main) Model overdispersed book readership with Negative Binomial regression
+8d3a91c Model state equality laws with Bayesian Poisson regression
+18c4d90 Initial commit
+```
+
+###
+
+Normal, Poisson, and Negative Binomial models are all instances of generalized linear models $g(E(Y_i \mid X_i)) = \beta_0 + \beta_1 X_{i1} + \cdots + \beta_p X_{ip}$, pairing an outcome-appropriate probability distribution with a link function $g(\cdot)$ that maps the parameter space onto the real line.
+
+## Summary
+
+This tutorial covered [Chapter 12: Poisson and Negative Binomial Regression](https://www.bayesrulesbook.com/chapter-12.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to specify and simulate Bayesian Poisson regression models with a natural log link, interpret exponentiated coefficients as multiplicative rate ratios, diagnose overdispersion when conditional variance exceeds the mean, and fit Negative Binomial generalized linear models with a reciprocal dispersion parameter.
+
+For a comprehensive treatment of Poisson, quasi-Poisson, Negative Binomial, and zero-inflated count regression, read Chapter 4 of Paul Roback and Julie Legler's [*Beyond Multiple Linear Regression: Applied Generalized Linear Models and Multilevel Models in R*](https://bookdown.org/roback/bookdown-BeyondMLR/ch-poissonreg.html). For Stan implementation details, prior autoscaling, and leave-one-out diagnostics on count models, consult the **rstanarm** vignette "[Estimating Generalized Linear Models for Count Data with rstanarm](https://mc-stan.org/rstanarm/articles/count.html)".
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/poisson-negbin-regression/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto report pairs a 49-state Bayesian Poisson regression of LGBTQ+ anti-discrimination laws with a Negative Binomial analysis of overdispersed annual book readership.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/poisson-negbin-regression/`.
+
+###
+
+Choosing a likelihood and link function that respect the support and variance structure of $Y$—and checking that choice with posterior predictive simulations—carries directly into Chapter 13's logistic regression models for binary outcomes.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "poisson-negbin-regression")
+```

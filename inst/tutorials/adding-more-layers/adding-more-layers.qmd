@@ -1,0 +1,1249 @@
+---
+title: "Adding More Layers"
+subtitle: "Incorporating group-level predictors and multiple nested grouping variables into Bayesian hierarchical regression and logistic models."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 19
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 19: Adding More Layers](https://www.bayesrulesbook.com/chapter-19.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to incorporate group-level predictors that explain variation across group intercepts, distinguish between-group shrinkage from within-group residual variation, and extend hierarchical models to three-level nested structures with two grouping variables.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `adding-more-layers`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Adding More Layers"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named adding-more-layers. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Adding More Layers\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Standard two-level hierarchical models assume group intercepts $\beta_{0j}$ scatter around a single global baseline $\beta_0$, leaving out measured characteristics of the groups themselves and ignoring higher-level groupings in which those groups are nested.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[broom.mixed](https://cran.r-project.org/package=broom.mixed)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, broom.mixed, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+library(scales)
+```
+
+###
+
+**bayesrules** supplies both case-study datasets for Chapter 19—`airbnb` for Chicago rental listings across neighborhoods and `climbers_sub` for Himalayan mountaineers nested within expeditions and peaks—while **rstanarm** fits precompiled Stan multilevel models without C++ compilation delays.
+
+## Group-Level Predictors in Hierarchical Models
+
+When observations $Y_{ij}$ are grouped into clusters $j$, a predictor $X_{ij}$ varies across individuals inside each cluster, whereas a *group-level predictor* $U_j$ takes a single shared value for every observation in cluster $j$. Replacing the constant prior mean $\beta_0$ of $\beta_{0j} \sim N(\beta_0, \sigma_0^2)$ with $\mu_{0j} = \gamma_0 + \gamma_1 U_j$ lets group-level information guide partial pooling across the Chicago neighborhoods in `airbnb`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that loads `airbnb` and summarizes the total number of listings `n_listings`, distinct neighborhoods `n_neighborhoods`, minimum, median, and maximum nightly `price`, and the mean and standard deviation of logged nightly price $\log(\text{price})$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads airbnb and summarizes the total number of listings n_listings, distinct neighborhoods n_neighborhoods, minimum, median, and maximum nightly price, and the mean and standard deviation of logged nightly price log(price). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-1-answer
+#| echo: true
+data(airbnb)
+
+airbnb |>
+  summarize(
+    n_listings = n(),
+    n_neighborhoods = n_distinct(neighborhood),
+    min_price = min(price),
+    median_price = median(price),
+    max_price = max(price),
+    mean_log_price = mean(log(price)),
+    sd_log_price = sd(log(price))
+  )
+```
+
+###
+
+Across `1,561` Chicago listings in `43` neighborhoods, raw nightly `price` spans a strongly right-skewed range from `\$10` to `\$1,000` around a median of `\$89`, whereas natural-logged price centers symmetrically near `4.48` (roughly $\log(89)$) with standard deviation `0.633`.
+
+### Exercise 2
+
+Every listing inside a given `neighborhood` shares identical `walk_score` and `transit_score` ratings on a 0-to-100 scale. Replace the code in that chunk so that it summarizes `walk_score`, `transit_score`, `mean_log_price`, and `n_listings` for each `neighborhood` in `airbnb`, then prints the rows for `"Albany Park"`, `"Edgewater"`, and `"Pullman"` alongside the overall correlation of `mean_log_price` with `walk_score`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-2
+#| echo: false
+learnr2::question(
+  "Every listing inside a given neighborhood shares identical walk_score and transit_score ratings on a 0-to-100 scale. Replace the code in that chunk so that it summarizes walk_score, transit_score, mean_log_price, and n_listings for each neighborhood in airbnb, then prints the rows for \"Albany Park\", \"Edgewater\", and \"Pullman\" alongside the overall correlation of mean_log_price with walk_score. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-2-answer
+#| echo: true
+nbhd_features <- airbnb |>
+  summarize(
+    walk_score = first(walk_score),
+    transit_score = first(transit_score),
+    mean_log_price = mean(log(price)),
+    n_listings = n(),
+    .by = neighborhood
+  )
+
+nbhd_features |>
+  mutate(cor_walk_overall = cor(walk_score, mean_log_price)) |>
+  filter(neighborhood %in% c("Albany Park", "Edgewater", "Pullman"))
+```
+
+###
+
+Neighborhood `walk_score` correlates moderately with average logged price across all 43 neighborhoods ($r = 0.471$), yet `Edgewater` (`walk_score = 89`, `35` listings) and `Pullman` (`walk_score = 49`, `5` listings) exhibit nearly identical raw mean logged prices (`4.47` vs `4.47`).
+
+### Exercise 3
+
+Replace the code in that chunk with a scatterplot of `mean_log_price` against `walk_score` across all `43` neighborhoods in `nbhd_features`, mapping point size to `n_listings` and adding a linear trend line without a standard-error ribbon, matching Figure 19.5. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a scatterplot of mean_log_price against walk_score across all 43 neighborhoods in nbhd_features, mapping point size to n_listings and adding a linear trend line without a standard-error ribbon, matching Figure 19.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-3-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Scatterplot of neighborhood mean logged AirBnB price on the y-axis against neighborhood walk score (49 to 94) on the x-axis for 43 Chicago neighborhoods, with point sizes proportional to listing counts and an upward-sloping linear regression line. Neighborhoods with walk scores above 85 generally average log prices between 4.3 and 5.1, whereas Pullman sits unusually high at 4.47 despite a walk score of 49 and only 5 listings."
+ggplot(nbhd_features, aes(x = walk_score, y = mean_log_price)) +
+  geom_point(aes(size = n_listings), alpha = 0.7, color = "#2c7fb8") +
+  geom_smooth(method = "lm", se = FALSE, color = "#d95f02", linewidth = 1) +
+  theme_minimal() +
+  labs(
+    title = "Average Logged AirBnB Price vs. Neighborhood Walkability",
+    x = "Neighborhood Walk Score (0–100)",
+    y = "Mean log(Nightly Price)",
+    size = "Listings"
+  )
+```
+
+###
+
+More walkable neighborhoods clearly command higher average nightly rates, while several tiny-sample neighborhoods with fewer than 10 listings sit far above or below that linear trend.
+
+### Exercise 4
+
+To keep MCMC sampling brisk while preserving both focal neighborhoods from Section 19.1.4, create `airbnb_sub` with random seed `84735` by combining all `5` `"Pullman"` listings with a random sample of `295` listings from the remaining neighborhoods (`300` listings total). In the same chunk, fit `airbnb_model_1` with `stan_glmer` as a Gaussian random-intercept model of $\log(\text{price})$ on individual-level predictors `bedrooms`, `rating`, and `room_type` plus neighborhood random intercepts `(1 | neighborhood)`, using weakly informative autoscaled priors (intercept prior centered at `4.6` with scale `2.5`, slope priors centered at `0` with scale `2.5`, unit exponential auxiliary prior, unit `decov` covariance prior) and `2` chains of `600` iterations (`refresh = 0`, random seed `84735`), then display the fixed-effect posterior summary with `tidy`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-4
+#| echo: false
+learnr2::question(
+  "To keep MCMC sampling brisk while preserving both focal neighborhoods from Section 19.1.4, create airbnb_sub with random seed 84735 by combining all 5 \"Pullman\" listings with a random sample of 295 listings from the remaining neighborhoods (300 listings total). In the same chunk, fit airbnb_model_1 with stan_glmer as a Gaussian random-intercept model of log(price) on individual-level predictors bedrooms, rating, and room_type plus neighborhood random intercepts (1 | neighborhood), using weakly informative autoscaled priors (intercept prior centered at 4.6 with scale 2.5, slope priors centered at 0 with scale 2.5, unit exponential auxiliary prior, unit decov covariance prior) and 2 chains of 600 iterations (refresh = 0, random seed 84735), then display the fixed-effect posterior summary with tidy. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-4-answer
+#| echo: true
+#| warning: false
+set.seed(84735)
+airbnb_sub <- bind_rows(
+  airbnb |> filter(neighborhood == "Pullman"),
+  airbnb |> filter(neighborhood != "Pullman") |> slice_sample(n = 295)
+)
+
+airbnb_model_1 <- stan_glmer(
+  log(price) ~ bedrooms + rating + room_type + (1 | neighborhood),
+  data = airbnb_sub,
+  family = gaussian,
+  prior_intercept = normal(4.6, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  prior_covariance = decov(reg = 1, conc = 1, shape = 1, scale = 1),
+  chains = 2,
+  iter = 600,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(airbnb_model_1, effects = "fixed")
+```
+
+###
+
+Holding neighborhood and other listing features constant, each additional bedroom raises expected logged price by `0.299` and each rating point adds `0.234`, whereas a shared room lowers logged price by `1.16` relative to an entire home or apartment ($e^{-1.16} \approx 0.313$, less than one-third the nightly dollar rate).
+
+### Exercise 5
+
+Update that chunk so that it runs a posterior predictive density overlay check (`pp_check`) on `airbnb_model_1` with `50` simulated datasets and random seed `84735`, labeling the horizontal axis `"log(Nightly Price)"`, matching Figure 19.4 (left). Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-5
+#| echo: false
+learnr2::question(
+  "Update that chunk so that it runs a posterior predictive density overlay check (pp_check) on airbnb_model_1 with 50 simulated datasets and random seed 84735, labeling the horizontal axis \"log(Nightly Price)\", matching Figure 19.4 (left). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-5-answer
+#| echo: true
+#| message: false
+#| fig-alt: "Posterior predictive check comparing the dark kernel density curve of observed logged nightly prices for 300 Chicago AirBnB listings against 50 light-blue simulated posterior predictive density curves from airbnb_model_1. Both observed and simulated curves are unimodal and roughly bell-shaped around a peak near 4.5, spanning roughly 3.0 to 6.5."
+set.seed(84735)
+pp_check(airbnb_model_1, nreps = 50) +
+  theme_minimal() +
+  labs(
+    title = "Posterior Predictive Check for airbnb_model_1",
+    x = "log(Nightly Price)",
+    y = "Density"
+  )
+```
+
+###
+
+Modeling $\log(\text{price})$ rather than raw dollar `price` allows the Gaussian likelihood to match both the unimodal peak near `4.5` and the symmetric tails of observed logged rental rates without generating impossible negative dollar prices.
+
+### Exercise 6
+
+Now incorporate the group-level predictor $U_j$ (`walk_score`) so that neighborhood intercepts follow $\beta_{0j} \sim N(\gamma_0 + \gamma_1 U_j, \sigma_0^2)$. Update the chunk to fit `airbnb_model_2` on `airbnb_sub` by adding `walk_score` to the `airbnb_model_1` formula with the same priors and MCMC settings (`2` chains, `600` iterations, `refresh = 0`, random seed `84735`), then join the fixed-effect `term` and `estimate` columns from `airbnb_model_1` and `airbnb_model_2` side by side. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-6
+#| echo: false
+learnr2::question(
+  "Now incorporate the group-level predictor U_j (walk_score) so that neighborhood intercepts follow beta_0j ~ N(gamma_0 + gamma_1 U_j, sigma_0^2). Update the chunk to fit airbnb_model_2 on airbnb_sub by adding walk_score to the airbnb_model_1 formula with the same priors and MCMC settings (2 chains, 600 iterations, refresh = 0, random seed 84735), then join the fixed-effect term and estimate columns from airbnb_model_1 and airbnb_model_2 side by side. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-6-answer
+#| echo: true
+#| warning: false
+airbnb_model_2 <- stan_glmer(
+  log(price) ~ walk_score + bedrooms + rating + room_type + (1 | neighborhood),
+  data = airbnb_sub,
+  family = gaussian,
+  prior_intercept = normal(4.6, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  prior_covariance = decov(reg = 1, conc = 1, shape = 1, scale = 1),
+  chains = 2,
+  iter = 600,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(airbnb_model_1, effects = "fixed") |>
+  right_join(
+    tidy(airbnb_model_2, effects = "fixed"),
+    by = "term",
+    suffix = c("_model_1", "_model_2")
+  ) |>
+  select(term, estimate_model_1, estimate_model_2)
+```
+
+###
+
+Individual-level slopes barely change between the two models (`bedrooms` `0.299` vs `0.302`, `rating` `0.234` vs `0.238`, `room_typeShared room` `-1.16` vs `-1.15`), while the single intercept `3.20` is replaced by $\gamma_0 + \gamma_1 U_j = 1.99 + 0.0145 \, U_j$—meaning every 10 extra walkability points raises typical neighborhood price by roughly 15.6% ($e^{0.145} \approx 1.156$).
+
+### Exercise 7
+
+Compare the within-neighborhood standard deviation $\sigma_y$ (the observation residual row) and between-neighborhood standard deviation $\sigma_0$ (the neighborhood intercept row) across `airbnb_model_1` and `airbnb_model_2` by joining their `"ran_pars"` tidy summaries on `term`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-7
+#| echo: false
+learnr2::question(
+  "Compare the within-neighborhood standard deviation sigma_y (the observation residual row) and between-neighborhood standard deviation sigma_0 (the neighborhood intercept row) across airbnb_model_1 and airbnb_model_2 by joining their \"ran_pars\" tidy summaries on term. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-7-answer
+#| echo: true
+tidy(airbnb_model_1, effects = "ran_pars") |>
+  right_join(
+    tidy(airbnb_model_2, effects = "ran_pars"),
+    by = "term",
+    suffix = c("_model_1", "_model_2")
+  ) |>
+  select(term, estimate_model_1, estimate_model_2)
+```
+
+###
+
+Within-neighborhood residual variation $\sigma_y$ stays virtually identical (`0.328` vs `0.329`) because a shared `walk_score` cannot distinguish listings inside the same neighborhood, whereas between-neighborhood intercept variation $\sigma_0$ drops by nearly 19% from `0.249` to `0.202` once walkability explains part of why neighborhoods differ.
+
+### Exercise 8
+
+Inspect the neighborhood-specific random tweaks $b_{0j}$ (`effects = "ran_vals"`) from `airbnb_model_1` and `airbnb_model_2` joined by `level` and filtered to `"Edgewater"` and `"Pullman"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-8
+#| echo: false
+learnr2::question(
+  "Inspect the neighborhood-specific random tweaks b_0j (effects = \"ran_vals\") from airbnb_model_1 and airbnb_model_2 joined by level and filtered to \"Edgewater\" and \"Pullman\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-8-answer
+#| echo: true
+nbhd_tweaks <- tidy(airbnb_model_1, effects = "ran_vals") |>
+  right_join(
+    tidy(airbnb_model_2, effects = "ran_vals"),
+    by = "level",
+    suffix = c("_model_1", "_model_2")
+  ) |>
+  select(level, estimate_model_1, estimate_model_2)
+
+nbhd_tweaks |>
+  filter(level %in% c("Edgewater", "Pullman"))
+```
+
+###
+
+Notice that $b_{0j}$ measures each neighborhood's offset from a *different* benchmark in each model: `Pullman` sits near the global average in Model 1 (`-0.0123`), yet requires a positive `+0.272` offset above its low-walkability benchmark in Model 2.
+
+### Exercise 9
+
+Combine the fixed-effect intercepts and `walk_score` slope with `nbhd_tweaks` to compute the full neighborhood baseline intercepts $\beta_{0j} = \beta_0 + b_{0j}$ for `airbnb_model_1` and $\beta_{0j} = \gamma_0 + \gamma_1 U_j + b_{0j}$ for `airbnb_model_2` across all `31` sampled neighborhoods, along with `shift = intercept_model_2 - intercept_model_1`, displaying the rows for `"Edgewater"` and `"Pullman"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-9
+#| echo: false
+learnr2::question(
+  "Combine the fixed-effect intercepts and walk_score slope with nbhd_tweaks to compute the full neighborhood baseline intercepts beta_0j = beta_0 + b_0j for airbnb_model_1 and beta_0j = gamma_0 + gamma_1 U_j + b_0j for airbnb_model_2 across all 31 sampled neighborhoods, along with shift = intercept_model_2 - intercept_model_1, displaying the rows for \"Edgewater\" and \"Pullman\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-9-answer
+#| echo: true
+m1_b0 <- tidy(airbnb_model_1, effects = "fixed") |>
+  filter(term == "(Intercept)") |>
+  pull(estimate)
+
+m2_fix_vec <- tidy(airbnb_model_2, effects = "fixed") |>
+  select(term, estimate) |>
+  deframe()
+
+nbhd_intercepts <- airbnb_sub |>
+  distinct(neighborhood, walk_score) |>
+  mutate(level = str_replace_all(as.character(neighborhood), " ", "_")) |>
+  inner_join(nbhd_tweaks, by = "level") |>
+  mutate(
+    intercept_model_1 = m1_b0 + estimate_model_1,
+    intercept_model_2 = m2_fix_vec["(Intercept)"] +
+      m2_fix_vec["walk_score"] * walk_score + estimate_model_2,
+    shift = intercept_model_2 - intercept_model_1
+  )
+
+nbhd_intercepts |>
+  filter(neighborhood %in% c("Edgewater", "Pullman")) |>
+  select(neighborhood, walk_score, intercept_model_1, intercept_model_2, shift)
+```
+
+###
+
+`Edgewater` (`walk_score = 89`) already sat right on the walkability trend so its baseline barely budges (`3.21` vs `3.22`, `shift = +0.0167`), whereas `Pullman` (`walk_score = 49`, `5` listings) is pulled downward from `3.19` to `2.98` (`shift = -0.217`) as partial pooling borrows strength from the walkability relationship across all neighborhoods.
+
+### Exercise 10
+
+For an unobserved neighborhood outside `airbnb_sub`, the unknown random tweak defaults to $b_{0j} = 0$ and the baseline intercept reduces to $\gamma_0 + \gamma_1 U_j$. Using `m2_fix_vec`, compute the posterior median `pred_log_price` and dollar `pred_price` ($e^{\text{pred\_log\_price}}$) for a `2`-bedroom, `4.8`-rated `"Entire home/apt"` in a new low-walkability neighborhood (`walk_score = 50`) versus a new high-walkability neighborhood (`walk_score = 90`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-10
+#| echo: false
+learnr2::question(
+  "For an unobserved neighborhood outside airbnb_sub, the unknown random tweak defaults to b_0j = 0 and the baseline intercept reduces to gamma_0 + gamma_1 U_j. Using m2_fix_vec, compute the posterior median pred_log_price and dollar pred_price (exp(pred_log_price)) for a 2-bedroom, 4.8-rated \"Entire home/apt\" in a new low-walkability neighborhood (walk_score = 50) versus a new high-walkability neighborhood (walk_score = 90). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-10-answer
+#| echo: true
+tibble(
+  scenario = c("Low-walkability neighborhood", "High-walkability neighborhood"),
+  walk_score = c(50, 90),
+  bedrooms = 2,
+  rating = 4.8
+) |>
+  mutate(
+    pred_log_price = m2_fix_vec["(Intercept)"] +
+      m2_fix_vec["walk_score"] * walk_score +
+      m2_fix_vec["bedrooms"] * bedrooms +
+      m2_fix_vec["rating"] * rating,
+    pred_price = exp(pred_log_price)
+  )
+```
+
+###
+
+Without `walk_score`, `airbnb_model_1` would assign identical out-of-sample predictions to both neighborhoods, whereas `airbnb_model_2` predicts `\$86.80` per night (`pred_log_price = 4.46`) at `walk_score = 50` versus `\$155` per night (`pred_log_price = 5.04`) at `walk_score = 90`.
+
+### Exercise 11
+
+Build a polished shrinkage plot matching Figure 19.6 using `nbhd_intercepts`: plot both `intercept_model_1` and `intercept_model_2` against `walk_score` for all `31` sampled neighborhoods, connect each neighborhood's pair of intercepts with a vertical gray segment, overlay the `airbnb_model_2` baseline line $\gamma_0 + \gamma_1 U_j$, and include publication-quality title, subtitle, axis labels, legend labels, and source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-11
+#| echo: false
+learnr2::question(
+  "Build a polished shrinkage plot matching Figure 19.6 using nbhd_intercepts: plot both intercept_model_1 and intercept_model_2 against walk_score for all 31 sampled neighborhoods, connect each neighborhood's pair of intercepts with a vertical gray segment, overlay the airbnb_model_2 baseline line gamma_0 + gamma_1 U_j, and include publication-quality title, subtitle, axis labels, legend labels, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-11-answer
+#| echo: true
+#| fig-alt: "Shrinkage scatterplot across 31 Chicago neighborhoods showing posterior median neighborhood intercepts on the y-axis against walk score (49 to 94) on the x-axis, with vertical segments connecting hollow orange circles from Model 1 (no group-level predictor) to solid blue circles from Model 2 (with walk score) around the upward-sloping line 1.99 + 0.0145 * walk_score. Solid blue Model 2 intercepts pull markedly closer to the upward walkability trend, with Pullman at walk score 49 dropping from 3.19 to 2.98."
+nbhd_intercepts |>
+  pivot_longer(
+    c(intercept_model_1, intercept_model_2),
+    names_to = "model",
+    values_to = "intercept"
+  ) |>
+  mutate(
+    model = if_else(
+      model == "intercept_model_1",
+      "Model 1 (No walk_score)",
+      "Model 2 (With walk_score)"
+    )
+  ) |>
+  ggplot(aes(x = walk_score, y = intercept)) +
+  geom_segment(
+    data = nbhd_intercepts,
+    aes(
+      x = walk_score,
+      xend = walk_score,
+      y = intercept_model_1,
+      yend = intercept_model_2
+    ),
+    inherit.aes = FALSE,
+    color = "gray55",
+    linewidth = 0.5
+  ) +
+  geom_abline(
+    intercept = m2_fix_vec["(Intercept)"],
+    slope = m2_fix_vec["walk_score"],
+    color = "#1d3557",
+    linetype = "dashed",
+    linewidth = 0.9
+  ) +
+  geom_point(aes(color = model, shape = model), size = 2.8) +
+  scale_color_manual(values = c("#d95f02", "#1d3557")) +
+  scale_shape_manual(values = c(1, 16)) +
+  theme_minimal() +
+  labs(
+    title = "Group-Level Shrinkage of Chicago Neighborhood AirBnB Intercepts",
+    subtitle = "Incorporating walk_score pulls baseline intercepts toward 1.99 + 0.0145 * U_j (sigma_0 drops from 0.249 to 0.202)",
+    x = "Neighborhood Walk Score (0–100)",
+    y = "Posterior Median Baseline Intercept (beta_0j)",
+    color = "Hierarchical Specification",
+    shape = "Hierarchical Specification",
+    caption = "Source: bayesrules::airbnb stratified sample (300 listings across 31 Chicago neighborhoods)"
+  )
+```
+
+###
+
+Neighborhoods whose Model 1 intercepts sat far from the dashed walkability trend—especially small-sample neighborhoods like `Pullman` on the far left—experience the strongest shrinkage toward $\gamma_0 + \gamma_1 U_j$.
+
+### Exercise 12
+
+Stage and commit `analysis.qmd` with a clear commit message such as:
+
+```default
+Model AirBnB prices with group-level walkability
+```
+
+Push your commit to GitHub.
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: group-level-predictors-in-hierarchical-models-12
+#| echo: false
+learnr2::question(
+  "Stage and commit analysis.qmd with a clear commit message such as: Model AirBnB prices with group-level walkability Push your commit to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c81e2 Model AirBnB prices with group-level walkability
+7f20b91 Initial setup with gitignore and packages
+```
+
+###
+
+You have verified the core principle of Section 19.1: adding a group-level predictor $U_j$ sharpens between-group inference ($\sigma_0$ falls) and strengthens partial pooling for small clusters while leaving within-group variability ($\sigma_y$) intact.
+
+## Incorporating Two Nested Grouping Variables
+
+Many multilevel datasets have *nested* hierarchies with more than one grouping layer. In `climbers_sub`, individual climbers $i$ belong to a single expedition $j$, and each expedition $j$ attempts a single Himalayan mountain peak $k$, motivating a three-level logistic regression with both expedition random tweaks $b_{0j} \sim N(0, \sigma_b^2)$ and peak random tweaks $p_{0k} \sim N(0, \sigma_p^2)$.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that loads `climbers_sub`, selects `peak_name`, `expedition_id`, `member_id`, `success`, `year`, `season`, `age`, `expedition_role`, and `oxygen_used` into `climbers`, and summarizes `n_climbers`, `n_expeditions`, `n_peaks`, overall summit rate `prop_success`, oxygen-use rate `prop_oxygen`, and `mean_age`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that loads climbers_sub, selects peak_name, expedition_id, member_id, success, year, season, age, expedition_role, and oxygen_used into climbers, and summarizes n_climbers, n_expeditions, n_peaks, overall summit rate prop_success, oxygen-use rate prop_oxygen, and mean_age. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-1-answer
+#| echo: true
+data(climbers_sub)
+
+climbers <- climbers_sub |>
+  select(
+    peak_name, expedition_id, member_id, success,
+    year, season, age, expedition_role, oxygen_used
+  )
+
+climbers |>
+  summarize(
+    n_climbers = n(),
+    n_expeditions = n_distinct(expedition_id),
+    n_peaks = n_distinct(peak_name),
+    prop_success = mean(success),
+    prop_oxygen = mean(oxygen_used),
+    mean_age = mean(age)
+  )
+```
+
+###
+
+`climbers` tracks `2,076` mountaineers nested inside `200` expeditions across `46` Himalayan peaks, with an overall summit rate of `38.9%`, supplemental oxygen used by `28.9%` of climbers, and a mean climber age of `37.0` years.
+
+### Exercise 2
+
+Replace the code in that chunk so that it summarizes `n_expeditions`, `n_climbers`, and summit rate `p_success` for each `peak_name` in `climbers` (stored as `peak_summary` sorted alphabetically), prints the first `5` peaks, and also counts how many of the `46` peaks had `100%` success (`p_success == 1`), `0%` success (`p_success == 0`), or mixed outcomes. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it summarizes n_expeditions, n_climbers, and summit rate p_success for each peak_name in climbers (stored as peak_summary sorted alphabetically), prints the first 5 peaks, and also counts how many of the 46 peaks had 100% success (p_success == 1), 0% success (p_success == 0), or mixed outcomes. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-2-answer
+#| echo: true
+peak_summary <- climbers |>
+  summarize(
+    n_expeditions = n_distinct(expedition_id),
+    n_climbers = n(),
+    p_success = mean(success),
+    .by = peak_name
+  ) |>
+  arrange(peak_name)
+
+head(peak_summary, 5)
+
+peak_summary |>
+  summarize(
+    all_success = sum(p_success == 1),
+    zero_success = sum(p_success == 0),
+    mixed_success = sum(p_success > 0 & p_success < 1)
+  )
+```
+
+###
+
+Summit difficulty varies dramatically by mountain: `Ama Dablam` saw `54.3%` success across `210` climbers in `27` expeditions whereas `Annapurna I` saw `0%` across `62` climbers in `6` expeditions, and overall `20` of the `46` peaks recorded `0%` success while `3` recorded `100%` success.
+
+### Exercise 3
+
+Replace the code in that chunk with a histogram of `p_success` across the `46` peaks in `peak_summary` using `15` white-bordered bins, matching Figure 19.8. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk with a histogram of p_success across the 46 peaks in peak_summary using 15 white-bordered bins, matching Figure 19.8. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-3-answer
+#| echo: true
+#| fig-alt: "Histogram of empirical climbing summit rates across 46 Himalayan peaks on the x-axis from 0 to 1, divided into 15 bins. A tall bar at 0.0 represents 20 peaks where zero sampled climbers summited, followed by scattered counts of 1 to 6 peaks across success rates from 0.15 to 0.75 and 3 peaks at 1.0."
+ggplot(peak_summary, aes(x = p_success)) +
+  geom_histogram(bins = 15, color = "white", fill = "#2b5c8f") +
+  theme_minimal() +
+  labs(
+    title = "Distribution of Summit Success Rates Across 46 Himalayan Peaks",
+    x = "Peak Summit Rate (p_success)",
+    y = "Number of Peaks"
+  )
+```
+
+###
+
+Because expeditions pursuing the same peak confront the same elevation and terrain hazards, treating `peak_name` as a second random grouping factor allows partial pooling across those `20` zero-success and `3` all-success peaks instead of overfitting extreme sample proportions.
+
+### Exercise 4
+
+To keep binomial MCMC sampling fast, draw `24` distinct `(peak_name, expedition_id)` pairs from `climbers` with random seed `84735` and filter `climbers` to those expeditions as `climbers_small`. In the same chunk, fit `climb_model_1` with `stan_glmer` (`family = binomial`) modeling `success` by `age`, `oxygen_used`, and expedition random intercepts `(1 | expedition_id)`—ignoring peak grouping—using weakly informative autoscaled priors (Normal `(0, 2.5)` on intercept and slopes, unit `decov` covariance prior) with `2` chains of `600` iterations (`refresh = 0`, random seed `84735`), and print the fixed-effect `tidy` table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-4
+#| echo: false
+learnr2::question(
+  "To keep binomial MCMC sampling fast, draw 24 distinct (peak_name, expedition_id) pairs from climbers with random seed 84735 and filter climbers to those expeditions as climbers_small. In the same chunk, fit climb_model_1 with stan_glmer (family = binomial) modeling success by age, oxygen_used, and expedition random intercepts (1 | expedition_id)—ignoring peak grouping—using weakly informative autoscaled priors (Normal (0, 2.5) on intercept and slopes, unit decov covariance prior) with 2 chains of 600 iterations (refresh = 0, random seed 84735), and print the fixed-effect tidy table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-4-answer
+#| echo: true
+#| warning: false
+set.seed(84735)
+exp_sample <- climbers |>
+  distinct(peak_name, expedition_id) |>
+  slice_sample(n = 24)
+
+climbers_small <- climbers |>
+  semi_join(exp_sample, by = c("peak_name", "expedition_id"))
+
+climb_model_1 <- stan_glmer(
+  success ~ age + oxygen_used + (1 | expedition_id),
+  data = climbers_small,
+  family = binomial,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_covariance = decov(reg = 1, conc = 1, shape = 1, scale = 1),
+  chains = 2,
+  iter = 600,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(climb_model_1, effects = "fixed")
+```
+
+###
+
+Across the `236` climbers in `24` expeditions (`15` peaks) inside `climbers_small`, `climb_model_1` estimates a negative `age` log-odds slope (`-0.0301`) and a large positive `oxygen_usedTRUE` log-odds boost (`4.04`), while lumping all peak-to-peak difficulty differences into the expedition intercepts.
+
+### Exercise 5
+
+Now fit the three-level nested logistic model `climb_model_2` (Equation 19.8) by adding `(1 | peak_name)` alongside `(1 | expedition_id)` with identical priors and MCMC settings (`2` chains, `600` iterations, `refresh = 0`, random seed `84735`), and join the fixed-effect `term` and `estimate` summaries from `climb_model_1` and `climb_model_2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-5
+#| echo: false
+learnr2::question(
+  "Now fit the three-level nested logistic model climb_model_2 (Equation 19.8) by adding (1 | peak_name) alongside (1 | expedition_id) with identical priors and MCMC settings (2 chains, 600 iterations, refresh = 0, random seed 84735), and join the fixed-effect term and estimate summaries from climb_model_1 and climb_model_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-5-answer
+#| echo: true
+#| warning: false
+climb_model_2 <- stan_glmer(
+  success ~ age + oxygen_used + (1 | expedition_id) + (1 | peak_name),
+  data = climbers_small,
+  family = binomial,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_covariance = decov(reg = 1, conc = 1, shape = 1, scale = 1),
+  chains = 2,
+  iter = 600,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(climb_model_1, effects = "fixed") |>
+  right_join(
+    tidy(climb_model_2, effects = "fixed"),
+    by = "term",
+    suffix = c("_model_1", "_model_2")
+  ) |>
+  select(term, estimate_model_1, estimate_model_2)
+```
+
+###
+
+Climber-level conclusions stay consistent after adding the peak layer: in `climb_model_2`, every extra 15 years of age multiplies summit odds by $e^{15 \times (-0.0326)} \approx 0.613$ (a 38.7% drop in odds), while supplemental oxygen multiplies summit odds roughly 65-fold ($e^{4.18} \approx 65.4$).
+
+### Exercise 6
+
+Join the `"ran_pars"` variance summaries of `climb_model_1` and `climb_model_2` on `term` to compare the between-expedition standard deviation $\sigma_b$ (the `expedition_id` intercept row) and between-peak standard deviation $\sigma_p$ (the `peak_name` intercept row). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-6
+#| echo: false
+learnr2::question(
+  "Join the \"ran_pars\" variance summaries of climb_model_1 and climb_model_2 on term to compare the between-expedition standard deviation sigma_b (the expedition_id intercept row) and between-peak standard deviation sigma_p (the peak_name intercept row). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-6-answer
+#| echo: true
+tidy(climb_model_1, effects = "ran_pars") |>
+  right_join(
+    tidy(climb_model_2, effects = "ran_pars"),
+    by = "term",
+    suffix = c("_model_1", "_model_2")
+  ) |>
+  select(term, estimate_model_1, estimate_model_2)
+```
+
+###
+
+Between-expedition variation $\sigma_b$ drops from `3.43` in `climb_model_1` to `3.05` in `climb_model_2` once peak-to-peak differences ($\sigma_p = 1.33$) are separated out, and $\sigma_b = 3.05 > \sigma_p = 1.33$ shows that weather, leadership, and team dynamics across expeditions on the *same* peak vary even more than baseline difficulty across peaks.
+
+### Exercise 7
+
+Extract the group-specific random tweaks (`effects = "ran_vals"`) from `climb_model_2` and filter to `group == "peak_name"`, sorting from highest to lowest `estimate` ($p_{0k}$) across the `15` sampled peaks. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-7
+#| echo: false
+learnr2::question(
+  "Extract the group-specific random tweaks (effects = \"ran_vals\") from climb_model_2 and filter to group == \"peak_name\", sorting from highest to lowest estimate (p_0k) across the 15 sampled peaks. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-7-answer
+#| echo: true
+group_levels_2 <- tidy(climb_model_2, effects = "ran_vals") |>
+  select(level, group, estimate)
+
+group_levels_2 |>
+  filter(group == "peak_name") |>
+  arrange(desc(estimate))
+```
+
+###
+
+`Ama_Dablam` (`+0.515`) and `Cho_Oyu` (`+0.493`) earn the largest positive peak adjustments $p_{0k}$ above the global log-odds baseline, whereas `Everest` (`-0.166`), `Nemjung` (`-0.142`), and `Gaurishankar` (`-0.124`) receive the toughest negative adjustments in this sample.
+
+### Exercise 8
+
+Even on a relatively approachable mountain like `Ama Dablam`, individual expeditions diverge sharply. Join the observed `n_climbers`, `prop_success`, and `prop_oxygen` for each `"Ama Dablam"` expedition in `climbers_small` with its expedition random tweak `b_0j` from `group_levels_2`, sorted by descending `b_0j`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-8
+#| echo: false
+learnr2::question(
+  "Even on a relatively approachable mountain like Ama Dablam, individual expeditions diverge sharply. Join the observed n_climbers, prop_success, and prop_oxygen for each \"Ama Dablam\" expedition in climbers_small with its expedition random tweak b_0j from group_levels_2, sorted by descending b_0j. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-8-answer
+#| echo: true
+climbers_small |>
+  filter(peak_name == "Ama Dablam") |>
+  summarize(
+    n_climbers = n(),
+    prop_success = mean(success),
+    prop_oxygen = mean(oxygen_used),
+    .by = expedition_id
+  ) |>
+  inner_join(
+    group_levels_2 |>
+      filter(group == "expedition_id") |>
+      select(expedition_id = level, b_0j = estimate),
+    by = "expedition_id"
+  ) |>
+  arrange(desc(b_0j))
+```
+
+###
+
+All four sampled `Ama Dablam` expeditions climbed without supplemental oxygen (`prop_oxygen = 0`), yet `AMAD11340` (`5/5` summited) receives $b_{0j} = +4.48$ while `AMAD07101` (`0/8` summited) receives $b_{0j} = -2.29$—illustrating why expedition-level variability $\sigma_b$ is so substantial.
+
+### Exercise 9
+
+Reproduce Section 19.2.4's three-tier prediction comparison for a `35`-year-old climber both without and with supplemental oxygen by combining `climb_model_2` fixed effects with `b_0j` and `p_0k` across `"Group a: AMAD11340 on Ama Dablam"` ($b_{0j} = 4.48, p_{0k} = 0.515$), `"Group b: New exp on Ama Dablam"` ($b_{0j} = 0, p_{0k} = 0.515$), and `"Group c: New exp on new peak"` ($b_{0j} = 0, p_{0k} = 0$), converting `log_odds` to `prob_success` via the inverse logit $\frac{e^{\eta}}{1 + e^{\eta}}$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-9
+#| echo: false
+learnr2::question(
+  "Reproduce Section 19.2.4's three-tier prediction comparison for a 35-year-old climber both without and with supplemental oxygen by combining climb_model_2 fixed effects with b_0j and p_0k across \"Group a: AMAD11340 on Ama Dablam\" (b_0j = 4.48, p_0k = 0.515), \"Group b: New exp on Ama Dablam\" (b_0j = 0, p_0k = 0.515), and \"Group c: New exp on new peak\" (b_0j = 0, p_0k = 0), converting log_odds to prob_success via the inverse logit exp(eta) / (1 + exp(eta)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-9-answer
+#| echo: true
+cm2_fix_vec <- tidy(climb_model_2, effects = "fixed") |>
+  select(term, estimate) |>
+  deframe()
+
+p_ama <- group_levels_2 |>
+  filter(group == "peak_name", level == "Ama_Dablam") |>
+  pull(estimate)
+
+b_amad <- group_levels_2 |>
+  filter(group == "expedition_id", level == "AMAD11340") |>
+  pull(estimate)
+
+expand_grid(
+  climber_group = c(
+    "Group a: AMAD11340 on Ama Dablam",
+    "Group b: New exp on Ama Dablam",
+    "Group c: New exp on new peak"
+  ),
+  oxygen_used = c(FALSE, TRUE)
+) |>
+  mutate(
+    b_0j = if_else(str_starts(climber_group, "Group a"), b_amad, 0),
+    p_0k = if_else(str_detect(climber_group, "Ama Dablam"), p_ama, 0),
+    log_odds = (cm2_fix_vec["(Intercept)"] + b_0j + p_0k) +
+      cm2_fix_vec["age"] * 35 + cm2_fix_vec["oxygen_usedTRUE"] * oxygen_used,
+    prob_success = plogis(log_odds)
+  ) |>
+  select(climber_group, oxygen_used, log_odds, prob_success)
+```
+
+###
+
+Without oxygen, a 35-year-old climber's predicted summit probability drops from `89.3%` in proven expedition `AMAD11340` (`Group a`) to `8.68%` on a brand-new `Ama Dablam` expedition (`Group b`) and `5.37%` on a brand-new peak (`Group c`), whereas supplemental oxygen lifts those three benchmarks to `99.8%`, `86.1%`, and `78.8%`.
+
+### Exercise 10
+
+Quantify posterior uncertainty in the two variance components directly from the MCMC draws of `climb_model_2` by converting `climb_model_2` to a data frame, taking the square roots of the two `Sigma` variance columns for `expedition_id` ($\sigma_b$) and `peak_name` ($\sigma_p$), and summarizing their posterior medians, 80% credible intervals (`10th` and `90th` percentiles), and the posterior probability `prob_exp_gt_peak` that $\sigma_b > \sigma_p$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-10
+#| echo: false
+learnr2::question(
+  "Quantify posterior uncertainty in the two variance components directly from the MCMC draws of climb_model_2 by converting climb_model_2 to a data frame, taking the square roots of the two Sigma variance columns for expedition_id (sigma_b) and peak_name (sigma_p), and summarizing their posterior medians, 80% credible intervals (10th and 90th percentiles), and the posterior probability prob_exp_gt_peak that sigma_b > sigma_p. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-10-answer
+#| echo: true
+as.data.frame(climb_model_2) |>
+  transmute(
+    sigma_b = sqrt(`Sigma[expedition_id:(Intercept),(Intercept)]`),
+    sigma_p = sqrt(`Sigma[peak_name:(Intercept),(Intercept)]`)
+  ) |>
+  summarize(
+    med_sigma_b = median(sigma_b),
+    q10_sigma_b = quantile(sigma_b, 0.10),
+    q90_sigma_b = quantile(sigma_b, 0.90),
+    med_sigma_p = median(sigma_p),
+    q10_sigma_p = quantile(sigma_p, 0.10),
+    q90_sigma_p = quantile(sigma_p, 0.90),
+    prob_exp_gt_peak = mean(sigma_b > sigma_p)
+  )
+```
+
+###
+
+Across posterior draws, $\sigma_b$ has median `2.82` with an 80% credible interval of `(1.93, 4.11)` compared with median `0.906` and 80% interval `(0.156, 2.17)` for $\sigma_p$, giving a `91.3%` posterior probability that expedition-level heterogeneity exceeds peak-level heterogeneity.
+
+### Exercise 11
+
+Create a polished two-panel plot of posterior median summit probability curves from `climb_model_2` across climber `age` from `20` to `65`, faceted by oxygen status (`"Without Oxygen"` vs `"With Supplemental Oxygen"`) and colored across the three hierarchical groups (`Group a`, `Group b`, and `Group c`), with percentage y-axis labels and informative title, subtitle, axis labels, and caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-11
+#| echo: false
+learnr2::question(
+  "Create a polished two-panel plot of posterior median summit probability curves from climb_model_2 across climber age from 20 to 65, faceted by oxygen status (\"Without Oxygen\" vs \"With Supplemental Oxygen\") and colored across the three hierarchical groups (Group a, Group b, and Group c), with percentage y-axis labels and informative title, subtitle, axis labels, and caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-11-answer
+#| echo: true
+#| fig-alt: "Two-panel line chart of predicted Himalayan summit probability from 0% to 100% on the y-axis across climber age from 20 to 65 on the x-axis, faceted into Without Oxygen on the left and With Supplemental Oxygen on the right for three nested group scenarios. Without oxygen, Group a (AMAD11340 on Ama Dablam) declines from roughly 93% at age 20 to 76% at age 65 while Groups b and c stay below 15%, whereas with oxygen all three curves sit above 60% across nearly all ages."
+expand_grid(
+  age = 20:65,
+  climber_group = c(
+    "Group a: AMAD11340 on Ama Dablam",
+    "Group b: New Expedition on Ama Dablam",
+    "Group c: New Expedition on Unobserved Peak"
+  ),
+  oxygen_used = c(FALSE, TRUE)
+) |>
+  mutate(
+    b_0j = if_else(str_starts(climber_group, "Group a"), b_amad, 0),
+    p_0k = if_else(str_detect(climber_group, "Ama Dablam"), p_ama, 0),
+    prob_success = plogis(
+      (cm2_fix_vec["(Intercept)"] + b_0j + p_0k) +
+        cm2_fix_vec["age"] * age +
+        cm2_fix_vec["oxygen_usedTRUE"] * oxygen_used
+    ),
+    oxygen_panel = if_else(
+      oxygen_used,
+      "With Supplemental Oxygen",
+      "Without Oxygen"
+    )
+  ) |>
+  ggplot(aes(x = age, y = prob_success, color = climber_group)) +
+  geom_line(linewidth = 1.1) +
+  facet_wrap(~ oxygen_panel) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1)) +
+  scale_color_manual(values = c("#1b9e77", "#d95f02", "#7570b3")) +
+  theme_minimal() +
+  theme(legend.position = "bottom", legend.direction = "vertical") +
+  labs(
+    title = "Predicted Himalayan Summit Probability by Age, Oxygen, and Nested Group",
+    subtitle = "Three-level Bayesian logistic regression separating expedition (b_0j) and peak (p_0k) adjustments",
+    x = "Climber Age (Years)",
+    y = "Posterior Median Summit Probability",
+    color = "Expedition & Peak Scenario",
+    caption = "Source: bayesrules::climbers_sub random expedition sample (236 climbers across 24 expeditions and 15 peaks)"
+  )
+```
+
+###
+
+Decomposing the baseline log-odds into $\beta_0 + b_{0j} + p_{0k}$ lets the model make calibrated predictions at every level of familiarity—from a known expedition on a known mountain (`Group a`), to a new expedition on a known mountain (`Group b`), to a completely new expedition and peak (`Group c`).
+
+### Exercise 12
+
+Stage and commit `analysis.qmd` with a clear commit message such as:
+
+```default
+Add nested peak and expedition logistic models
+```
+
+Push your commit to GitHub.
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: incorporating-two-nested-grouping-variables-12
+#| echo: false
+learnr2::question(
+  "Stage and commit analysis.qmd with a clear commit message such as: Add nested peak and expedition logistic models Push your commit to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9c31d04 Add nested peak and expedition logistic models
+a4c81e2 Model AirBnB prices with group-level walkability
+7f20b91 Initial setup with gitignore and packages
+```
+
+###
+
+Beyond the nested intercepts in `climb_model_2`, the same syntax extends directly to group-specific slopes and to *crossed* (non-nested) random effects where observations cross multiple grouping dimensions simultaneously.
+
+## Summary
+
+This tutorial covered [Chapter 19: Adding More Layers](https://www.bayesrulesbook.com/chapter-19.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to incorporate group-level predictors $U_j$ into hierarchical regression models, interpret how group-level predictors reduce between-group variance $\sigma_0$ and intensify partial pooling for small clusters without altering within-group residual variance $\sigma_y$, and fit three-level nested hierarchical logistic models that partition baseline variation across nested grouping layers.
+
+To explore multilevel models with group-level predictors, random slopes, and crossed versus nested hierarchies in greater depth, consult Paul Roback and Julie Legler's open-access textbook [*Beyond Multiple Linear Regression: Applied Generalized Linear Models and Multilevel Models in R*](https://bookdown.org/roback/bookdown-BeyondMLR/) and the **[rstanarm](https://mc-stan.org/rstanarm/articles/glmer.html)** vignette on Bayesian generalized linear mixed-effects models.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/adding-more-layers/blob/main/analysis.qmd`.
+
+###
+
+Your completed Quarto analysis spans group-level shrinkage across Chicago AirBnB neighborhoods and three-level nested logistic predictions for Himalayan climbing expeditions.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/adding-more-layers/`.
+
+###
+
+Completing Chapter 19 wraps up *Bayes Rules!*—from Bayes' theorem and conjugate priors through MCMC diagnostics, generalized linear models, and multi-layer hierarchical modeling.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "adding-more-layers")
+```

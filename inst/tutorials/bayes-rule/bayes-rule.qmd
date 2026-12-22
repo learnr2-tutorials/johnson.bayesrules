@@ -1,0 +1,1119 @@
+---
+title: "Bayes' Rule"
+subtitle: "Prior models, conditional likelihoods, normalizing constants, posterior updates, and Monte Carlo simulation for events and discrete random variables."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 2
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(janitor)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 2: Bayes' Rule](https://www.bayesrulesbook.com/chapter-2.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to specify prior probability models, distinguish conditional probabilities from likelihood functions, compute normalizing constants and posterior distributions via Bayes' Rule for both categorical events and discrete random variables, and verify analytical posteriors through Monte Carlo simulation.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `bayes-rule`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Bayes' Rule"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named bayes-rule. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Bayes' Rule\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Bayes' Rule turns qualitative Bayesian reasoning into exact probability calculations by combining a prior model of what is plausible before seeing new evidence with a likelihood model measuring how compatible observed data are with each hypothesis.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[janitor](https://sfirke.github.io/janitor/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, janitor, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(janitor)
+library(scales)
+```
+
+###
+
+**bayesrules** provides the `fake_news` and `pop_vs_soda` datasets examined in this chapter, while **janitor** builds contingency tables with marginal totals and percentages.
+
+### Exercise 3
+
+In the R Terminal, run `?fake_news`. CP/CR.
+
+```{r}
+#| label: introduction-3
+#| echo: false
+learnr2::question(
+  "In the R Terminal, run ?fake_news. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+Description:
+
+     A dataset containing data behind the study "FakeNewsNet: A Data
+     Repository with News Content, Social Context and Spatialtemporal
+     Information for Studying Fake News on Social Media"
+     <https://arxiv.org/abs/1809.01286>. The news articles in this
+     dataset were posted to Facebook in September 2016, in the run-up
+     to the U.S. presidential election.
+
+Source:
+
+     Shu, K., Mahudeswaran, D., Wang, S., Lee, D. and Liu, H. (2018)
+     FakeNewsNet: A Data Repository with News Content, Social Context
+     and Dynamic Information for Studying Fake News on Social Media
+```
+
+###
+
+The `fake_news` data frame tracks 150 news stories posted to Facebook in September 2016 and fact-checked by BuzzFeed journalists, recording article `type` (`fake` or `real`) alongside title punctuation, capitalization, word counts, and sentiment percentages.
+
+## Bayesian Models for Events
+
+Suppose an incoming social media article carries the headline `"The president has a funny secret!"`. Using `fake_news` and the 374,250-response `pop_vs_soda` regional dialect survey, this section builds prior models, conditional likelihoods, joint probability tables, exact Bayes' Rule posteriors, and a 10,000-article simulation for categorical events.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that tabulates the counts and proportions of `type` in `fake_news`, including a bottom total row. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that tabulates the counts and proportions of type in fake_news, including a bottom total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-1-answer
+#| echo: true
+fake_news |>
+  tabyl(type) |>
+  adorn_totals("row")
+```
+
+###
+
+Across the 150 articles, 60 (`40%`) are fake and 90 (`60%`) are real. Letting $B$ denote a fake article and $B^c$ denote a real article, $P(B) = 0.40$ and $P(B^c) = 0.60$ form a valid *prior probability model* because they cover every mutually exclusive outcome and sum to `1`.
+
+### Exercise 2
+
+Now evaluate how exclamation-point usage in article titles depends on whether an article is fake or real. Replace the code in that chunk so that for each `type` in `fake_news`, it calculates total articles `n`, the count of titles containing an exclamation point (`title_has_excl`), and the conditional proportion `excl_prop`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-2
+#| echo: false
+learnr2::question(
+  "Now evaluate how exclamation-point usage in article titles depends on whether an article is fake or real. Replace the code in that chunk so that for each type in fake_news, it calculates total articles n, the count of titles containing an exclamation point (title_has_excl), and the conditional proportion excl_prop. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-2-answer
+#| echo: true
+fake_news |>
+  summarize(
+    n = n(),
+    excl_count = sum(title_has_excl),
+    excl_prop = mean(title_has_excl),
+    .by = type
+  )
+```
+
+###
+
+Exclamation points appear in `26.67%` (`16 / 60`) of fake news titles versus just `2.22%` (`2 / 90`) of real news titles. Once we observe event $A$ (an exclamation point in the headline), flipping those conditional probabilities defines the *likelihood function* $L(B \mid A) = P(A \mid B) = 0.2667$ and $L(B^c \mid A) = P(A \mid B^c) = 0.0222$, which sums to `0.2889` rather than `1` because a likelihood compares candidate hypotheses on fixed data.
+
+### Exercise 3
+
+Weighting conditional probabilities by prior probabilities yields a joint probability table and the marginal normalizing constant. Replace the code in that chunk so that it cross-tabulates `title_has_excl` and `type` in `fake_news` as joint proportions of all 150 articles, including row and column totals rounded to four decimal places. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-3
+#| echo: false
+learnr2::question(
+  "Weighting conditional probabilities by prior probabilities yields a joint probability table and the marginal normalizing constant. Replace the code in that chunk so that it cross-tabulates title_has_excl and type in fake_news as joint proportions of all 150 articles, including row and column totals rounded to four decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-3-answer
+#| echo: true
+fake_news |>
+  tabyl(title_has_excl, type) |>
+  adorn_totals(c("row", "col")) |>
+  adorn_percentages("all") |>
+  adorn_rounding(4)
+```
+
+###
+
+The joint probability of an article being fake and using an exclamation point is $P(A \cap B) = P(A \mid B)P(B) = 0.1067$ (`16 / 150`), whereas the joint probability of being real with an exclamation point is $P(A \cap B^c) = 0.0133$ (`2 / 150`). Summing those disjoint pathways via the *Law of Total Probability* gives the marginal normalizing constant $P(A) = 0.1067 + 0.0133 = 0.1200$ (`18 / 150`).
+
+### Exercise 4
+
+Zoom into each row of the joint table to compute the posterior distribution under both possible title observations. Replace the code in that chunk so that for each value of `title_has_excl` in `fake_news`, it calculates total articles `n`, `fake_count`, `real_count`, `fake_posterior`, and `real_posterior`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-4
+#| echo: false
+learnr2::question(
+  "Zoom into each row of the joint table to compute the posterior distribution under both possible title observations. Replace the code in that chunk so that for each value of title_has_excl in fake_news, it calculates total articles n, fake_count, real_count, fake_posterior, and real_posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-4-answer
+#| echo: true
+fake_news |>
+  summarize(
+    n = n(),
+    fake_count = sum(type == "fake"),
+    real_count = sum(type == "real"),
+    fake_posterior = mean(type == "fake"),
+    real_posterior = mean(type == "real"),
+    .by = title_has_excl
+  )
+```
+
+###
+
+By *Bayes' Rule*, $P(B \mid A) = P(B)L(B \mid A) / P(A) = 0.1067 / 0.1200 = 0.8889$ (`16 / 18`): seeing an exclamation point more than doubles the probability that an article is fake from `40%` to `88.89%`. Conversely, when no exclamation point appears ($A^c$), the posterior fake probability drops to `33.33%` (`44 / 132`).
+
+### Exercise 5
+
+Bayes' Rule scales beyond binary events to multi-category hypotheses such as the four US Census regions in `pop_vs_soda`. Replace the code in that chunk so that for each `region` in `pop_vs_soda`, it calculates total responses `n`, the count of respondents who call fizzy drinks `"pop"` (`pop_count`), and the regional `likelihood` of using `"pop"`, sorted alphabetically by `region`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-5
+#| echo: false
+learnr2::question(
+  "Bayes' Rule scales beyond binary events to multi-category hypotheses such as the four US Census regions in pop_vs_soda. Replace the code in that chunk so that for each region in pop_vs_soda, it calculates total responses n, the count of respondents who call fizzy drinks \"pop\" (pop_count), and the regional likelihood of using \"pop\", sorted alphabetically by region. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-5-answer
+#| echo: true
+pop_vs_soda |>
+  summarize(
+    n = n(),
+    pop_count = sum(pop),
+    likelihood = mean(pop),
+    .by = region
+  ) |>
+  arrange(region)
+```
+
+###
+
+Across 374,250 volunteer responses, saying `"pop"` is strongly tied to geography: `64.47%` (`93,544 / 145,096`) of Midwesterners use the term, compared with `29.43%` in the West, `27.34%` in the Northeast, and only `7.92%` (`7,143 / 90,164`) in the South.
+
+### Exercise 6
+
+Combine those four regional likelihoods with US Census population shares (`midwest` = `0.21`, `northeast` = `0.17`, `south` = `0.38`, `west` = `0.24`) to find where an interviewee who says `"pop"` most likely lives. Replace the code in that chunk so that it joins the regional `likelihood` from `pop_vs_soda` with a table of Census `prior` probabilities, computes `unnormalized` (`prior` times `likelihood`), `norm_const` (the sum of `unnormalized`), and `posterior` (`unnormalized` divided by `norm_const`), and sorts from highest `posterior` to lowest. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-6
+#| echo: false
+learnr2::question(
+  "Combine those four regional likelihoods with US Census population shares (midwest = 0.21, northeast = 0.17, south = 0.38, west = 0.24) to find where an interviewee who says \"pop\" most likely lives. Replace the code in that chunk so that it joins the regional likelihood from pop_vs_soda with a table of Census prior probabilities, computes unnormalized (prior times likelihood), norm_const (the sum of unnormalized), and posterior (unnormalized divided by norm_const), and sorts from highest posterior to lowest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-6-answer
+#| echo: true
+region_prior <- tibble(
+  region = c("midwest", "northeast", "south", "west"),
+  prior = c(0.21, 0.17, 0.38, 0.24)
+)
+
+pop_vs_soda |>
+  summarize(likelihood = mean(pop), .by = region) |>
+  inner_join(region_prior, by = "region") |>
+  mutate(
+    unnormalized = prior * likelihood,
+    norm_const = sum(unnormalized),
+    posterior = unnormalized / norm_const
+  ) |>
+  select(region, prior, likelihood, unnormalized, norm_const, posterior) |>
+  arrange(desc(posterior))
+```
+
+###
+
+Extending the Law of Total Probability across all four regions yields a nationwide `"pop"` probability of $P(A) = 0.2826$. Although the South starts with the largest population prior (`0.38`), its `0.0792` likelihood pulls its posterior down to last place (`0.1065`), while the Midwest jumps from `0.21` to `0.4791`.
+
+### Exercise 7
+
+Return to the fake news model to check Bayes' Rule via Monte Carlo simulation. Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` rows with replacement from a two-row table (`"real"` with prior weight `0.6` and `"fake"` with prior weight `0.4`), assigns `data_model` equal to `0.2667` for `"fake"` and `0.0222` for `"real"`, simulates exclamation-point `usage` (`"yes"` when a single Bernoulli draw with probability `data_model` equals `1`, and `"no"` otherwise), and cross-tabulates `usage` by `type` with column and row totals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-7
+#| echo: false
+learnr2::question(
+  "Return to the fake news model to check Bayes' Rule via Monte Carlo simulation. Replace the code in that chunk so that, with random seed 84735, it draws 10,000 rows with replacement from a two-row table (\"real\" with prior weight 0.6 and \"fake\" with prior weight 0.4), assigns data_model equal to 0.2667 for \"fake\" and 0.0222 for \"real\", simulates exclamation-point usage (\"yes\" when a single Bernoulli draw with probability data_model equals 1, and \"no\" otherwise), and cross-tabulates usage by type with column and row totals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-7-answer
+#| echo: true
+set.seed(84735)
+tibble(type = c("real", "fake"), prior = c(0.6, 0.4)) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(
+    data_model = if_else(type == "fake", 0.2667, 0.0222),
+    usage = if_else(rbinom(n(), size = 1, prob = data_model) == 1, "yes", "no")
+  ) |>
+  tabyl(usage, type) |>
+  adorn_totals(c("col", "row"))
+```
+
+###
+
+Fixing a *random seed* makes stochastic simulation reproducible across renders while preserving random sampling error: `4,031` (`40.31%`) of the 10,000 simulated articles are fake and `1,185` (`11.85%`) carry exclamation points, closely tracking the theoretical `40%` prior and `12%` marginal probability.
+
+### Exercise 8
+
+Approximate the posterior probability from those simulated articles by conditioning on observed exclamation-point usage. Replace the code in that chunk so that, using the same `10,000`-article simulation with random seed `84735`, it filters to rows where `usage` equals `"yes"` and tabulates `type` counts and proportions with a bottom total row. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-8
+#| echo: false
+learnr2::question(
+  "Approximate the posterior probability from those simulated articles by conditioning on observed exclamation-point usage. Replace the code in that chunk so that, using the same 10,000-article simulation with random seed 84735, it filters to rows where usage equals \"yes\" and tabulates type counts and proportions with a bottom total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-8-answer
+#| echo: true
+set.seed(84735)
+tibble(type = c("real", "fake"), prior = c(0.6, 0.4)) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(
+    data_model = if_else(type == "fake", 0.2667, 0.0222),
+    usage = if_else(rbinom(n(), size = 1, prob = data_model) == 1, "yes", "no")
+  ) |>
+  filter(usage == "yes") |>
+  tabyl(type) |>
+  adorn_totals("row")
+```
+
+###
+
+Among the `1,185` simulated articles with exclamation points, `1,036` (`87.43%`) are fake and `149` (`12.57%`) are real, closely approximating the analytical Bayes' Rule posterior of `88.89%`.
+
+### Exercise 9
+
+Visualize the data-generating likelihood direction across the 10,000 simulated articles. Replace the code in that chunk so that, using the same `10,000`-article simulation with random seed `84735`, it draws a standardized segmented bar plot of exclamation-point `usage` within each article `type`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-events-9
+#| echo: false
+learnr2::question(
+  "Visualize the data-generating likelihood direction across the 10,000 simulated articles. Replace the code in that chunk so that, using the same 10,000-article simulation with random seed 84735, it draws a standardized segmented bar plot of exclamation-point usage within each article type. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-9-answer
+#| echo: true
+#| fig-alt: "Standardized segmented bar chart of exclamation-point usage (no versus yes) within fake and real simulated news articles across 10,000 draws. Roughly 25.7% of simulated fake articles include exclamation points compared with only 2.5% of simulated real articles."
+set.seed(84735)
+tibble(type = c("real", "fake"), prior = c(0.6, 0.4)) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(
+    data_model = if_else(type == "fake", 0.2667, 0.0222),
+    usage = if_else(rbinom(n(), size = 1, prob = data_model) == 1, "yes", "no")
+  ) |>
+  ggplot(aes(x = type, fill = usage)) +
+  geom_bar(position = "fill")
+```
+
+###
+
+Standardized bars display $P(A \mid B)$ alongside $P(A \mid B^c)$: `25.7%` (`1,036 / 4,031`) of simulated fake articles use exclamation points versus `2.5%` (`149 / 5,969`) of real articles, illustrating the sharp contrast in likelihoods before accounting for overall base rates.
+
+### Exercise 10
+
+Flip the conditioning visually by faceting the simulated articles on `usage`. Replace the code in that chunk so that, using the same `10,000`-article simulation with random seed `84735`, it plots raw bar counts of `type` faceted by `usage`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-events-10
+#| echo: false
+learnr2::question(
+  "Flip the conditioning visually by faceting the simulated articles on usage. Replace the code in that chunk so that, using the same 10,000-article simulation with random seed 84735, it plots raw bar counts of type faceted by usage. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-10-answer
+#| echo: true
+#| fig-alt: "Two-panel bar chart of fake and real article counts faceted by exclamation-point usage (no and yes) across 10,000 simulated articles. In the no panel, real articles outnumber fake articles 5,820 to 2,995, whereas in the smaller yes panel fake articles dominate 1,036 to 149."
+set.seed(84735)
+tibble(type = c("real", "fake"), prior = c(0.6, 0.4)) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(
+    data_model = if_else(type == "fake", 0.2667, 0.0222),
+    usage = if_else(rbinom(n(), size = 1, prob = data_model) == 1, "yes", "no")
+  ) |>
+  ggplot(aes(x = type)) +
+  geom_bar() +
+  facet_wrap(~ usage)
+```
+
+###
+
+Faceting by `usage` reveals a practical decision rule: among the `8,815` simulated articles without exclamation points, real stories lead `5,820` to `2,995` (`66.0%` real), whereas among the `1,185` articles with exclamation points, fake stories dominate `1,036` to `149` (`87.4%` fake).
+
+### Exercise 11
+
+Build a publication-quality grouped bar chart comparing the US Census `Prior` and `"pop"` `Posterior` probabilities across all four regions in `pop_vs_soda`. Replace the code in that chunk so that it capitalizes region names (`"Midwest"`, `"West"`, `"Northeast"`, `"South"` ordered from highest posterior probability to lowest), places side-by-side bars for `"Prior (Census Population)"` and `"Posterior (Says 'Pop')"`, formats the y-axis as percentages, labels each bar with its percentage rounded to one decimal place, and adds a title, a subtitle stating the main finding, human-readable axis and legend titles, and a source caption with a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-events-11
+#| echo: false
+learnr2::question(
+  "Build a publication-quality grouped bar chart comparing the US Census Prior and \"pop\" Posterior probabilities across all four regions in pop_vs_soda. Replace the code in that chunk so that it capitalizes region names (\"Midwest\", \"West\", \"Northeast\", \"South\" ordered from highest posterior probability to lowest), places side-by-side bars for \"Prior (Census Population)\" and \"Posterior (Says 'Pop')\", formats the y-axis as percentages, labels each bar with its percentage rounded to one decimal place, and adds a title, a subtitle stating the main finding, human-readable axis and legend titles, and a source caption with a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-events-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart comparing US Census prior probabilities and Bayes' Rule posterior probabilities after hearing the word pop across four US regions (Midwest, West, Northeast, South). Hearing pop lifts the Midwest from 21.0% to 47.9% and drops the South from 38.0% to 10.7%, while West (24.0% to 25.0%) and Northeast (17.0% to 16.4%) barely shift."
+region_prior <- tibble(
+  region = c("midwest", "northeast", "south", "west"),
+  prior = c(0.21, 0.17, 0.38, 0.24)
+)
+
+pop_vs_soda |>
+  summarize(likelihood = mean(pop), .by = region) |>
+  inner_join(region_prior, by = "region") |>
+  mutate(
+    posterior = (prior * likelihood) / sum(prior * likelihood),
+    region_label = fct_reorder(str_to_title(region), posterior, .desc = TRUE)
+  ) |>
+  pivot_longer(
+    cols = c(prior, posterior),
+    names_to = "stage",
+    values_to = "probability"
+  ) |>
+  mutate(
+    stage = factor(
+      if_else(stage == "prior", "Prior (Census Population)", "Posterior (Says 'Pop')"),
+      levels = c("Prior (Census Population)", "Posterior (Says 'Pop')")
+    )
+  ) |>
+  ggplot(aes(x = region_label, y = probability, fill = stage)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_text(
+    aes(label = label_percent(accuracy = 0.1)(probability)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.5,
+    size = 3.3
+  ) +
+  scale_y_continuous(
+    labels = label_percent(),
+    expand = expansion(mult = c(0, 0.15))
+  ) +
+  theme_minimal() +
+  labs(
+    title = "US Regional Probabilities Before and After Hearing 'Pop'",
+    subtitle = "Saying 'pop' more than doubles the Midwest probability (21.0% to 47.9%) and drops the South to last (10.7%)",
+    x = "US Census Region",
+    y = "Probability",
+    fill = "Model Stage",
+    caption = "Source: bayesrules::pop_vs_soda (374,250 survey responses) and US Census regional priors"
+  )
+```
+
+###
+
+Notice how West (`24.0%` to `25.0%`) and Northeast (`17.0%` to `16.4%`) remain nearly unchanged because their `"pop"` likelihoods (`0.294` and `0.273`) sit right beside the national average $P(A) = 0.283$, whereas regions far above or below $P(A)$ experience dramatic Bayesian updates.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Apply Bayes Rule to fake news and regional dialect events
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-events-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Apply Bayes Rule to fake news and regional dialect events In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c41e9a2 (HEAD -> main, origin/main) Apply Bayes Rule to fake news and regional dialect events
+7b10d3f Initial commit
+```
+
+###
+
+Saving a clean version-control checkpoint separates event-based contingency models from the numerical random-variable models in the second half of the chapter.
+
+## Bayesian Models for Random Variables
+
+After defeating IBM's supercomputer Deep Blue in 1996, world chess champion Garry Kasparov entered a six-game rematch in 1997 with unknown per-game win probability $\pi \in \{0.2, 0.5, 0.8\}$ and observed win count $Y \mid \pi \sim \text{Bin}(6, \pi)$. This section generalizes Bayes' Rule to discrete random variables, Binomial likelihoods, the proportionality shortcut, sample-size sensitivity, and posterior simulation.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that creates a tibble `chess` with candidate win probabilities `pi` (`0.2`, `0.5`, `0.8`) and prior probabilities `prior` (`0.10`, `0.25`, `0.65`), adds `prior_sum` equal to the sum of `prior`, and prints the table. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that creates a tibble chess with candidate win probabilities pi (0.2, 0.5, 0.8) and prior probabilities prior (0.10, 0.25, 0.65), adds prior_sum equal to the sum of prior, and prints the table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-1-answer
+#| echo: true
+chess <- tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+)
+
+chess |>
+  mutate(prior_sum = sum(prior))
+```
+
+###
+
+A discrete *probability mass function* (pmf) $f(\pi) = P(\Pi = \pi)$ assigns non-negative probabilities summing to `1` across every candidate value of $\pi$, here placing `65%` prior weight on $\pi = 0.8$ and only `10%` on $\pi = 0.2$ based on Kasparov's 1996 victory.
+
+### Exercise 2
+
+Assuming six independent games with constant win probability $\pi$, Kasparov's win count $Y$ follows a Binomial distribution $Y \mid \pi \sim \text{Bin}(6, \pi)$. Replace the code in that chunk so that it creates a grid of every win count `y` from `0` through `6` and every candidate `pi` (`0.2`, `0.5`, `0.8`), computes the 6-trial Binomial probability for each pair, and pivots `pi` into columns prefixed with `pi_`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-2
+#| echo: false
+learnr2::question(
+  "Assuming six independent games with constant win probability pi, Kasparov's win count Y follows a Binomial distribution Y | pi ~ Bin(6, pi). Replace the code in that chunk so that it creates a grid of every win count y from 0 through 6 and every candidate pi (0.2, 0.5, 0.8), computes the 6-trial Binomial probability for each pair, and pivots pi into columns prefixed with pi_. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-2-answer
+#| echo: true
+expand_grid(y = 0:6, pi = c(0.2, 0.5, 0.8)) |>
+  mutate(prob = dbinom(y, size = 6, prob = pi)) |>
+  pivot_wider(names_from = pi, values_from = prob, names_prefix = "pi_")
+```
+
+###
+
+Each column is a conditional pmf $f(y \mid \pi) = \binom{6}{y}\pi^y(1-\pi)^{6-y}$ summing to `1` across $y \in \{0, \dots, 6\}$: if $\pi = 0.8$, Kasparov has a `0.2621` chance of sweeping all six games (`y = 6`) and only a `0.000064` chance of winning zero (`y = 0`).
+
+### Exercise 3
+
+In the 1997 rematch, Kasparov won just `1` of the `6` games. Replace the code in that chunk so that starting from `chess` (`pi` = `0.2`, `0.5`, `0.8` and `prior` = `0.10`, `0.25`, `0.65`), it adds the 6-trial Binomial `likelihood` of observing `1` win at each `pi` along with `likelihood_sum` (the sum of `likelihood`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-3
+#| echo: false
+learnr2::question(
+  "In the 1997 rematch, Kasparov won just 1 of the 6 games. Replace the code in that chunk so that starting from chess (pi = 0.2, 0.5, 0.8 and prior = 0.10, 0.25, 0.65), it adds the 6-trial Binomial likelihood of observing 1 win at each pi along with likelihood_sum (the sum of likelihood). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-3-answer
+#| echo: true
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  mutate(
+    likelihood = dbinom(1, size = 6, prob = pi),
+    likelihood_sum = sum(likelihood)
+  )
+```
+
+###
+
+Extracting row `y = 1` across candidate parameters defines the Binomial *likelihood function* $L(\pi \mid y = 1) = 6\pi(1-\pi)^5$: winning once is more than 250 times more likely under $\pi = 0.2$ (`0.3932`) than under $\pi = 0.8$ (`0.00154`), and the three values sum to `0.4885` because likelihoods are not probabilities across $\pi$.
+
+### Exercise 4
+
+Apply Bayes' Rule and the proportionality shortcut to compute Kasparov's posterior pmf. Replace the code in that chunk so that starting from `chess`, it computes `likelihood` for `1` win in `6` games, `unnormalized` (`prior` times `likelihood`), `norm_const` (the sum of `unnormalized`), and `posterior` (`unnormalized` divided by `norm_const`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-4
+#| echo: false
+learnr2::question(
+  "Apply Bayes' Rule and the proportionality shortcut to compute Kasparov's posterior pmf. Replace the code in that chunk so that starting from chess, it computes likelihood for 1 win in 6 games, unnormalized (prior times likelihood), norm_const (the sum of unnormalized), and posterior (unnormalized divided by norm_const). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-4-answer
+#| echo: true
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  mutate(
+    likelihood = dbinom(1, size = 6, prob = pi),
+    unnormalized = prior * likelihood,
+    norm_const = sum(unnormalized),
+    posterior = unnormalized / norm_const
+  )
+```
+
+###
+
+The Law of Total Probability gives the normalizing constant $f(y = 1) = \sum_{\pi} f(\pi)L(\pi \mid y = 1) = 0.0638$, showing that because $f(y = 1)$ does not depend on $\pi$, $\text{posterior} \propto \text{prior} \cdot \text{likelihood}$. After winning just one game, Kasparov's chance of still being the dominant player ($\pi = 0.8$) collapses from `0.65` to `0.0157`, while $\pi = 0.2$ rises from `0.10` to `0.6168`.
+
+### Exercise 5
+
+Examine how sample size governs the strength of the Binomial likelihood when the observed sample proportion (`58.75%`) stays fixed, adapting Exercise 2.13 on adult lactose intolerance. Replace the code in that chunk so that for `pi` = `0.4`, `0.5`, `0.6`, `0.7` with `prior` = `0.10`, `0.20`, `0.44`, `0.26`, it computes Binomial likelihoods and normalized posteriors both for `47` successes in `80` adults (`lik_80`, `post_80`) and for `470` successes in `800` adults (`lik_800`, `post_800`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-5
+#| echo: false
+learnr2::question(
+  "Examine how sample size governs the strength of the Binomial likelihood when the observed sample proportion (58.75%) stays fixed, adapting Exercise 2.13 on adult lactose intolerance. Replace the code in that chunk so that for pi = 0.4, 0.5, 0.6, 0.7 with prior = 0.10, 0.20, 0.44, 0.26, it computes Binomial likelihoods and normalized posteriors both for 47 successes in 80 adults (lik_80, post_80) and for 470 successes in 800 adults (lik_800, post_800). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-5-answer
+#| echo: true
+tibble(
+  pi = c(0.4, 0.5, 0.6, 0.7),
+  prior = c(0.10, 0.20, 0.44, 0.26)
+) |>
+  mutate(
+    lik_80 = dbinom(47, size = 80, prob = pi),
+    post_80 = (prior * lik_80) / sum(prior * lik_80),
+    lik_800 = dbinom(470, size = 800, prob = pi),
+    post_800 = (prior * lik_800) / sum(prior * lik_800)
+  )
+```
+
+###
+
+At $n = 80$ (`47 / 80 = 0.5875`), $\pi = 0.6$ climbs from `0.44` to `0.8336` while $\pi = 0.5$ (`0.1137`) and $\pi = 0.7$ (`0.0520`) remain plausible. At $n = 800$ (`470 / 800 = 0.5875`), ten times as much Binomial evidence concentrates `99.9997%` of the posterior mass onto $\pi = 0.6$, leaving just $2.65 \times 10^{-6}$ on $\pi = 0.5$.
+
+### Exercise 6
+
+Return to Kasparov's six-game rematch to simulate 10,000 matches from the joint prior-and-data model. Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` rows with replacement from `chess` (`pi` = `0.2`, `0.5`, `0.8` weighted by `prior` = `0.10`, `0.25`, `0.65`), simulates a 6-trial Binomial win count `y` for each sampled `pi`, and tabulates the simulated `pi` counts and proportions with a bottom total row. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-6
+#| echo: false
+learnr2::question(
+  "Return to Kasparov's six-game rematch to simulate 10,000 matches from the joint prior-and-data model. Replace the code in that chunk so that, with random seed 84735, it draws 10,000 rows with replacement from chess (pi = 0.2, 0.5, 0.8 weighted by prior = 0.10, 0.25, 0.65), simulates a 6-trial Binomial win count y for each sampled pi, and tabulates the simulated pi counts and proportions with a bottom total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-6-answer
+#| echo: true
+set.seed(84735)
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(y = rbinom(n(), size = 6, prob = pi)) |>
+  tabyl(pi) |>
+  adorn_totals("row")
+```
+
+###
+
+The 10,000 prior draws include `1,017` matches (`10.17%`) at $\pi = 0.2$, `2,521` matches (`25.21%`) at $\pi = 0.5$, and `6,462` matches (`64.62%`) at $\pi = 0.8$, closely matching the analytical prior weights `0.10`, `0.25`, and `0.65`.
+
+### Exercise 7
+
+Condition those 10,000 simulated matches on Kasparov's observed rematch score (`y == 1`) to approximate the posterior pmf. Replace the code in that chunk so that, using the same `10,000`-match simulation with random seed `84735`, it filters to rows where `y` equals `1` and tabulates `pi` counts and proportions with a bottom total row. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-7
+#| echo: false
+learnr2::question(
+  "Condition those 10,000 simulated matches on Kasparov's observed rematch score (y == 1) to approximate the posterior pmf. Replace the code in that chunk so that, using the same 10,000-match simulation with random seed 84735, it filters to rows where y equals 1 and tabulates pi counts and proportions with a bottom total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-7-answer
+#| echo: true
+set.seed(84735)
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(y = rbinom(n(), size = 6, prob = pi)) |>
+  filter(y == 1) |>
+  tabyl(pi) |>
+  adorn_totals("row")
+```
+
+###
+
+Exactly `669` of the 10,000 simulated matches (`6.69%`, matching $f(y = 1) = 6.38\%$) end with a single Kasparov win, and within those `669` matches `60.39%` (`404`) occurred under $\pi = 0.2$, `37.82%` (`253`) under $\pi = 0.5$, and only `1.79%` (`12`) under $\pi = 0.8$—right beside the exact `0.617`, `0.368`, and `0.016` posterior probabilities.
+
+### Exercise 8
+
+Plot the simulated conditional distributions of `y` under each candidate `pi` to see how data outcomes depend on the parameter. Replace the code in that chunk so that, using the same `10,000`-match simulation with random seed `84735`, it calculates the within-`pi` proportion for each win count `y` and plots those proportions as bars faceted by `pi`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-random-variables-8
+#| echo: false
+learnr2::question(
+  "Plot the simulated conditional distributions of y under each candidate pi to see how data outcomes depend on the parameter. Replace the code in that chunk so that, using the same 10,000-match simulation with random seed 84735, it calculates the within-pi proportion for each win count y and plots those proportions as bars faceted by pi. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-8-answer
+#| echo: true
+#| fig-alt: "Three-panel bar chart of simulated six-game win count proportions (y from 0 to 6) faceted by candidate win probability pi (0.2, 0.5, 0.8). Under pi = 0.2 wins peak at y = 1 near 0.40, under pi = 0.5 wins form a symmetric bell centered at y = 3 near 0.31, and under pi = 0.8 wins pile up at y = 5 near 0.39 with almost zero mass at y = 1."
+set.seed(84735)
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(y = rbinom(n(), size = 6, prob = pi)) |>
+  count(pi, y) |>
+  mutate(prop = n / sum(n), .by = pi) |>
+  ggplot(aes(x = factor(y), y = prop)) +
+  geom_col() +
+  facet_wrap(~ pi)
+```
+
+###
+
+Each facet mirrors the theoretical $\text{Bin}(6, \pi)$ pmf: the bar at `y = 1` stands tallest near `0.40` when $\pi = 0.2$, drops below `0.10` when $\pi = 0.5$, and virtually vanishes (`12 / 6,462 = 0.0019`) when $\pi = 0.8$.
+
+### Exercise 9
+
+Plot the simulated posterior counts among matches where Kasparov won exactly one game. Replace the code in that chunk so that, using the same `10,000`-match simulation with random seed `84735`, it filters to `y` equal to `1` and draws a bar plot of `pi` treated as a categorical x-axis. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-random-variables-9
+#| echo: false
+learnr2::question(
+  "Plot the simulated posterior counts among matches where Kasparov won exactly one game. Replace the code in that chunk so that, using the same 10,000-match simulation with random seed 84735, it filters to y equal to 1 and draws a bar plot of pi treated as a categorical x-axis. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-9-answer
+#| echo: true
+#| fig-alt: "Bar chart of simulated candidate win probabilities (0.2, 0.5, 0.8) among the 669 simulated six-game matches where Kasparov won exactly 1 game. Counts step steeply downward from 404 matches at pi = 0.2 to 253 at pi = 0.5 and 12 at pi = 0.8."
+set.seed(84735)
+tibble(
+  pi = c(0.2, 0.5, 0.8),
+  prior = c(0.10, 0.25, 0.65)
+) |>
+  slice_sample(n = 10000, weight_by = prior, replace = TRUE) |>
+  mutate(y = rbinom(n(), size = 6, prob = pi)) |>
+  filter(y == 1) |>
+  ggplot(aes(x = factor(pi))) +
+  geom_bar()
+```
+
+###
+
+Filtering the joint simulation to $Y = 1$ visually inverts the optimistic prior: despite starting with more than six times as many draws at $\pi = 0.8$ (`6,462`) as at $\pi = 0.2$ (`1,017`), the conditioned sample retains `404` draws at $\pi = 0.2$ and only `12` at $\pi = 0.8$.
+
+### Exercise 10
+
+Create a polished three-panel chart displaying Kasparov's exact prior pmf, Binomial likelihood function, and posterior pmf side by side (recreating Figure 2.7 of the chapter with exact numeric labels). Replace the code in that chunk so that it pivots the exact `Prior f(pi)`, `Likelihood L(pi | y = 1)`, and `Posterior f(pi | y = 1)` values across `pi` (`"0.2"`, `"0.5"`, `"0.8"`), facets by model stage in that order with free y-axis scales, colors each stage distinctly without a redundant legend, labels every bar to three decimal places, and adds a title, a subtitle stating the main takeaway, human-readable axis labels, and a caption using a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: bayesian-models-for-random-variables-10
+#| echo: false
+learnr2::question(
+  "Create a polished three-panel chart displaying Kasparov's exact prior pmf, Binomial likelihood function, and posterior pmf side by side (recreating Figure 2.7 of the chapter with exact numeric labels). Replace the code in that chunk so that it pivots the exact Prior f(pi), Likelihood L(pi | y = 1), and Posterior f(pi | y = 1) values across pi (\"0.2\", \"0.5\", \"0.8\"), facets by model stage in that order with free y-axis scales, colors each stage distinctly without a redundant legend, labels every bar to three decimal places, and adds a title, a subtitle stating the main takeaway, human-readable axis labels, and a caption using a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: bayesian-models-for-random-variables-10-answer
+#| echo: true
+#| fig-alt: "Three-panel bar chart showing Prior f(pi), Likelihood L(pi | y = 1), and Posterior f(pi | y = 1) across Kasparov's candidate win probabilities 0.2, 0.5, and 0.8. Prior bars climb from 0.100 to 0.650, Likelihood bars plunge from 0.393 to 0.002, and Posterior bars peak at 0.617 for pi = 0.2, 0.368 for pi = 0.5, and 0.016 for pi = 0.8."
+tibble(
+  pi = factor(c("0.2", "0.5", "0.8")),
+  `Prior f(pi)` = c(0.10, 0.25, 0.65),
+  `Likelihood L(pi | y = 1)` = dbinom(1, size = 6, prob = c(0.2, 0.5, 0.8))
+) |>
+  mutate(
+    `Posterior f(pi | y = 1)` = (`Prior f(pi)` * `Likelihood L(pi | y = 1)`) /
+      sum(`Prior f(pi)` * `Likelihood L(pi | y = 1)`)
+  ) |>
+  pivot_longer(
+    cols = -pi,
+    names_to = "stage",
+    values_to = "value"
+  ) |>
+  mutate(
+    stage = factor(
+      stage,
+      levels = c("Prior f(pi)", "Likelihood L(pi | y = 1)", "Posterior f(pi | y = 1)")
+    )
+  ) |>
+  ggplot(aes(x = pi, y = value, fill = stage)) +
+  geom_col(width = 0.6, show.legend = FALSE) +
+  geom_text(
+    aes(label = number(value, accuracy = 0.001)),
+    vjust = -0.4,
+    size = 3.3
+  ) +
+  facet_wrap(~ stage, scales = "free_y") +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.16))) +
+  theme_minimal() +
+  labs(
+    title = "Bayesian Update of Kasparov's Win Probability Against Deep Blue",
+    subtitle = "Winning only 1 of 6 games in 1997 flips the most probable skill level from pi = 0.8 (65.0%) to pi = 0.2 (61.7%)",
+    x = "Candidate Per-Game Win Probability (pi)",
+    y = "Probability or Likelihood",
+    caption = "Source: Bayes Rules! Chapter 2 discrete Binomial model (Y = 1 win in n = 6 games)"
+  )
+```
+
+###
+
+Every Bayesian analysis follows this three-part balance: the prior peaks at $\pi = 0.8$ (`0.650`), the data likelihood peaks sharply at $\pi = 0.2$ (`0.393` versus `0.002`), and their normalized product shifts the posterior decisive favorite to $\pi = 0.2$ (`0.617`) while still leaving a `0.368` chance that the two competitors were evenly matched ($\pi = 0.5$).
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model discrete random variables and Kasparov rematch posterior
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: bayesian-models-for-random-variables-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model discrete random variables and Kasparov rematch posterior In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9d52e18 (HEAD -> main, origin/main) Model discrete random variables and Kasparov rematch posterior
+c41e9a2 Apply Bayes Rule to fake news and regional dialect events
+7b10d3f Initial commit
+```
+
+###
+
+This discrete three-value grid for $\pi$ lays the direct foundation for Chapter 3, where the Beta-Binomial model extends $\pi$ smoothly across the entire continuous interval $[0, 1]$.
+
+## Summary
+
+This tutorial covered [Chapter 2: Bayes' Rule](https://www.bayesrulesbook.com/chapter-2.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to formalize prior probability models, distinguish conditional probabilities from likelihood functions, compute normalizing constants via the Law of Total Probability, apply Bayes' Rule and its proportionality shortcut to both categorical events and discrete Binomial random variables, and verify analytical posteriors with reproducible simulations.
+
+For a deeper mathematical treatment of conditional probability, independence, and Bayes' Rule, explore Joseph K. Blitzstein and Jessica Hwang's [*Introduction to Probability*](https://projects.iq.harvard.edu/stat110/home) (2nd edition). For the empirical fake-news benchmark analyzed in the first half of this chapter, read Kai Shu et al.'s [FakeNewsNet repository paper](https://arxiv.org/abs/1809.01286).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/bayes-rule/blob/main/analysis.qmd`.
+
+###
+
+Your completed document pairs event-level Bayes' Rule analyses of `fake_news` and `pop_vs_soda` with discrete Binomial posterior updates and 10,000-draw Monte Carlo checks.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/bayes-rule/`.
+
+###
+
+Whether updating categorical hypotheses like fake-news status or numerical parameters like Kasparov's win probability, every Bayesian model follows the proportionality rule $\text{posterior} \propto \text{prior} \cdot \text{likelihood}$.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "bayes-rule")
+```

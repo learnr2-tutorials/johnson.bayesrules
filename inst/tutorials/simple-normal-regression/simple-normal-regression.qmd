@@ -1,0 +1,1095 @@
+---
+title: "Simple Normal Regression"
+subtitle: "Bayesian simple linear regression with Normal and Exponential priors, MCMC diagnostics, posterior prediction intervals, and sequential updating."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 9
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 9: Simple Normal Regression](https://www.bayesrulesbook.com/chapter-9.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to specify centered Normal and Exponential priors for regression parameters $(\beta_0, \beta_1, \sigma)$, simulate and diagnose Markov chain Monte Carlo posteriors with **rstanarm**, and construct posterior predictive intervals and sequential updates.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `simple-normal-regression`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Simple Normal Regression"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named simple-normal-regression. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Simple Normal Regression\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Bayesian regression tasks model a quantitative response variable $Y$ as a function of predictors, whereas classification tasks predict a categorical response. Replacing a single global mean $\mu$ with a predictor-specific local mean $\mu_i = \beta_0 + \beta_1 X_i$ lets $Y_i$ shift linearly with $X_i$ while varying normally around that line with standard deviation $\sigma$.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[tidybayes](https://mjskay.github.io/tidybayes/)**, and **[broom.mixed](https://bbolker.github.io/broom.mixed/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, tidybayes, and broom.mixed, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(tidybayes)
+library(broom.mixed)
+```
+
+###
+
+**bayesrules** supplies the `bikes` and `penguins_bayes` datasets studied in Chapter 9, while **rstanarm** simulates precompiled Markov chain Monte Carlo regression models without compiling Stan C++ programs from scratch.
+
+## Modeling bike ridership with informative priors
+
+Under the Bayesian simple Normal regression model $Y_i \mid \beta_0, \beta_1, \sigma \stackrel{\text{ind}}{\sim} N(\mu_i, \sigma^2)$ with $\mu_i = \beta_0 + \beta_1 X_i$, independent Normal priors govern the centered intercept $\beta_{0c}$ and slope $\beta_1$, while an Exponential prior restricts the residual standard deviation $\sigma$ to positive values. This section tunes informative priors and simulates the posterior relationship between daily Capital Bikeshare rides (`rides`) and perceived high temperature (`temp_feel`) across 500 days in Washington, D.C.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that converts `bikes` to a tibble and computes the sample size `n`, mean and standard deviation of `temp_feel` (in degrees Fahrenheit), mean and standard deviation of `rides`, and sample correlation `cor_temp_rides` between `temp_feel` and `rides`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that converts bikes to a tibble and computes the sample size n, mean and standard deviation of temp_feel (in degrees Fahrenheit), mean and standard deviation of rides, and sample correlation cor_temp_rides between temp_feel and rides. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-1-answer
+#| echo: true
+as_tibble(bikes) |>
+  summarize(
+    n = n(),
+    mean_temp = mean(temp_feel),
+    sd_temp = sd(temp_feel),
+    mean_rides = mean(rides),
+    sd_rides = sd(rides),
+    cor_temp_rides = cor(temp_feel, rides)
+  )
+```
+
+###
+
+Across `500` days in Washington, D.C., registered ridership averages `3,482` rides with standard deviation `1,575`—a variance above `2.48` million that violates the Poisson equal-mean-and-variance assumption and motivates a Normal model with `temp_feel` ($r = 0.582$).
+
+### Exercise 2
+
+Encode Section 9.2's three prior assumptions: typical ridership around `5,000` rides with SD `1,000` on an average temperature day ($\beta_{0c} \sim N(5000, 1000^2)$), a `100`-ride increase per degree Fahrenheit with SD `40` ($\beta_1 \sim N(100, 40^2)$), and residual standard deviation around `1,250` rides ($\sigma \sim \text{Exp}(0.0008)$, since $E(\sigma) = 1 / 0.0008 = 1250$). Replace the code in that chunk so that it creates a three-row summary tibble of these priors with `parameter`, `prior_mean`, `prior_sd`, and central 95% prior bounds (`lower_95` and `upper_95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-2
+#| echo: false
+learnr2::question(
+  "Encode Section 9.2's three prior assumptions: typical ridership around 5,000 rides with SD 1,000 on an average temperature day, a 100-ride increase per degree Fahrenheit with SD 40, and residual standard deviation around 1,250 rides with rate 0.0008. Replace the code in that chunk so that it creates a three-row summary tibble of these priors with parameter, prior_mean, prior_sd, and central 95% prior bounds (lower_95 and upper_95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-2-answer
+#| echo: true
+tibble(
+  parameter = c("beta_0c (centered intercept)", "beta_1 (temp_feel slope)", "sigma (residual SD)"),
+  prior_mean = c(5000, 100, 1 / 0.0008),
+  prior_sd = c(1000, 40, 1 / 0.0008),
+  lower_95 = c(qnorm(0.025, 5000, 1000), qnorm(0.025, 100, 40), qexp(0.025, 0.0008)),
+  upper_95 = c(qnorm(0.975, 5000, 1000), qnorm(0.975, 100, 40), qexp(0.975, 0.0008))
+)
+```
+
+###
+
+Centering the intercept at average temperature (`69.1°F`) lets us express prior baseline ridership on a familiar D.C. day (`3,040` to `6,960` rides with 95% probability) rather than at `0°F`, while the Exponential prior restricts $\sigma$ to positive values across `(31.6, 4611)`.
+
+### Exercise 3
+
+Check what those three independent priors imply together before conditioning on observed ridership. Replace the code in that chunk so that it simulates `bike_prior` as a prior predictive Normal linear model of `rides` on `temp_feel` in `bikes` (`prior_PD = TRUE`) with Normal centered-intercept prior (`5000`, `1000`), Normal slope prior (`100`, `40`), Exponential auxiliary prior (`0.0008`), `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then summarizes the fixed and auxiliary parameters with 80% intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-3
+#| echo: false
+learnr2::question(
+  "Check what those three independent priors imply together before conditioning on observed ridership. Replace the code in that chunk so that it simulates bike_prior as a prior predictive Normal linear model of rides on temp_feel in bikes (prior_PD = TRUE) with Normal centered-intercept prior (5000, 1000), Normal slope prior (100, 40), Exponential auxiliary prior (0.0008), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then summarizes the fixed and auxiliary parameters with 80% intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-3-answer
+#| echo: true
+bike_prior <- stan_glm(
+  rides ~ temp_feel,
+  data = bikes,
+  family = gaussian,
+  prior_intercept = normal(5000, 1000),
+  prior = normal(100, 40),
+  prior_aux = exponential(0.0008),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735,
+  prior_PD = TRUE
+)
+
+tidy(bike_prior, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+Translating $\beta_{0c} \sim N(5000, 1000^2)$ at `69.1°F` down to `0°F` shifts the uncentered intercept `(Intercept)` to a prior median of `-1,968` (`5000 - 100 * 69.1 = -1,910`) with a wide 80% interval of `(-5618, 1823)`, while prior slopes span `49.7` to `149` rides per degree.
+
+### Exercise 4
+
+Because the normalizing constant of $f(\beta_0, \beta_1, \sigma \mid \vec{y})$ requires an intractable triple integral over $(\beta_0, \beta_1, \sigma)$, approximate the posterior via Markov chain Monte Carlo. Replace the code in that chunk so that it fits `bike_model` using the same model, priors, chains, iterations, and random seed `84735` without `prior_PD`, then creates a tibble of `parameter`, effective sample size ratio `neff_ratio`, and `rhat` across `(Intercept)`, `temp_feel`, and `sigma`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-4
+#| echo: false
+learnr2::question(
+  "Because the normalizing constant of the joint posterior requires an intractable triple integral, approximate the posterior via Markov chain Monte Carlo. Replace the code in that chunk so that it fits bike_model using the same model, priors, chains, iterations, and random seed 84735 without prior_PD, then creates a tibble of parameter, effective sample size ratio neff_ratio, and rhat across (Intercept), temp_feel, and sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-4-answer
+#| echo: true
+bike_model <- stan_glm(
+  rides ~ temp_feel,
+  data = bikes,
+  family = gaussian,
+  prior_intercept = normal(5000, 1000),
+  prior = normal(100, 40),
+  prior_aux = exponential(0.0008),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tibble(
+  parameter = names(neff_ratio(bike_model)),
+  neff_ratio = as.numeric(neff_ratio(bike_model)),
+  rhat = as.numeric(rhat(bike_model))
+)
+```
+
+###
+
+After discarding the first 500 warmup iterations per chain, the `1,000` retained MCMC draws post effective sample size ratios near or above `1.0` (`0.99` to `1.18`) and $\hat{R}$ values virtually equal to `1.000`, indicating fast mixing and stable convergence.
+
+### Exercise 5
+
+Keep `bike_model` in that chunk and replace the diagnostic table below it with a posterior parameter summary of fixed and auxiliary effects including 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-5
+#| echo: false
+learnr2::question(
+  "Keep bike_model in that chunk and replace the diagnostic table below it with a posterior parameter summary of fixed and auxiliary effects including 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-5-answer
+#| echo: true
+tidy(bike_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+Under the posterior median relationship $\widehat{\text{Rides}} = -2166 + 81.7 \cdot \text{Temp Feel}$, ridership climbs by `81.7` rides per degree Fahrenheit (`80%` credible interval `75.4` to `88.4`), while individual days vary around that line with posterior median $\sigma = 1,282$ rides (`1,235` to `1,342`).
+
+### Exercise 6
+
+Keep `bike_model` in that chunk and replace the summary below it by converting the posterior MCMC draws into a tibble and computing `median_intercept`, `median_slope`, `median_sigma`, the posterior probability `prob_positive` that the `temp_feel` slope exceeds `0`, and `prob_above_80` that it exceeds `80` rides per degree. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-6
+#| echo: false
+learnr2::question(
+  "Keep bike_model in that chunk and replace the summary below it by converting the posterior MCMC draws into a tibble and computing median_intercept, median_slope, median_sigma, the posterior probability prob_positive that the temp_feel slope exceeds 0, and prob_above_80 that it exceeds 80 rides per degree. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-6-answer
+#| echo: true
+as_tibble(as.data.frame(bike_model)) |>
+  summarize(
+    median_intercept = median(`(Intercept)`),
+    median_slope = median(temp_feel),
+    median_sigma = median(sigma),
+    prob_positive = mean(temp_feel > 0),
+    prob_above_80 = mean(temp_feel > 80)
+  )
+```
+
+###
+
+All `1,000` retained Markov chain draws have a positive temperature slope ($P(\beta_1 > 0 \mid \vec{y}) = 1.000$), and `62.4%` exceed `80` rides per degree, pulling our optimistic `100`-ride prior slope down toward the empirical trend.
+
+### Exercise 7
+
+Measure how much the 500 days of `bikes` data narrowed parameter uncertainty relative to the prior simulation. Keep `bike_model` (and `bike_prior`) in that chunk and compute a two-row comparison tibble for `temp_feel` and `sigma` showing `prior_sd`, `post_sd`, `prior_width_80`, and `post_width_80` (the distance between the 10th and 90th percentiles). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-7
+#| echo: false
+learnr2::question(
+  "Measure how much the 500 days of bikes data narrowed parameter uncertainty relative to the prior simulation. Keep bike_model (and bike_prior) in that chunk and compute a two-row comparison tibble for temp_feel and sigma showing prior_sd, post_sd, prior_width_80, and post_width_80 (the distance between the 10th and 90th percentiles). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-7-answer
+#| echo: true
+prior_draws <- as_tibble(as.data.frame(bike_prior))
+post_draws <- as_tibble(as.data.frame(bike_model))
+
+tibble(
+  parameter = c("temp_feel", "sigma"),
+  prior_sd = c(sd(prior_draws$temp_feel), sd(prior_draws$sigma)),
+  post_sd = c(sd(post_draws$temp_feel), sd(post_draws$sigma)),
+  prior_width_80 = c(
+    diff(quantile(prior_draws$temp_feel, c(0.10, 0.90))),
+    diff(quantile(prior_draws$sigma, c(0.10, 0.90)))
+  ),
+  post_width_80 = c(
+    diff(quantile(post_draws$temp_feel, c(0.10, 0.90))),
+    diff(quantile(post_draws$sigma, c(0.10, 0.90)))
+  )
+)
+```
+
+###
+
+Observing 500 days compresses the 80% credible interval width for $\beta_1$ nearly eightfold from `99.3` to `13.0` rides per degree (`SD` from `39.1` to `5.13`) and shrinks $\sigma$'s 80% width more than twenty-fivefold from `2,715` to `106` rides.
+
+### Exercise 8
+
+Keep `bike_model` in that chunk and replace the table below it with a chain-by-chain MCMC posterior density overlay plot for `(Intercept)`, `temp_feel`, and `sigma`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-8
+#| echo: false
+learnr2::question(
+  "Keep bike_model in that chunk and replace the table below it with a chain-by-chain MCMC posterior density overlay plot for (Intercept), temp_feel, and sigma. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-8-answer
+#| echo: true
+#| fig-alt: "Three-panel MCMC density overlay plot comparing Chain 1 and Chain 2 for (Intercept), temp_feel, and sigma in bike_model. Both chains overlap tightly around smooth unimodal densities centered near -2,166 for (Intercept), 81.7 for temp_feel, and 1,282 for sigma."
+mcmc_dens_overlay(bike_model, pars = c("(Intercept)", "temp_feel", "sigma"))
+```
+
+###
+
+Chains 1 and 2 trace nearly indistinguishable unimodal curves centered near `-2,166`, `81.7`, and `1,282`, confirming visually that both Markov chains explored the same target posterior.
+
+### Exercise 9
+
+Check whether our Normal constant-variance assumption ($\sigma \approx 1,282$) generates realistic daily scatter. Keep `bike_model` in that chunk and replace the plot below it with `4` simulated ridership datasets drawn from the posterior predictive distribution across `bikes` (with random seed `84735`), plotted against `temp_feel` and faceted by `.draw`, matching Figure 9.8. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-9
+#| echo: false
+learnr2::question(
+  "Check whether our Normal constant-variance assumption generates realistic daily scatter. Keep bike_model in that chunk and replace the plot below it with 4 simulated ridership datasets drawn from the posterior predictive distribution across bikes (with random seed 84735), plotted against temp_feel and faceted by .draw, matching Figure 9.8. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-9-answer
+#| echo: true
+#| fig-alt: "Four-panel faceted scatterplot of posterior predictive ridership draws versus temp_feel across 500 days in bikes. All four simulated datasets show a moderate upward linear trend from roughly 1,500 rides near 45 degrees F to 5,000 rides near 85 degrees F with wide vertical spread, including a handful of slightly negative simulated counts at cold temperatures."
+set.seed(84735)
+bikes |>
+  add_predicted_draws(bike_model, ndraws = 4) |>
+  ggplot(aes(x = temp_feel, y = .prediction)) +
+  geom_point(size = 0.7, alpha = 0.6) +
+  facet_wrap(~ .draw)
+```
+
+###
+
+All four simulated datasets reproduce the moderate positive slope and ~`1,280`-ride vertical scatter of the observed data, though a few simulated cold-weather points dip below `0` rides because a Normal likelihood has unbounded lower tails.
+
+### Exercise 10
+
+Keep `bike_model` in that chunk and replace the faceted plot below it with a rough scatterplot of observed `rides` against `temp_feel` in `bikes` overlaid with `50` posterior plausible regression lines $\beta_0^{(i)} + \beta_1^{(i)} X$ sampled with random seed `84735`, matching Figure 9.7. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-10
+#| echo: false
+learnr2::question(
+  "Keep bike_model in that chunk and replace the faceted plot below it with a rough scatterplot of observed rides against temp_feel in bikes overlaid with 50 posterior plausible regression lines sampled with random seed 84735, matching Figure 9.7. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 500 daily ridership counts versus perceived temperature in bikes overlaid with 50 semi-transparent posterior regression lines. Every plausible line slopes steeply upward from roughly 1,600 rides at 45 degrees F to 5,000 rides at 87 degrees F in a tight ribbon through the middle of the point cloud."
+set.seed(84735)
+bikes |>
+  add_epred_draws(bike_model, ndraws = 50) |>
+  ggplot(aes(x = temp_feel, y = rides)) +
+  geom_line(aes(y = .epred, group = .draw), alpha = 0.15) +
+  geom_point(data = bikes, size = 0.8, alpha = 0.5)
+```
+
+###
+
+Every one of the `50` plausible mean lines slopes upward inside a narrow ribbon from roughly `1,600` rides at `46°F` to `5,000` rides at `87°F`, visually ruling out $\beta_1 = 0$ even as individual daily counts scatter widely above and below the ribbon.
+
+### Exercise 11
+
+Improve the `bikes` posterior regression plot. Plot the 500 observed days in subtle gray, overlay `50` semi-transparent blue posterior plausible mean lines sampled with random seed `84735` plus a solid dark-blue posterior median line, format x-axis ticks with `"°F"` and y-axis ticks with commas, apply a minimal theme, and add a declarative title, a subtitle stating the `81.7` rides/°F posterior median slope and `(75.4, 88.4)` 80% credible interval, human-readable axis labels, and a source caption citing `bayesrules::bikes`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-11
+#| echo: false
+learnr2::question(
+  "Improve the bikes posterior regression plot. Plot the 500 observed days in subtle gray, overlay 50 semi-transparent blue posterior plausible mean lines sampled with random seed 84735 plus a solid dark-blue posterior median line, format x-axis ticks with \"°F\" and y-axis ticks with commas, apply a minimal theme, and add a declarative title, a subtitle stating the 81.7 rides/°F posterior median slope and (75.4, 88.4) 80% credible interval, human-readable axis labels, and a source caption citing bayesrules::bikes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-11-answer
+#| echo: true
+#| fig-alt: "Polished scatterplot of 500 Washington, D.C. Capital Bikeshare days showing daily rides against perceived high temperature in degrees Fahrenheit, overlaid with 50 light-blue posterior plausible regression lines and a dark-blue posterior median line. Expected ridership rises by 81.7 rides per degree F (80% credible interval 75.4 to 88.4) from roughly 1,600 rides near 46 degrees F to nearly 5,000 rides near 87 degrees F, while daily counts scatter widely from 22 to 6,946 rides."
+post_medians <- as_tibble(as.data.frame(bike_model)) |>
+  summarize(b0 = median(`(Intercept)`), b1 = median(temp_feel))
+
+set.seed(84735)
+bikes |>
+  add_epred_draws(bike_model, ndraws = 50) |>
+  ggplot(aes(x = temp_feel, y = rides)) +
+  geom_point(data = bikes, color = "gray55", alpha = 0.55, size = 1.4) +
+  geom_line(aes(y = .epred, group = .draw), color = "#2b6cb0", alpha = 0.18) +
+  geom_abline(
+    intercept = post_medians$b0,
+    slope = post_medians$b1,
+    color = "#1a365d",
+    linewidth = 1
+  ) +
+  scale_x_continuous(labels = scales::label_number(suffix = "°F")) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "Capital Bikeshare Daily Ridership by Perceived High Temperature",
+    subtitle = "Expected ridership rises by 81.7 rides per °F (80% CI: 75.4 to 88.4), with 1,282-ride daily SD around the trend",
+    x = "Perceived High Temperature",
+    y = "Registered Daily Rides",
+    caption = "Source: Capital Bikeshare in Washington, D.C., 2011–2012, bayesrules::bikes (n = 500 days)"
+  )
+```
+
+###
+
+Distinguishing the tight blue ribbon of posterior mean lines $\mu_i = \beta_0 + \beta_1 X_i$ from the wide gray cloud of individual days ($\sigma \approx 1,282$) sets up the central lesson of posterior prediction: average ridership at a temperature is known far more precisely than tomorrow's single-day count.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Model Capital Bikeshare ridership with Bayesian Normal regression
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: modeling-bike-ridership-with-informative-priors-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Model Capital Bikeshare ridership with Bayesian Normal regression In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c81f2 (HEAD -> main, origin/main) Model Capital Bikeshare ridership with Bayesian Normal regression
+18c4d90 Initial commit
+```
+
+###
+
+With posterior MCMC draws for $(\beta_0, \beta_1, \sigma)$ in hand, we can forecast ridership on future days, update the model sequentially as seasonal batches arrive, and check sensitivity against weakly informative priors.
+
+## Posterior prediction and sequential updating
+
+Plugging $X_{\text{new}} = 75$ into the posterior median line ignores both posterior uncertainty in $(\beta_0, \beta_1, \sigma)$ and day-to-day sampling variability around $\mu_i$. This section builds posterior predictive distributions from scratch and via **rstanarm**, tracks sequential Bayesian learning across three data-collection phases, checks weakly informative autoscaled priors, and models Palmer Station penguins in `penguins_bayes`.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that converts the MCMC draws of `bike_model` into a tibble and, with random seed `84735`, builds `predict_75` for a `75`-degree day by computing each draw's local mean `mu = (Intercept) + temp_feel * 75` and simulating one day's ridership `y_new` from a Normal distribution with mean `mu` and standard deviation `sigma`, displaying the first `5` rows. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that converts the MCMC draws of bike_model into a tibble and, with random seed 84735, builds predict_75 for a 75-degree day by computing each draw's local mean mu = (Intercept) + temp_feel * 75 and simulating one day's ridership y_new from a Normal distribution with mean mu and standard deviation sigma, displaying the first 5 rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-1-answer
+#| echo: true
+set.seed(84735)
+predict_75 <- as_tibble(as.data.frame(bike_model)) |>
+  mutate(
+    mu = `(Intercept)` + temp_feel * 75,
+    y_new = rnorm(n(), mean = mu, sd = sigma)
+  )
+
+head(predict_75, 5)
+```
+
+###
+
+In the first parameter draw (`(Intercept) = -2149`, `temp_feel = 81.3`, `sigma = 1317`), average ridership on `75°F` days is `mu = 3,948` rides, while adding single-day Normal variability with standard deviation `1,317` produces `y_new = 4,827` rides.
+
+### Exercise 2
+
+Keep `predict_75` in that chunk and replace the five-row preview so that it reshapes `mu` and `y_new` into long format and computes `median`, `sd`, the 95% interval (`lower_95` and `upper_95`), and `width_95` for each quantity. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-2
+#| echo: false
+learnr2::question(
+  "Keep predict_75 in that chunk and replace the preview so that it reshapes mu and y_new into long format and computes median, sd, the 95% interval (lower_95 and upper_95), and width_95 for each quantity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-2-answer
+#| echo: true
+predict_75 |>
+  pivot_longer(c(mu, y_new), names_to = "quantity", values_to = "rides") |>
+  summarize(
+    median = median(rides),
+    sd = sd(rides),
+    lower_95 = quantile(rides, 0.025),
+    upper_95 = quantile(rides, 0.975),
+    width_95 = upper_95 - lower_95,
+    .by = quantity
+  )
+```
+
+###
+
+Although both distributions center near `4,000` rides (`3,967` for `mu` and `4,004` for `y_new`), the 95% posterior prediction interval for tomorrow's ridership (`1,586` to `6,428`, width `4,842`) is `18.2` times wider than the 95% credible interval for average ridership across all `75°F` days (`3,831` to `4,097`, width `266`).
+
+### Exercise 3
+
+Replace the code in that chunk so that, with random seed `84735`, it uses **rstanarm**'s posterior prediction shortcut on `bike_model` at three benchmark temperatures (`temp_feel` equal to `50`, `75`, and `90` degrees Fahrenheit) and summarizes `median_rides`, `lower_95`, and `upper_95` for `"50 F"`, `"75 F"`, and `"90 F"`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that, with random seed 84735, it uses rstanarm's posterior prediction shortcut on bike_model at three benchmark temperatures (temp_feel equal to 50, 75, and 90 degrees Fahrenheit) and summarizes median_rides, lower_95, and upper_95 for \"50 F\", \"75 F\", and \"90 F\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-3-answer
+#| echo: true
+set.seed(84735)
+pp_grid <- posterior_predict(
+  bike_model,
+  newdata = tibble(temp_feel = c(50, 75, 90))
+)
+colnames(pp_grid) <- c("50 F", "75 F", "90 F")
+
+as_tibble(pp_grid) |>
+  pivot_longer(everything(), names_to = "temperature", values_to = "predicted_rides") |>
+  summarize(
+    median_rides = median(predicted_rides),
+    lower_95 = quantile(predicted_rides, 0.025),
+    upper_95 = quantile(predicted_rides, 0.975),
+    .by = temperature
+  )
+```
+
+###
+
+Median predicted ridership rises from `1,967` at `50°F` to `3,904` at `75°F` and `5,266` at `90°F`, while the `50°F` 95% prediction interval dips below zero (`-362` to `4,326`) because Normal errors with $\sigma \approx 1,282$ extend two standard deviations below low cold-weather means.
+
+### Exercise 4
+
+Examine Section 9.6's sequential regression setup, where `bikes` arrives chronologically starting January 1, 2011 in three stages: `Phase 1 (30 days)` (rows `1` to `30`), `Phase 2 (60 days)` (rows `1` to `60`), and `Phase 3 (500 days)` (all `500` rows). Replace the code in that chunk so that it summarizes `n`, `min_temp`, `max_temp`, `sd_temp`, and `mean_rides` for each phase. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-4
+#| echo: false
+learnr2::question(
+  "Examine Section 9.6's sequential regression setup, where bikes arrives chronologically starting January 1, 2011 in three stages: Phase 1 (30 days) (rows 1 to 30), Phase 2 (60 days) (rows 1 to 60), and Phase 3 (500 days) (all 500 rows). Replace the code in that chunk so that it summarizes n, min_temp, max_temp, sd_temp, and mean_rides for each phase. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-4-answer
+#| echo: true
+bind_rows(
+  as_tibble(bikes) |> slice(1:30) |> mutate(phase = "Phase 1 (30 days)"),
+  as_tibble(bikes) |> slice(1:60) |> mutate(phase = "Phase 2 (60 days)"),
+  as_tibble(bikes) |> mutate(phase = "Phase 3 (500 days)")
+) |>
+  summarize(
+    n = n(),
+    min_temp = min(temp_feel),
+    max_temp = max(temp_feel),
+    sd_temp = sd(temp_feel),
+    mean_rides = mean(rides),
+    .by = phase
+  )
+```
+
+###
+
+`Phase 1 (30 days)` covers only January and February winter weather (`45.6°F` to `64.7°F`, temperature SD `4.51°F`, mean `1,200` rides), whereas `Phase 3 (500 days)` spans `45.5°F` to `86.9°F` (SD `11.2°F`) across nearly two full riding seasons.
+
+### Exercise 5
+
+Replace the code in that chunk so that it refits `bike_model` on `Phase 1 (30 days)` and `Phase 2 (60 days)` (with `refresh = 0` and random seed `84735`) and stacks the `temp_feel` posterior slope summary (`phase`, `estimate`, `std.error`, `conf.low`, and `conf.high` at the 80% credible level) across all three phases. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-5
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it refits bike_model on Phase 1 (30 days) and Phase 2 (60 days) (with refresh = 0 and random seed 84735) and stacks the temp_feel posterior slope summary (phase, estimate, std.error, conf.low, and conf.high at the 80% credible level) across all three phases. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-5-answer
+#| echo: true
+bike_p1 <- update(bike_model, data = bikes |> slice(1:30), seed = 84735, refresh = 0)
+bike_p2 <- update(bike_model, data = bikes |> slice(1:60), seed = 84735, refresh = 0)
+
+bind_rows(
+  tidy(bike_p1, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |> mutate(phase = "Phase 1 (30 days)"),
+  tidy(bike_p2, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |> mutate(phase = "Phase 2 (60 days)"),
+  tidy(bike_model, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |> mutate(phase = "Phase 3 (500 days)")
+) |>
+  filter(term == "temp_feel") |>
+  select(phase, estimate, std.error, conf.low, conf.high)
+```
+
+###
+
+After 30 cold winter days, the posterior median slope sits at just `12.2` rides/°F with an 80% credible interval of `(-5.35, 32.2)` that includes zero, before sharpening to `19.7` (`10.6` to `28.7`) at 60 days and `81.7` (`75.4` to `88.4`) across all 500 days.
+
+### Exercise 6
+
+Evaluate Section 9.7's weakly informative default priors, where centered intercept $N(5000, 2.5^2)$, slope $N(0, 2.5^2)$, and Exponential auxiliary rate `1` with `autoscale = TRUE` are rescaled by **rstanarm** using data standard deviations to $N(5000, 3937^2)$, $N(0, 351^2)$, and $\text{Exp}(0.00064)$. Replace the code in that chunk so that it fits `bike_default` (`chains = 2`, `iter = 1000`, `refresh = 0`, `seed = 84735`) and compares the fixed and auxiliary 80% credible intervals side by side against `bike_model`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-6
+#| echo: false
+learnr2::question(
+  "Evaluate Section 9.7's weakly informative default priors, where centered intercept Normal(5000, 2.5^2), slope Normal(0, 2.5^2), and Exponential auxiliary rate 1 with autoscale = TRUE are rescaled by rstanarm using data standard deviations. Replace the code in that chunk so that it fits bike_default (chains = 2, iter = 1000, refresh = 0, seed = 84735) and compares the fixed and auxiliary 80% credible intervals side by side against bike_model. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-6-answer
+#| echo: true
+bike_default <- stan_glm(
+  rides ~ temp_feel,
+  data = bikes,
+  family = gaussian,
+  prior_intercept = normal(5000, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  prior_aux = exponential(1, autoscale = TRUE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+bind_rows(
+  tidy(bike_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80) |>
+    mutate(priors = "Informative"),
+  tidy(bike_default, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.80) |>
+    mutate(priors = "Weakly informative")
+) |>
+  filter(term != "mean_PPD") |>
+  select(priors, term, estimate, std.error, conf.low, conf.high)
+```
+
+###
+
+With `500` daily observations, the likelihood overwhelms the difference between informative and weakly informative priors: the posterior median slope is `81.7` (`75.4` to `88.4`) versus `81.6` (`75.3` to `88.0`), and $\sigma$ is `1,282` versus `1,283`.
+
+### Exercise 7
+
+Apply weakly informative Bayesian Normal regression to Exercises 9.16–9.18's Palmer Station study in `penguins_bayes`, modeling penguin flipper length (`flipper_length_mm`) by bill length (`bill_length_mm`). Replace the code in that chunk so that it drops rows missing either measurement, fits `penguin_model` with **rstanarm** default autoscaled priors (`chains = 2`, `iter = 1000`, `refresh = 0`, `seed = 84735`), and summarizes the fixed and auxiliary parameters with 90% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-7
+#| echo: false
+learnr2::question(
+  "Apply weakly informative Bayesian Normal regression to Exercises 9.16–9.18's Palmer Station study in penguins_bayes, modeling penguin flipper length (flipper_length_mm) by bill length (bill_length_mm). Replace the code in that chunk so that it drops rows missing either measurement, fits penguin_model with rstanarm default autoscaled priors (chains = 2, iter = 1000, refresh = 0, seed = 84735), and summarizes the fixed and auxiliary parameters with 90% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-7-answer
+#| echo: true
+penguins_clean <- penguins_bayes |>
+  drop_na(flipper_length_mm, bill_length_mm)
+
+penguin_model <- stan_glm(
+  flipper_length_mm ~ bill_length_mm,
+  data = penguins_clean,
+  family = gaussian,
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(penguin_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.level = 0.90)
+```
+
+###
+
+Across `342` complete penguin records (`2` of `344` rows had missing measurements), flipper length increases by a posterior median of `1.69` mm per `1` mm of bill length (`90%` credible interval `1.53` to `1.86` mm), with residual standard deviation $\sigma = 10.6$ mm (`9.98` to `11.3` mm).
+
+### Exercise 8
+
+Answer Exercise 9.19's prediction question for Pablo, a penguin whose bill is `51` mm long. Keep `penguin_model` in that chunk and, with random seed `84735`, simulate both the typical flipper length `mu_51` among all penguins with `51` mm bills and Pablo's individual flipper length `y_pablo`, summarizing each quantity's `median`, 80% bounds (`lower_80` and `upper_80`), and `width_80`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-8
+#| echo: false
+learnr2::question(
+  "Answer Exercise 9.19's prediction question for Pablo, a penguin whose bill is 51 mm long. Keep penguin_model in that chunk and, with random seed 84735, simulate both the typical flipper length mu_51 among all penguins with 51 mm bills and Pablo's individual flipper length y_pablo, summarizing each quantity's median, 80% bounds (lower_80 and upper_80), and width_80. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-8-answer
+#| echo: true
+set.seed(84735)
+as_tibble(as.data.frame(penguin_model)) |>
+  mutate(
+    mu_51 = `(Intercept)` + bill_length_mm * 51,
+    y_pablo = rnorm(n(), mean = mu_51, sd = sigma)
+  ) |>
+  pivot_longer(c(mu_51, y_pablo), names_to = "quantity", values_to = "flipper_mm") |>
+  summarize(
+    median = median(flipper_mm),
+    lower_80 = quantile(flipper_mm, 0.10),
+    upper_80 = quantile(flipper_mm, 0.90),
+    width_80 = upper_80 - lower_80,
+    .by = quantity
+  )
+```
+
+###
+
+Both distributions center at `213` mm, yet Pablo's 80% individual prediction interval (`200` to `228` mm, width `27.9` mm) is more than `11` times wider than the 80% credible interval for the population mean flipper length at `51` mm bills (`212` to `214` mm, width `2.44` mm).
+
+### Exercise 9
+
+Return to `predict_75` on the `bikes` data and replace the code in that chunk with an overlapping density plot comparing the posterior distribution of average ridership on `75°F` days (`mu`) against the posterior predictive distribution of tomorrow's ridership (`y_new`), matching Figure 9.9. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-9
+#| echo: false
+learnr2::question(
+  "Return to predict_75 on the bikes data and replace the code in that chunk with an overlapping density plot comparing the posterior distribution of average ridership on 75°F days (mu) against the posterior predictive distribution of tomorrow's ridership (y_new), matching Figure 9.9. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-9-answer
+#| echo: true
+#| fig-alt: "Overlapping density plot comparing the posterior distribution of mean ridership mu on 75-degree days against the posterior predictive distribution y_new for an individual 75-degree day. Both curves center near 4,000 rides, with mu forming a tall narrow spike between 3,800 and 4,150 rides while y_new forms a low broad bell curve spanning roughly 500 to 7,500 rides."
+predict_75 |>
+  pivot_longer(
+    c(mu, y_new),
+    names_to = "distribution",
+    values_to = "rides"
+  ) |>
+  ggplot(aes(x = rides, fill = distribution)) +
+  geom_density(alpha = 0.45)
+```
+
+###
+
+Plotting `mu` and `y_new` on the same horizontal scale turns `mu` into a narrow spike between `3,831` and `4,097` rides while `y_new` stretches across nearly `5,000` rides because individual days absorb $\sigma \approx 1,282$ rides of weather and commuter noise beyond temperature alone.
+
+### Exercise 10
+
+Replace the density plot in that chunk with a rough three-panel faceted scatterplot across `Phase 1 (30 days)`, `Phase 2 (60 days)`, and `Phase 3 (500 days)` showing each phase's observed `bikes` points overlaid with `50` posterior plausible regression lines sampled with random seed `84735`, matching Figure 9.13. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-10
+#| echo: false
+learnr2::question(
+  "Replace the density plot in that chunk with a rough three-panel faceted scatterplot across Phase 1 (30 days), Phase 2 (60 days), and Phase 3 (500 days) showing each phase's observed bikes points overlaid with 50 posterior plausible regression lines sampled with random seed 84735, matching Figure 9.13. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-10-answer
+#| echo: true
+#| fig-alt: "Three-panel faceted scatterplot of Capital Bikeshare rides versus temp_feel across Phase 1 (30 days), Phase 2 (60 days), and Phase 3 (500 days), each overlaid with 50 posterior regression lines. Phase 1 lines fan out widely over cold winter temperatures below 65 degrees F, Phase 2 narrows to gentle positive slopes up to 78 degrees F, and Phase 3 locks into a steep tight ribbon across 45 to 87 degrees F."
+obs_phases <- bind_rows(
+  as_tibble(bikes) |> slice(1:30) |> mutate(phase = "Phase 1 (30 days)"),
+  as_tibble(bikes) |> slice(1:60) |> mutate(phase = "Phase 2 (60 days)"),
+  as_tibble(bikes) |> mutate(phase = "Phase 3 (500 days)")
+)
+
+set.seed(84735)
+line_phases <- bind_rows(
+  bikes |> slice(1:30) |> add_epred_draws(bike_p1, ndraws = 50) |> mutate(phase = "Phase 1 (30 days)"),
+  bikes |> slice(1:60) |> add_epred_draws(bike_p2, ndraws = 50) |> mutate(phase = "Phase 2 (60 days)"),
+  bikes |> add_epred_draws(bike_model, ndraws = 50) |> mutate(phase = "Phase 3 (500 days)")
+)
+
+ggplot(line_phases, aes(x = temp_feel, y = rides)) +
+  geom_point(data = obs_phases, size = 0.8, alpha = 0.5) +
+  geom_line(aes(y = .epred, group = .draw), alpha = 0.2) +
+  facet_wrap(~ phase)
+```
+
+###
+
+In `Phase 1 (30 days)`, plausible lines tilt both upward and downward because `30` chilly winter days between `45.6°F` and `64.7°F` offer almost no leverage on warm-weather ridership, whereas `Phase 3 (500 days)` anchors the slope tightly across all four seasons.
+
+### Exercise 11
+
+Improve the three-phase sequential Bayesian regression plot. Plot the observed `bikes` points in gray and the `50` posterior plausible lines per phase (sampled with random seed `84735`) in semi-transparent blue across `Phase 1 (30 days)`, `Phase 2 (60 days)`, and `Phase 3 (500 days)`, format x-axis ticks with `"°F"` and y-axis ticks with commas, apply a minimal theme, and add a title, a subtitle contrasting Phase 1's uncertain `12.2` rides/°F slope against Phase 3's `81.7` rides/°F slope, human-readable axis labels, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-11
+#| echo: false
+learnr2::question(
+  "Improve the three-phase sequential Bayesian regression plot. Plot the observed bikes points in gray and the 50 posterior plausible lines per phase (sampled with random seed 84735) in semi-transparent blue across Phase 1 (30 days), Phase 2 (60 days), and Phase 3 (500 days), format x-axis ticks with \"°F\" and y-axis ticks with commas, apply a minimal theme, and add a title, a subtitle contrasting Phase 1's uncertain 12.2 rides/°F slope against Phase 3's 81.7 rides/°F slope, human-readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: posterior-prediction-and-sequential-updating-11-answer
+#| echo: true
+#| fig-alt: "Polished three-panel faceted plot of Capital Bikeshare daily rides by perceived high temperature across Phase 1 (30 days), Phase 2 (60 days), and Phase 3 (500 days), showing gray daily observations and 50 blue posterior regression lines per panel. As data expand from winter-only days to two full riding seasons, the posterior median slope sharpens from an uncertain 12.2 rides per degree F (-5.4 to 32.2) in Phase 1 to 81.7 rides per degree F (75.4 to 88.4) in Phase 3."
+ggplot(line_phases, aes(x = temp_feel, y = rides)) +
+  geom_point(data = obs_phases, color = "gray55", size = 1.1, alpha = 0.55) +
+  geom_line(aes(y = .epred, group = .draw), color = "#2b6cb0", alpha = 0.22) +
+  facet_wrap(~ phase) +
+  scale_x_continuous(labels = scales::label_number(suffix = "°F")) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  theme_minimal() +
+  labs(
+    title = "Sequential Bayesian Updating of Bikeshare Ridership Across Three Phases",
+    subtitle = "Posterior median slope sharpens from 12.2 rides/°F (-5.4 to 32.2) at 30 winter days to 81.7 (75.4 to 88.4) at 500 days",
+    x = "Perceived High Temperature",
+    y = "Registered Daily Rides",
+    caption = "Source: Capital Bikeshare in Washington, D.C., 2011–2012, bayesrules::bikes"
+  )
+```
+
+###
+
+Sequential Bayesian regression illustrates how scientific learning accumulates: narrow winter-only data leave wide posterior uncertainty that includes zero, and broader seasonal coverage progressively concentrates the posterior around `81.7` rides per degree.
+
+## Summary
+
+This tutorial covered [Chapter 9: Simple Normal Regression](https://www.bayesrulesbook.com/chapter-9.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to specify centered Normal and Exponential priors for $(\beta_0, \beta_1, \sigma)$, simulate and diagnose Markov chain Monte Carlo posteriors with **rstanarm**, distinguish credible intervals for conditional means from posterior prediction intervals for individual observations, and update Bayesian linear models sequentially.
+
+For a deeper look at centered intercepts and autoscaled weakly informative priors in **rstanarm**, read Jonah Gabry and Ben Goodrich's vignette "[Prior Distributions for rstanarm Models](https://mc-stan.org/rstanarm/articles/priors.html)". For the original Washington, D.C. bikeshare data study behind `bikes`, see Hadi Fanaee-T and Joao Gama's 2014 paper "[Event Labeling Combining Ensemble Detectors and Background Knowledge](https://doi.org/10.1007/s13748-013-0040-3)" in *Progress in Artificial Intelligence*.
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/simple-normal-regression/blob/main/analysis.qmd`.
+
+###
+
+Your finished `analysis.qmd` traces Bayesian simple Normal regression from prior tuning and MCMC convergence checks to posterior predictive intervals and three-phase sequential updating.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/simple-normal-regression/`.
+
+###
+
+Building and simulating $Y_i \mid \beta_0, \beta_1, \sigma \sim N(\beta_0 + \beta_1 X_i, \sigma^2)$ is only half of applied Bayesian modeling—evaluating whether linearity, Normality, and constant $\sigma$ actually hold is the focus of Chapter 10.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "simple-normal-regression")
+```

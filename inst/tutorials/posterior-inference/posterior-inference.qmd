@@ -1,0 +1,1229 @@
+---
+title: "Posterior Inference and Prediction"
+subtitle: "Credible intervals, posterior odds and Bayes Factors, exact and MCMC posterior prediction, and Bayesian versus frequentist inference."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 8
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+library(janitor)
+library(posterior)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 8: Posterior Inference and Prediction](https://www.bayesrulesbook.com/chapter-8.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to construct and interpret posterior credible intervals, evaluate one-sided and buffered two-sided hypotheses using posterior probabilities and Bayes Factors, and build both exact and Markov chain Monte Carlo posterior predictive distributions for future observations.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `posterior-inference`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Posterior Inference and Prediction"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named posterior-inference. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Posterior Inference and Prediction\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Constructing or simulating a posterior distribution is only the halfway mark of a Bayesian workflow. Turning that posterior into actionable conclusions rests on three core tasks: parameter estimation, hypothesis testing, and posterior prediction.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[bayesplot](https://mc-stan.org/bayesplot/)**, **[broom.mixed](https://cran.r-project.org/package=broom.mixed/)**, **[janitor](https://sfirke.github.io/janitor/)**, **[posterior](https://mc-stan.org/posterior/)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, rstanarm, bayesplot, broom.mixed, janitor, posterior, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(rstanarm)
+library(bayesplot)
+library(broom.mixed)
+library(janitor)
+library(posterior)
+library(scales)
+```
+
+###
+
+**bayesrules** supplies the chapter's Museum of Modern Art artist sample (`moma_sample`), Ontario birdwatching count records (`loons`), and national public-opinion survey (`pulse_of_the_nation`), along with conjugate summary helpers and mode estimators.
+
+## Exact Posterior Inference and Prediction
+
+Let $\pi$ denote the proportion of artists represented in major U.S. modern art museums who belong to Generation X or younger, meaning born in 1965 or later. Starting from a $\text{Beta}(4, 6)$ prior and observing $Y = 14$ Gen X or younger artists among $n = 100$ sampled artists in `moma_sample`, conjugate updating yields a $\text{Beta}(18, 92)$ posterior that lets us derive exact credible intervals, hypothesis tests, and posterior predictions before extending the same logic to `loons`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that summarizes the Beta-Binomial model for `genx` in `moma_sample` under a $\text{Beta}(4, 6)$ prior, reporting the `alpha`, `beta`, `mean`, `mode`, `var`, and `sd` of both the prior and the updated posterior. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that summarizes the Beta-Binomial model for genx in moma_sample under a Beta(4, 6) prior, reporting the alpha, beta, mean, mode, var, and sd of both the prior and the updated posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-1-answer
+#| echo: true
+summarize_beta_binomial(
+  alpha = 4,
+  beta = 6,
+  y = sum(moma_sample$genx),
+  n = nrow(moma_sample)
+)
+```
+
+###
+
+Observing `14` Gen X or younger artists out of `100` shifts the model from a vague $\text{Beta}(4, 6)$ prior (`mean = 0.400`, `sd = 0.148`) to a concentrated $\text{Beta}(18, 92)$ posterior (`mean = 0.164`, `mode = 0.157`, `sd = 0.0351`). Reporting only a point estimate around 16% would hide how much uncertainty remains around $\pi$.
+
+### Exercise 2
+
+Replace the code in that chunk so that it constructs middle posterior credible intervals (`lower`, `upper`, and interval `width`) across four rows: the MoMA $\text{Beta}(18, 92)$ posterior at credible levels `0.50`, `0.95`, and `0.99`, plus a smaller-sample analyst's $\text{Beta}(4, 16)$ posterior (from observing `0` Gen X artists in `10` artworks under the same prior) at level `0.95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-2
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it constructs middle posterior credible intervals (lower, upper, and interval width) across four rows: the MoMA Beta(18, 92) posterior at credible levels 0.50, 0.95, and 0.99, plus a smaller-sample analyst's Beta(4, 16) posterior (from observing 0 Gen X artists in 10 artworks under the same prior) at level 0.95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-2-answer
+#| echo: true
+tibble(
+  model = c("MoMA 50% CI", "MoMA 95% CI", "MoMA 99% CI", "Small-sample Beta(4, 16) 95% CI"),
+  alpha = c(18, 18, 18, 4),
+  beta = c(92, 92, 92, 16),
+  level = c(0.50, 0.95, 0.99, 0.95)
+) |>
+  mutate(
+    tail_prob = (1 - level) / 2,
+    lower = qbeta(tail_prob, alpha, beta),
+    upper = qbeta(1 - tail_prob, alpha, beta),
+    width = upper - lower
+  )
+```
+
+###
+
+There is a 95% posterior probability that $\pi$ lies in `(0.101, 0.238)`, compared with a tighter 50% interval of `(0.139, 0.186)` and a wider 99% interval of `(0.0853, 0.265)`. Although the 10-artwork analyst shares a similar central estimate, their 95% credible interval `(0.0605, 0.396)` is `0.335` wide—nearly 2.5 times wider than our `0.137` span.
+
+### Exercise 3
+
+Evaluate the one-sided hypothesis test $H_0: \pi \ge 0.20$ versus $H_a: \pi < 0.20$ for museum Gen X representation. Replace the code in that chunk so that it computes the $\text{Beta}(4, 6)$ prior probability `prior_prob_ha` and `prior_odds`, alongside the $\text{Beta}(18, 92)$ posterior probability `post_prob_ha`, null probability `post_prob_h0`, `post_odds`, and the Bayes Factor `bf` comparing posterior odds to prior odds. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-3
+#| echo: false
+learnr2::question(
+  "Evaluate the one-sided hypothesis test H_0: pi >= 0.20 versus H_a: pi < 0.20 for museum Gen X representation. Replace the code in that chunk so that it computes the Beta(4, 6) prior probability prior_prob_ha and prior_odds, alongside the Beta(18, 92) posterior probability post_prob_ha, null probability post_prob_h0, post_odds, and the Bayes Factor bf comparing posterior odds to prior odds. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-3-answer
+#| echo: true
+tibble(
+  prior_prob_ha = pbeta(0.20, 4, 6),
+  post_prob_ha = pbeta(0.20, 18, 92)
+) |>
+  mutate(
+    prior_odds = prior_prob_ha / (1 - prior_prob_ha),
+    post_prob_h0 = 1 - post_prob_ha,
+    post_odds = post_prob_ha / post_prob_h0,
+    bf = post_odds / prior_odds
+  )
+```
+
+###
+
+Before seeing the MoMA data, our prior placed only an 8.56% chance (`prior_odds = 0.0937`) on $\pi < 0.20$, whereas after observing 14 of 100 younger artists the posterior probability jumps to 84.9% (`post_odds = 5.62` against `post_prob_h0 = 0.151`). A Bayes Factor of `60.0` means the posterior odds of $H_a$ are 60 times higher than the prior odds.
+
+### Exercise 4
+
+Compare two nuances of hypothesis testing from Sections 8.2.2 and 8.5: first, contrast the Bayesian posterior probability $P(\pi < 0.20 \mid Y = 14)$ with the frequentist one-sided binomial p-value $P(Y \le 14 \mid \pi = 0.20)$, and second, evaluate the buffered two-sided null $H_0: \pi \in (0.25, 0.35)$ versus $H_a: \pi \notin (0.25, 0.35)$ around $\pi = 0.30$ by computing `prior_h0`, `post_h0`, `post_ha`, and `bf_buffered`. Replace the code in that chunk to report these six quantities in a single one-row tibble. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-4
+#| echo: false
+learnr2::question(
+  "Compare two nuances of hypothesis testing from Sections 8.2.2 and 8.5: first, contrast the Bayesian posterior probability P(pi < 0.20 | Y = 14) with the frequentist one-sided binomial p-value P(Y <= 14 | pi = 0.20), and second, evaluate the buffered two-sided null H_0: pi in (0.25, 0.35) versus H_a: pi not in (0.25, 0.35) around pi = 0.30 by computing prior_h0, post_h0, post_ha, and bf_buffered. Replace the code in that chunk to report these six quantities in a single one-row tibble. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-4-answer
+#| echo: true
+tibble(
+  bayesian_prob_lt_20 = pbeta(0.20, 18, 92),
+  freq_pvalue_le_14 = pbinom(14, size = 100, prob = 0.20),
+  prior_h0 = pbeta(0.35, 4, 6) - pbeta(0.25, 4, 6),
+  post_h0 = pbeta(0.35, 18, 92) - pbeta(0.25, 18, 92)
+) |>
+  mutate(
+    post_ha = 1 - post_h0,
+    bf_buffered = (post_ha / post_h0) / ((1 - prior_h0) / prior_h0)
+  )
+```
+
+###
+
+Conditioning on the observed data gives $P(\pi < 0.20 \mid Y = 14) = 0.849$, whereas the frequentist p-value conditions on the null parameter to give $P(Y \le 14 \mid \pi = 0.20) = 0.0804$. Because a continuous posterior assigns zero probability to the exact point $\pi = 0.30$, buffering the null to `(0.25, 0.35)` yields a well-defined `post_h0 = 0.0125`, `post_ha = 0.987`, and a Bayes Factor of `23.0` against $\pi$ being near 0.30.
+
+### Exercise 5
+
+Now turn to predicting how many artists $Y'$ in a new sample of `20` museum artworks will be Gen X or younger. Replace the code in that chunk so that it evaluates the exact Beta-Binomial posterior predictive probability mass function $f(y' \mid y = 14)$ across `y_new` from `0` to `20` (computing log combinations and log-gamma terms before exponentiating to avoid numerical overflow), alongside a naive `plugin_pmf` from $\text{Binomial}(20, 18 / 110)$ that ignores posterior uncertainty in $\pi$, and displays the first `10` rows (`y_new` from `0` to `9`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-5
+#| echo: false
+learnr2::question(
+  "Now turn to predicting how many artists Y' in a new sample of 20 museum artworks will be Gen X or younger. Replace the code in that chunk so that it evaluates the exact Beta-Binomial posterior predictive probability mass function f(y' | y = 14) across y_new from 0 to 20 (computing log combinations and log-gamma terms before exponentiating to avoid numerical overflow), alongside a naive plugin_pmf from Binomial(20, 18 / 110) that ignores posterior uncertainty in pi, and displays the first 10 rows (y_new from 0 to 9). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-5-answer
+#| echo: true
+tibble(y_new = 0:20) |>
+  mutate(
+    pmf = exp(
+      lchoose(20, y_new) + lgamma(110) - lgamma(18) - lgamma(92) +
+        lgamma(18 + y_new) + lgamma(112 - y_new) - lgamma(130)
+    ),
+    plugin_pmf = dbinom(y_new, size = 20, prob = 18 / 110)
+  ) |>
+  slice(1:10)
+```
+
+###
+
+Three Gen X artists is the single most likely outcome (`pmf = 0.222`), yet integrating over posterior uncertainty in $\pi$ lowers that central peak relative to the plug-in Binomial (`0.239`) and shifts weight into both tails (`0.0378` vs `0.0280` at `0`, and `0.0299` vs `0.0239` at `7`).
+
+### Exercise 6
+
+Summarize the full `0` to `20` exact posterior predictive distribution from the previous step. Replace the code in that chunk so that it checks `sum_pmf`, extracts `prob_3`, computes the posterior predictive mean `expected_y` and standard deviation `sd_y` alongside `plugin_sd`, and compares the upper-tail probability `prob_at_least_5` against `plugin_at_least_5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-6
+#| echo: false
+learnr2::question(
+  "Summarize the full 0 to 20 exact posterior predictive distribution from the previous step. Replace the code in that chunk so that it checks sum_pmf, extracts prob_3, computes the posterior predictive mean expected_y and standard deviation sd_y alongside plugin_sd, and compares the upper-tail probability prob_at_least_5 against plugin_at_least_5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-6-answer
+#| echo: true
+tibble(y_new = 0:20) |>
+  mutate(
+    pmf = exp(
+      lchoose(20, y_new) + lgamma(110) - lgamma(18) - lgamma(92) +
+        lgamma(18 + y_new) + lgamma(112 - y_new) - lgamma(130)
+    ),
+    plugin_pmf = dbinom(y_new, size = 20, prob = 18 / 110)
+  ) |>
+  summarize(
+    sum_pmf = sum(pmf),
+    prob_3 = pmf[y_new == 3],
+    expected_y = sum(y_new * pmf),
+    sd_y = sqrt(sum((y_new - expected_y)^2 * pmf)),
+    plugin_sd = sqrt(20 * (18 / 110) * (1 - 18 / 110)),
+    prob_at_least_5 = sum(pmf[y_new >= 5]),
+    plugin_at_least_5 = sum(plugin_pmf[y_new >= 5])
+  )
+```
+
+###
+
+Combining sampling variability in $Y'$ with posterior variability in $\pi$ keeps the expected count at `3.27` artists (`20 * 18 / 110`), while widening the predictive standard deviation from `1.65` to `1.79` and raising $P(Y' \ge 5 \mid y = 14)$ from `0.220` to `0.233`.
+
+### Exercise 7
+
+Extend exact conjugate estimation to count rates using `loons` from Exercises 8.21 and 8.22, which records loon sightings per 100 observation hours (`count_per_100`) across Ontario outings. Under a $\text{Gamma}(4, 2)$ prior for the 100-hour sighting rate $\lambda$ (prior mean `2` and prior SD `1`), replace the code in that chunk so that it summarizes `loons` with `n`, total sightings `sum_y`, sample mean `mean_y`, updated Gamma parameters `post_shape` and `post_rate`, `post_mean`, and the middle 95% posterior credible interval (`lower_95` and `upper_95`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-7
+#| echo: false
+learnr2::question(
+  "Extend exact conjugate estimation to count rates using loons from Exercises 8.21 and 8.22, which records loon sightings per 100 observation hours (count_per_100) across Ontario outings. Under a Gamma(4, 2) prior for the 100-hour sighting rate lambda (prior mean 2 and prior SD 1), replace the code in that chunk so that it summarizes loons with n, total sightings sum_y, sample mean mean_y, updated Gamma parameters post_shape and post_rate, post_mean, and the middle 95% posterior credible interval (lower_95 and upper_95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-7-answer
+#| echo: true
+loons |>
+  summarize(
+    n = n(),
+    sum_y = sum(count_per_100),
+    mean_y = mean(count_per_100),
+    post_shape = 4 + sum_y,
+    post_rate = 2 + n,
+    post_mean = post_shape / post_rate,
+    lower_95 = qgamma(0.025, post_shape, post_rate),
+    upper_95 = qgamma(0.975, post_shape, post_rate)
+  )
+```
+
+###
+
+Across `18` annual observation periods totaling `27` sightings per 100 hours (`mean_y = 1.50`), the $\text{Gamma}(4, 2)$ prior updates to a $\text{Gamma}(31, 20)$ posterior with `post_mean = 1.55` and a 95% credible interval of `(1.05, 2.14)` loons per 100 hours.
+
+### Exercise 8
+
+Test the birdwatcher's claim $H_a: \lambda < 1$ versus $H_0: \lambda \ge 1$ in `loons` using the $\text{Gamma}(4, 2)$ prior and $\text{Gamma}(31, 20)$ posterior. Replace the code in that chunk so that it computes `prior_prob_ha`, `prior_odds`, `post_prob_ha`, `post_odds`, and the Bayes Factor `bf_loon`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-8
+#| echo: false
+learnr2::question(
+  "Test the birdwatcher's claim H_a: lambda < 1 versus H_0: lambda >= 1 in loons using the Gamma(4, 2) prior and Gamma(31, 20) posterior. Replace the code in that chunk so that it computes prior_prob_ha, prior_odds, post_prob_ha, post_odds, and the Bayes Factor bf_loon. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-8-answer
+#| echo: true
+tibble(
+  prior_prob_ha = pgamma(1, 4, 2),
+  post_prob_ha = pgamma(1, 31, 20)
+) |>
+  mutate(
+    prior_odds = prior_prob_ha / (1 - prior_prob_ha),
+    post_odds = post_prob_ha / (1 - post_prob_ha),
+    bf_loon = post_odds / prior_odds
+  )
+```
+
+###
+
+Consistent with `1` falling outside the `(1.05, 2.14)` credible interval, the posterior probability that $\lambda < 1$ drops from `0.143` in the prior to just `0.0135` (`post_odds = 0.0137`). A Bayes Factor of `0.0819` (well below `1`) shows that the 18 years of loon counts strongly undercut the sub-1-loon hypothesis.
+
+### Exercise 9
+
+Return to the MoMA $\text{Beta}(18, 92)$ posterior model for $\pi$ and visualize both estimation and one-sided testing on a grid of $\pi$ values from `0` to `0.45`. Replace the code in that chunk so that it plots the $\text{Beta}(18, 92)$ posterior density curve, shades the area under the curve where $\pi < 0.20$ (matching Figure 8.4), and marks the middle 95% credible interval endpoints (`0.101` and `0.238`) with dashed vertical lines. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-9
+#| echo: false
+learnr2::question(
+  "Return to the MoMA Beta(18, 92) posterior model for pi and visualize both estimation and one-sided testing on a grid of pi values from 0 to 0.45. Replace the code in that chunk so that it plots the Beta(18, 92) posterior density curve, shades the area under the curve where pi < 0.20 (matching Figure 8.4), and marks the middle 95% credible interval endpoints (0.101 and 0.238) with dashed vertical lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-9-answer
+#| echo: true
+#| fig-alt: "Density curve of the Beta(18, 92) posterior distribution for pi over 0 to 0.45, peaking near 0.16 at a height above 11. Almost 85% of the area under the curve is shaded to the left of pi = 0.20, while dashed vertical lines mark the 95% credible interval from 0.101 to 0.238."
+tibble(pi = seq(0, 0.45, length.out = 500)) |>
+  mutate(density = dbeta(pi, 18, 92)) |>
+  ggplot(aes(x = pi, y = density)) +
+  geom_area(data = ~ filter(.x, pi <= 0.20), fill = "steelblue", alpha = 0.4) +
+  geom_line(linewidth = 1) +
+  geom_vline(xintercept = qbeta(c(0.025, 0.975), 18, 92), linetype = "dashed")
+```
+
+###
+
+Shading the area below `0.20` shows visually why `84.9%` of posterior plausibility supports $H_a: \pi < 0.20$, while the small unshaded slice between `0.20` and `0.238` inside the dashed 95% interval explains why $\pi \ge 0.20$ cannot yet be ruled out completely (`15.1%`).
+
+### Exercise 10
+
+Plot the exact Beta-Binomial posterior predictive distribution $f(y' \mid y = 14)$ as a bar chart across `y_new` from `0` to `20` Gen X artists in a new sample of `20` museum artworks, matching Figure 8.7 of the chapter. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-10
+#| echo: false
+learnr2::question(
+  "Plot the exact Beta-Binomial posterior predictive distribution f(y' | y = 14) as a bar chart across y_new from 0 to 20 Gen X artists in a new sample of 20 museum artworks, matching Figure 8.7 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-10-answer
+#| echo: true
+#| fig-alt: "Bar chart of the exact Beta-Binomial posterior predictive probability mass function across 0 to 20 Gen X artists out of 20 newly sampled artworks. Probabilities peak at 3 artists (0.222), exceed 0.12 across 1 to 5 artists, and taper toward zero past 10 artists."
+tibble(y_new = 0:20) |>
+  mutate(
+    pmf = exp(
+      lchoose(20, y_new) + lgamma(110) - lgamma(18) - lgamma(92) +
+        lgamma(18 + y_new) + lgamma(112 - y_new) - lgamma(130)
+    )
+  ) |>
+  ggplot(aes(x = y_new, y = pmf)) +
+  geom_col()
+```
+
+###
+
+Most of the predictive mass sits on `0` through `10` younger artists, with outcomes `11` through `20` collectively accounting for less than `0.2%` of the distribution.
+
+### Exercise 11
+
+Improve the MoMA posterior predictive chart so it highlights why accounting for parameter uncertainty matters. Restrict `y_new` to `0` through `12` and plot side-by-side bars comparing `"Exact Beta-Binomial"` against `"Plug-in Binomial (pi = 0.164)"`, formatting the y-axis as percentages, labeling every integer on the x-axis, and adding a clear title, a subtitle citing $E(Y' \mid y = 14) = 3.27$ and $P(Y' \ge 5 \mid y = 14) = 23.3\%$, axis and legend titles, a source caption naming `bayesrules::moma_sample`, and a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-11
+#| echo: false
+learnr2::question(
+  "Improve the MoMA posterior predictive chart so it highlights why accounting for parameter uncertainty matters. Restrict y_new to 0 through 12 and plot side-by-side bars comparing \"Exact Beta-Binomial\" against \"Plug-in Binomial (pi = 0.164)\", formatting the y-axis as percentages, labeling every integer on the x-axis, and adding a clear title, a subtitle citing E(Y' | y = 14) = 3.27 and P(Y' >= 5 | y = 14) = 23.3%, axis and legend titles, a source caption naming bayesrules::moma_sample, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart comparing the Exact Beta-Binomial posterior predictive distribution against a Plug-in Binomial (pi = 0.164) across 0 to 12 Gen X artists out of 20 artworks. Both peak at 3 artists (22.2% vs. 23.9%), while the Exact Beta-Binomial places higher probability in both tails at 0 to 1 artists and 6 to 10 artists."
+tibble(y_new = 0:12) |>
+  mutate(
+    `Exact Beta-Binomial` = exp(
+      lchoose(20, y_new) + lgamma(110) - lgamma(18) - lgamma(92) +
+        lgamma(18 + y_new) + lgamma(112 - y_new) - lgamma(130)
+    ),
+    `Plug-in Binomial (pi = 0.164)` = dbinom(y_new, size = 20, prob = 18 / 110)
+  ) |>
+  pivot_longer(-y_new, names_to = "model", values_to = "probability") |>
+  ggplot(aes(x = y_new, y = probability, fill = model)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.72) +
+  scale_x_continuous(breaks = 0:12) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "Predicted Gen X or Younger Artists in 20 New Museum Artworks",
+    subtitle = "Averaging over Beta(18, 92) uncertainty gives E(Y' | y = 14) = 3.27 and P(Y' >= 5 | y = 14) = 23.3%",
+    x = "Predicted Gen X or Younger Artists (out of 20)",
+    y = "Posterior Predictive Probability",
+    fill = "Predictive Model",
+    caption = "Source: Museum of Modern Art sample, bayesrules::moma_sample (n = 100, y = 14)"
+  )
+```
+
+###
+
+Fixing $\pi$ at a single point estimate overstates central outcomes (`2` to `4` artists) and understates extreme samples (`0` or `6+` artists), a gap that grows even larger when the training sample is small.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Complete exact posterior inference and prediction section
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: exact-posterior-inference-and-prediction-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Complete exact posterior inference and prediction section In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 (HEAD -> main, origin/main) Complete exact posterior inference and prediction section
+18c4d90 Initial commit
+```
+
+###
+
+Beyond simple conjugate families, exact posterior quantiles, integrals, and predictive sums quickly become intractable—making Markov chain Monte Carlo approximation the workhorse of applied Bayesian analysis.
+
+## MCMC Posterior Inference and Prediction
+
+Once Markov chain diagnostics confirm that parallel chains have mixed and stabilized, empirical summaries of the combined posterior draws directly approximate posterior means, modes, credible intervals, hypothesis probabilities, and posterior predictive distributions. This section builds a 4-chain Metropolis-Hastings workflow for `moma_sample` and `pulse_of_the_nation`, fits precompiled Stan generalized linear models with **rstanarm** on `moma_sample` and `loons`, and visualizes MCMC diagnostics and predictions.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that simulates 4 parallel Metropolis-Hastings Markov chains of `4,000` iterations each (discarding the first `2,000` iterations of each chain as burn-in, leaving `8,000` post-warmup draws) for the MoMA $\text{Beta}(4, 6)$ prior and $\text{Binomial}(100, \pi)$ likelihood ($Y = 14$) from starting values `0.08`, `0.14`, `0.20`, and `0.28` using uniform proposals of half-width `0.08` clipped to `(0.001, 0.999)` with random seed `84735`. Store the post-warmup draws as a 3D draws array for `pi` and summarize `mean`, `median`, `sd`, the `2.5%` and `97.5%` quantiles, `rhat`, `ess_bulk`, and `ess_tail`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that simulates 4 parallel Metropolis-Hastings Markov chains of 4,000 iterations each (discarding the first 2,000 iterations of each chain as burn-in, leaving 8,000 post-warmup draws) for the MoMA Beta(4, 6) prior and Binomial(100, pi) likelihood (Y = 14) from starting values 0.08, 0.14, 0.20, and 0.28 using uniform proposals of half-width 0.08 clipped to (0.001, 0.999) with random seed 84735. Store the post-warmup draws as a 3D draws array for pi and summarize mean, median, sd, the 2.5% and 97.5% quantiles, rhat, ess_bulk, and ess_tail. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-1-answer
+#| echo: true
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+chains_mat <- sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s))
+art_draws <- as_draws_array(
+  array(chains_mat, dim = c(2000, 4, 1), dimnames = list(NULL, paste0("chain:", 1:4), "pi"))
+)
+
+summarise_draws(
+  art_draws,
+  mean, median, sd,
+  ~quantile(.x, probs = c(0.025, 0.975)),
+  rhat, ess_bulk, ess_tail
+)
+```
+
+###
+
+An `rhat` of `1.00` alongside bulk and tail effective sample sizes of `1,671` and `1,870` across the `8,000` retained draws (`neff_ratio` around `0.21` to `0.23`) confirms that all four chains converged to the same stationary target distribution.
+
+### Exercise 2
+
+Reproduce Table 8.1 by comparing those `8,000` combined Markov chain draws directly against the exact $\text{Beta}(18, 92)$ posterior formulas. Replace the code in that chunk so that it converts the 4-chain draws of `pi` into a tibble (with random seed `84735` as before) and outputs a two-row comparison table (`method` equal to `"Exact Beta(18, 92)"` and `"MCMC Approximation"`) with columns `mean`, `median`, `mode`, `lower_95`, and `upper_95`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-2
+#| echo: false
+learnr2::question(
+  "Reproduce Table 8.1 by comparing those 8,000 combined Markov chain draws directly against the exact Beta(18, 92) posterior formulas. Replace the code in that chunk so that it converts the 4-chain draws of pi into a tibble (with random seed 84735 as before) and outputs a two-row comparison table (method equal to \"Exact Beta(18, 92)\" and \"MCMC Approximation\") with columns mean, median, mode, lower_95, and upper_95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-2-answer
+#| echo: true
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+art_df <- tibble(
+  pi = as.vector(sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s)))
+)
+
+bind_rows(
+  tibble(
+    method = "Exact Beta(18, 92)",
+    mean = 18 / 110,
+    median = qbeta(0.50, 18, 92),
+    mode = 17 / 108,
+    lower_95 = qbeta(0.025, 18, 92),
+    upper_95 = qbeta(0.975, 18, 92)
+  ),
+  art_df |>
+    summarize(
+      method = "MCMC Approximation",
+      mean = mean(pi),
+      median = median(pi),
+      mode = sample_mode(pi),
+      lower_95 = quantile(pi, 0.025),
+      upper_95 = quantile(pi, 0.975)
+    )
+)
+```
+
+###
+
+Every MCMC summary matches the exact $\text{Beta}(18, 92)$ posterior to within a few thousandths (`mean = 0.164` vs `0.164`, `median = 0.163` vs `0.162`, and 95% CI `(0.101, 0.241)` vs `(0.101, 0.238)`), including the posterior median that has no closed-form algebraic expression for general Beta parameters.
+
+### Exercise 3
+
+Approximate the one-sided test $H_a: \pi < 0.20$ from the `8,000` Markov chain draws (with random seed `84735`). Replace the code in that chunk so that it creates a logical indicator `below_20` for $\pi < 0.20$ and tabulates counts and proportions across the draws, matching Section 8.4.2. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-3
+#| echo: false
+learnr2::question(
+  "Approximate the one-sided test H_a: pi < 0.20 from the 8,000 Markov chain draws (with random seed 84735). Replace the code in that chunk so that it creates a logical indicator below_20 for pi < 0.20 and tabulates counts and proportions across the draws, matching Section 8.4.2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-3-answer
+#| echo: true
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+tibble(
+  pi = as.vector(sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s)))
+) |>
+  mutate(below_20 = pi < 0.20) |>
+  tabyl(below_20)
+```
+
+###
+
+Out of `8,000` post-warmup draws, `6,731` (`84.1%`) fall below `0.20` and `1,269` (`15.9%`) sit at or above `0.20`, closely tracking the exact `84.9%` posterior probability without requiring calculus.
+
+### Exercise 4
+
+Simulate the MCMC posterior predictive distribution for `20` newly sampled museum artworks as in Section 8.4.3. After generating the `8,000` Markov chain draws with random seed `84735`, set random seed `1`, draw one $\text{Binomial}(20, \pi^{(i)})$ count `y_predict` per chain draw $\pi^{(i)}$, and summarize `mean_y`, `sd_y`, the middle 80% prediction interval (`lower_80` and `upper_80`), `prob_3`, and `prob_ge_5`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-4
+#| echo: false
+learnr2::question(
+  "Simulate the MCMC posterior predictive distribution for 20 newly sampled museum artworks as in Section 8.4.3. After generating the 8,000 Markov chain draws with random seed 84735, set random seed 1, draw one Binomial(20, pi) count y_predict per chain draw pi, and summarize mean_y, sd_y, the middle 80% prediction interval (lower_80 and upper_80), prob_3, and prob_ge_5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-4-answer
+#| echo: true
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+art_df <- tibble(
+  pi = as.vector(sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s)))
+)
+
+set.seed(1)
+art_df |>
+  mutate(y_predict = rbinom(n(), size = 20, prob = pi)) |>
+  summarize(
+    mean_y = mean(y_predict),
+    sd_y = sd(y_predict),
+    lower_80 = quantile(y_predict, 0.10),
+    upper_80 = quantile(y_predict, 0.90),
+    prob_3 = mean(y_predict == 3),
+    prob_ge_5 = mean(y_predict >= 5)
+  )
+```
+
+###
+
+Drawing one random Binomial count per posterior value $\pi^{(i)}$ automatically propagates both parameter uncertainty and sampling variability, yielding `mean_y = 3.30`, `sd_y = 1.82`, an 80% prediction interval of `1` to `6` Gen X artists, and `prob_ge_5 = 0.243` (close to the exact `0.233`).
+
+### Exercise 5
+
+In practice, Chapters 9 through 19 fit Bayesian models via Hamiltonian Monte Carlo in Stan using **rstanarm**. Replace the code in that chunk so that it fits an intercept-only Bayesian binomial regression of `genx` in `moma_sample` with `2` chains, `1,000` iterations, `refresh = 0`, random seed `84735`, and an unscaled normal prior on the log-odds intercept with mean $\log(0.4 / 0.6)$ and SD `0.65`, then tidies the model with a 95% credible interval and adds inverse-logit probability columns `pi_est`, `pi_low`, and `pi_high`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-5
+#| echo: false
+learnr2::question(
+  "In practice, Chapters 9 through 19 fit Bayesian models via Hamiltonian Monte Carlo in Stan using rstanarm. Replace the code in that chunk so that it fits an intercept-only Bayesian binomial regression of genx in moma_sample with 2 chains, 1,000 iterations, refresh = 0, random seed 84735, and an unscaled normal prior on the log-odds intercept with mean log(0.4 / 0.6) and SD 0.65, then tidies the model with a 95% credible interval and adds inverse-logit probability columns pi_est, pi_low, and pi_high. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-5-answer
+#| echo: true
+fit_moma <- stan_glm(
+  genx ~ 1,
+  data = moma_sample,
+  family = binomial,
+  prior_intercept = normal(qlogis(0.4), 0.65, autoscale = FALSE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+tidy(fit_moma, conf.int = TRUE, conf.level = 0.95) |>
+  mutate(
+    pi_est = plogis(estimate),
+    pi_low = plogis(conf.low),
+    pi_high = plogis(conf.high)
+  )
+```
+
+###
+
+On the log-odds scale the posterior median intercept is `-1.59` (`95% CI: -2.12` to `-1.12`), which maps via the inverse-logit link to a median museum Gen X share of `0.169` and a 95% credible interval of `(0.107, 0.246)`.
+
+### Exercise 6
+
+Apply MCMC estimation and hypothesis testing to Exercises 8.14 through 8.17 on `pulse_of_the_nation`, estimating the proportion $\pi$ of U.S. adults whose `climate_change` view is `"Not Real At All"` under a $\text{Beta}(1, 2)$ prior. Replace the code in that chunk so that it runs 4 Metropolis-Hastings chains of `4,000` iterations (`2,000` burn-in, starting at `0.10`, `0.14`, `0.16`, and `0.20`, uniform proposal half-width `0.03`, random seed `84735`) and reports `y_clim`, `n_clim`, exact $\text{Beta}(1 + y, 2 + n - y)$ 95% bounds (`exact_low`, `exact_high`), MCMC 95% bounds (`mcmc_low`, `mcmc_high`), and `mcmc_prob_gt_10` testing $H_a: \pi > 0.10$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-6
+#| echo: false
+learnr2::question(
+  "Apply MCMC estimation and hypothesis testing to Exercises 8.14 through 8.17 on pulse_of_the_nation, estimating the proportion pi of U.S. adults whose climate_change view is \"Not Real At All\" under a Beta(1, 2) prior. Replace the code in that chunk so that it runs 4 Metropolis-Hastings chains of 4,000 iterations (2,000 burn-in, starting at 0.10, 0.14, 0.16, and 0.20, uniform proposal half-width 0.03, random seed 84735) and reports y_clim, n_clim, exact Beta(1 + y, 2 + n - y) 95% bounds (exact_low, exact_high), MCMC 95% bounds (mcmc_low, mcmc_high), and mcmc_prob_gt_10 testing H_a: pi > 0.10. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-6-answer
+#| echo: true
+y_clim <- sum(pulse_of_the_nation$climate_change == "Not Real At All")
+n_clim <- nrow(pulse_of_the_nation)
+
+run_clim_mh <- function(n_iter = 4000, start = 0.15) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.03), min(0.999, cur + 0.03))
+    log_acc <- dbeta(prop, 1, 2, log = TRUE) + dbinom(y_clim, n_clim, prop, log = TRUE) -
+      dbeta(cur, 1, 2, log = TRUE) - dbinom(y_clim, n_clim, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+clim_draws <- as.vector(sapply(c(0.10, 0.14, 0.16, 0.20), function(s) run_clim_mh(4000, s)))
+
+tibble(
+  y_clim = y_clim,
+  n_clim = n_clim,
+  exact_low = qbeta(0.025, 1 + y_clim, 2 + n_clim - y_clim),
+  exact_high = qbeta(0.975, 1 + y_clim, 2 + n_clim - y_clim),
+  mcmc_low = quantile(clim_draws, 0.025),
+  mcmc_high = quantile(clim_draws, 0.975),
+  mcmc_prob_gt_10 = mean(clim_draws > 0.10)
+)
+```
+
+###
+
+With `150` of `1,000` surveyed U.S. adults (`15.0%`) responding `"Not Real At All"`, the MCMC 95% credible interval `(0.129, 0.173)` matches the exact $\text{Beta}(151, 852)$ interval to three decimal places, and `100%` of the `8,000` posterior draws exceed `0.10`.
+
+### Exercise 7
+
+Tackle Exercises 8.23 and 8.24 by fitting an intercept-only Bayesian Poisson model to `count_per_100` in `loons` using **rstanarm** (`chains = 2`, `iter = 1000`, `refresh = 0`, random seed `84735`, and an unscaled normal prior on $\log(\lambda)$ with mean $\log(2)$ and SD `0.5`). Extract the posterior draws, exponentiate `(Intercept)` to obtain `lambda`, simulate one next-outing count `y_next` per draw from $\text{Poisson}(\lambda)$ with random seed `84735`, and summarize `mean_lambda`, `low_95`, `high_95`, `prob_lt_1`, `prob_next_0` (the chance of spotting `0` loons next period), and `mean_next`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-7
+#| echo: false
+learnr2::question(
+  "Tackle Exercises 8.23 and 8.24 by fitting an intercept-only Bayesian Poisson model to count_per_100 in loons using rstanarm (chains = 2, iter = 1000, refresh = 0, random seed 84735, and an unscaled normal prior on log(lambda) with mean log(2) and SD 0.5). Extract the posterior draws, exponentiate (Intercept) to obtain lambda, simulate one next-outing count y_next per draw from Poisson(lambda) with random seed 84735, and summarize mean_lambda, low_95, high_95, prob_lt_1, prob_next_0 (the chance of spotting 0 loons next period), and mean_next. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-7-answer
+#| echo: true
+fit_loons <- stan_glm(
+  count_per_100 ~ 1,
+  data = loons,
+  family = poisson,
+  prior_intercept = normal(log(2), 0.5, autoscale = FALSE),
+  chains = 2,
+  iter = 1000,
+  refresh = 0,
+  seed = 84735
+)
+
+set.seed(84735)
+as_tibble(fit_loons) |>
+  mutate(
+    lambda = exp(`(Intercept)`),
+    y_next = rpois(n(), lambda = lambda)
+  ) |>
+  summarize(
+    mean_lambda = mean(lambda),
+    low_95 = quantile(lambda, 0.025),
+    high_95 = quantile(lambda, 0.975),
+    prob_lt_1 = mean(lambda < 1),
+    prob_next_0 = mean(y_next == 0),
+    mean_next = mean(y_next)
+  )
+```
+
+###
+
+Even though the posterior rate is `mean_lambda = 1.58` loons per 100 hours (`95% CI: 1.12` to `2.14`, with only a `0.8%` chance that $\lambda < 1$), Poisson sampling variability still leaves a `23.2%` posterior predictive chance (`prob_next_0 = 0.232`) that a birdwatcher observes zero loons in the next 100-hour outing.
+
+### Exercise 8
+
+Return to the 4-chain Metropolis-Hastings simulation of `pi` on `moma_sample` (random seed `84735`) and plot overlaid density curves across all four chains using **bayesplot** to check visual chain agreement, matching the middle panel of Figure 8.8. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-8
+#| echo: false
+learnr2::question(
+  "Return to the 4-chain Metropolis-Hastings simulation of pi on moma_sample (random seed 84735) and plot overlaid density curves across all four chains using bayesplot to check visual chain agreement, matching the middle panel of Figure 8.8. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-8-answer
+#| echo: true
+#| fig-alt: "Four overlaid Markov chain density curves for pi spanning roughly 0.05 to 0.32. All four chains peak tightly around 0.16 and overlap closely throughout the center and tails, indicating strong between-chain convergence."
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+chains_mat <- sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s))
+art_draws <- as_draws_array(
+  array(chains_mat, dim = c(2000, 4, 1), dimnames = list(NULL, paste0("chain:", 1:4), "pi"))
+)
+
+mcmc_dens_overlay(art_draws, pars = "pi")
+```
+
+###
+
+Despite starting at widely dispersed initial values (`0.08` to `0.28`), all four post-warmup chains trace nearly indistinguishable unimodal density curves centered near `0.16`.
+
+### Exercise 9
+
+Plot the combined MCMC posterior density of `pi` with a shaded middle 95% credible region and vertical median line using **bayesplot**, matching Figure 8.10 of the chapter. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-9
+#| echo: false
+learnr2::question(
+  "Plot the combined MCMC posterior density of pi with a shaded middle 95% credible region and vertical median line using bayesplot, matching Figure 8.10 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-9-answer
+#| echo: true
+#| fig-alt: "Posterior area density plot of pi from 8,000 Markov chain draws. A vertical line marks the posterior median at 0.163, and a shaded interior band spans the middle 95% credible interval from 0.101 to 0.241."
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+chains_mat <- sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s))
+art_draws <- as_draws_array(
+  array(chains_mat, dim = c(2000, 4, 1), dimnames = list(NULL, paste0("chain:", 1:4), "pi"))
+)
+
+mcmc_areas(art_draws, pars = "pi", prob = 0.95)
+```
+
+###
+
+The shaded region spans `(0.101, 0.241)` around the median line at `0.163`, providing an immediate visual summary of both central tendency and posterior uncertainty directly from the simulated draws.
+
+### Exercise 10
+
+Create a polished bar chart of the `8,000` MCMC posterior predictive draws `y_predict` (chain seed `84735`, predictive seed `1`) for the number of Gen X or younger artists in `20` newly sampled museum artworks. Plot relative frequencies on the y-axis formatted as percentages, color bars by whether `y_predict` falls inside the middle 80% prediction interval (`1` to `6` artists) versus outside it, label every observed integer on the x-axis, and add a title, a subtitle citing the predictive mean (`3.30`) and 80% prediction interval (`1` to `6` artists), axis and legend labels, a source caption naming `bayesrules::moma_sample`, and a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-10
+#| echo: false
+learnr2::question(
+  "Create a polished bar chart of the 8,000 MCMC posterior predictive draws y_predict (chain seed 84735, predictive seed 1) for the number of Gen X or younger artists in 20 newly sampled museum artworks. Plot relative frequencies on the y-axis formatted as percentages, color bars by whether y_predict falls inside the middle 80% prediction interval (1 to 6 artists) versus outside it, label every observed integer on the x-axis, and add a title, a subtitle citing the predictive mean (3.30) and 80% prediction interval (1 to 6 artists), axis and legend labels, a source caption naming bayesrules::moma_sample, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-10-answer
+#| echo: true
+#| fig-alt: "Bar chart of 8,000 MCMC posterior predictive simulations for the number of Gen X or younger artists among 20 newly sampled artworks, spanning 0 to 12. Bars from 1 to 6 artists are highlighted as the middle 80% prediction interval, peaking at 3 artists (21.7% of draws) with an overall predictive mean of 3.30."
+run_moma_mh <- function(n_iter = 4000, start = 0.20) {
+  draws <- numeric(n_iter)
+  cur <- start
+  for (i in seq_len(n_iter)) {
+    prop <- runif(1, max(0.001, cur - 0.08), min(0.999, cur + 0.08))
+    log_acc <- dbeta(prop, 4, 6, log = TRUE) + dbinom(14, 100, prop, log = TRUE) -
+      dbeta(cur, 4, 6, log = TRUE) - dbinom(14, 100, cur, log = TRUE)
+    if (log(runif(1)) < log_acc) cur <- prop
+    draws[i] <- cur
+  }
+  draws[(n_iter / 2 + 1):n_iter]
+}
+
+set.seed(84735)
+art_df <- tibble(
+  pi = as.vector(sapply(c(0.08, 0.14, 0.20, 0.28), function(s) run_moma_mh(4000, s)))
+)
+
+set.seed(1)
+art_df |>
+  mutate(y_predict = rbinom(n(), size = 20, prob = pi)) |>
+  count(y_predict) |>
+  mutate(
+    prop = n / sum(n),
+    interval_group = if_else(
+      between(y_predict, 1, 6),
+      "Middle 80% Interval (1 to 6)",
+      "Outer Tails (0 or 7+)"
+    )
+  ) |>
+  ggplot(aes(x = y_predict, y = prop, fill = interval_group)) +
+  geom_col(width = 0.75) +
+  scale_x_continuous(breaks = 0:13) +
+  scale_y_continuous(labels = label_percent(accuracy = 1)) +
+  theme_minimal() +
+  labs(
+    title = "MCMC Posterior Predictive Distribution for 20 New Museum Artworks",
+    subtitle = "8,000 simulated draws average 3.30 Gen X artists, with 80% of predictions between 1 and 6",
+    x = "Predicted Gen X or Younger Artists (out of 20)",
+    y = "Share of MCMC Predictive Draws",
+    fill = "Prediction Region",
+    caption = "Source: 4-chain Metropolis-Hastings MCMC on bayesrules::moma_sample (Beta(4, 6) prior)"
+  )
+```
+
+###
+
+Highlighting `1` through `6` artists shows how MCMC simulation reproduces the exact Figure 8.7 distribution (`21.7%` vs `22.2%` at `3` artists) using only random number generation—an approach that scales seamlessly to hierarchical and regression models where exact predictive formulas do not exist.
+
+### Exercise 11
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Complete MCMC posterior analysis and prediction section
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: mcmc-posterior-inference-and-prediction-11
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Complete MCMC posterior analysis and prediction section In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+9f3b81d (HEAD -> main, origin/main) Complete MCMC posterior analysis and prediction section
+a4c91e2 Complete exact posterior inference and prediction section
+18c4d90 Initial commit
+```
+
+###
+
+Checking both convergence diagnostics and posterior predictive distributions before reporting parameter intervals forms the foundation for every regression and hierarchical modeling workflow in the remainder of *Bayes Rules!*.
+
+## Summary
+
+This tutorial covered [Chapter 8: Posterior Inference and Prediction](https://www.bayesrulesbook.com/chapter-8.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to summarize posterior central tendency and uncertainty with credible intervals, test one-sided and buffered two-sided claims using posterior probabilities and Bayes Factors, contrast Bayesian posterior probabilities with frequentist p-values, and construct exact and MCMC posterior predictive models that propagate both parameter uncertainty and sampling variability.
+
+For a foundational statistical treatment of evidence ratios and model comparison, read Robert E. Kass and Adrian E. Raftery's 1995 *Journal of the American Statistical Association* review "[Bayes Factors](https://doi.org/10.1080/01621459.1995.10476572)". To explore the full curatorial records behind `moma_sample` and extend your visual MCMC diagnostics, visit the [Museum of Modern Art Collection Dataset](https://github.com/MuseumofModernArt/collection) and the [bayesplot package documentation](https://mc-stan.org/bayesplot/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/posterior-inference/blob/main/analysis.qmd`.
+
+###
+
+Unlike a frequentist confidence interval or p-value—which quantifies how hypothetical repeated samples behave under a fixed parameter—a Bayesian credible interval or posterior probability directly quantifies plausible parameter values given the data you actually observed.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/posterior-inference/`.
+
+###
+
+Starting in Chapter 9, posterior predictive simulation becomes not only a forecasting tool for future observations $Y'$, but also the primary diagnostic check for evaluating whether a regression model fits the observed data.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "posterior-inference")
+```

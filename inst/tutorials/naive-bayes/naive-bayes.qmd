@@ -1,0 +1,1110 @@
+---
+title: "Naive Bayes Classification"
+subtitle: "Multi-class Bayesian classification using categorical proportions, conditional Normal densities, conditional independence, and cross-validated confusion matrices."
+format: live-html
+engine: knitr
+toc: true
+toc-depth: 2
+learnr2:
+  ordering: 14
+---
+
+{{< include _extensions/r-wasm/live/_knitr.qmd >}}
+
+```{r}
+#| label: setup
+#| include: false
+knitr::opts_chunk$set(out.width = "90%")
+library(tidyverse)
+library(bayesrules)
+library(e1071)
+library(janitor)
+library(rstanarm)
+library(broom.mixed)
+library(scales)
+```
+
+## Student Information
+
+```{r}
+#| label: student-information-1
+#| echo: false
+learnr2::student_info()
+```
+
+## Introduction
+
+This tutorial covers [Chapter 14: Naive Bayes Classification](https://www.bayesrulesbook.com/chapter-14.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to classify categorical outcomes with two or more classes via Bayes' Rule, combine categorical proportions and conditionally Normal density likelihoods under conditional independence, evaluate classifiers with 10-fold cross-validated confusion matrices, and compare naive Bayes against Bayesian logistic regression.
+
+### Exercise 1
+
+You should be doing this tutorial in a repo named `naive-bayes`. If you are not, create one and then connect to it.
+
+Create a new file, `analysis.qmd`, with the title `"Naive Bayes Classification"` and your name as the author. In a bash Terminal, render it:
+
+```bash
+quarto render analysis.qmd
+```
+
+Open `analysis.html` with Live Server (right-click it in the Explorer → **Open with Live Server**) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to "Render" when we want you to take these steps.
+
+Create a `.gitignore` with `analysis_files` followed by a blank line. Commit and push. Use AI however you like.
+
+If `show_file()` fails, it is probably because you have not yet loaded `library(learnr2)` in the R Terminal.
+
+In the R Terminal, run `show_file(".gitignore")`. CP/CR.
+
+```{r}
+#| label: introduction-1
+#| echo: false
+learnr2::question(
+  "You should be doing this tutorial in a repo named naive-bayes. If you are not, create one and then connect to it. Create a new file, analysis.qmd, with the title \"Naive Bayes Classification\" and your name as the author. In a bash Terminal, render it: quarto render analysis.qmd Open analysis.html with Live Server (right-click it in the Explorer → Open with Live Server) and keep the tab open. It refreshes on every render. Going forward, we will just tell you to \"Render\" when we want you to take these steps. Create a .gitignore with analysis_files followed by a blank line. Commit and push. Use AI however you like. If show_file() fails, it is probably because you have not yet loaded library(learnr2) in the R Terminal. In the R Terminal, run show_file(\".gitignore\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+analysis_files
+```
+
+###
+
+Normal regression requires a numerical response, and standard Bernoulli logistic regression handles only two outcome categories. When a categorical outcome $Y$ has three or more classes—such as Antarctic penguin `species` (`Adelie`, `Chinstrap`, or `Gentoo`)—*naive Bayes classification* applies Bayes' Rule directly to compute posterior class probabilities without Markov chain Monte Carlo simulation.
+
+### Exercise 2
+
+Add a chunk to `analysis.qmd` that loads **[tidyverse](https://www.tidyverse.org/)**, **[bayesrules](https://cran.r-project.org/package=bayesrules)**, **[e1071](https://cran.r-project.org/package=e1071)**, **[janitor](https://sfirke.github.io/janitor/)**, **[rstanarm](https://mc-stan.org/rstanarm/)**, **[broom.mixed](https://cran.r-project.org/package=broom.mixed)**, and **[scales](https://scales.r-lib.org/)**, with `#| message: false` so startup messages stay out of the rendered page. Add `execute: echo: false` to the YAML header. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: introduction-2
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that loads tidyverse, bayesrules, e1071, janitor, rstanarm, broom.mixed, and scales, with #| message: false so startup messages stay out of the rendered page. Add execute: echo: false to the YAML header. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+#| message: false
+library(tidyverse)
+library(bayesrules)
+library(e1071)
+library(janitor)
+library(rstanarm)
+library(broom.mixed)
+library(scales)
+```
+
+###
+
+**bayesrules** supplies `penguins_bayes` (344 Palmer Archipelago penguins) and `fake_news` (150 online news articles), while **e1071** fits closed-form naive Bayes models and **janitor** formats contingency tables and confusion matrices.
+
+## Classifying one penguin from scratch
+
+Suppose an Antarctic field researcher encounters a penguin weighing under 4,200 g (`above_average_weight` equal to `"0"`) with a 50 mm bill (`bill_length_mm = 50`) and a 195 mm flipper (`flipper_length_mm = 195`). This section builds posterior probabilities $f(y \mid x_1, \dots, x_p) = f(y) L(y \mid x_1, \dots, x_p) / \sum_{y'} f(y') L(y' \mid x_1, \dots, x_p)$ step by step from `penguins_bayes`.
+
+### Exercise 1
+
+Add a chunk to `analysis.qmd` that tabulates the count `n` and proportion `percent` of each `species` across all 344 penguins in `penguins_bayes` to establish the prior distribution $f(y)$. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-1
+#| echo: false
+learnr2::question(
+  "Add a chunk to analysis.qmd that tabulates the count n and proportion percent of each species across all 344 penguins in penguins_bayes to establish the prior distribution f(y). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-1-answer
+#| echo: true
+penguins_bayes |>
+  tabyl(species)
+```
+
+###
+
+Treating the sample breakdown as representative of the wild population gives prior probabilities of `0.442` for `Adelie` (`152 / 344`), `0.360` for `Gentoo` (`124 / 344`), and just `0.198` for `Chinstrap` (`68 / 344`), so convincing feature evidence is required before classifying a new bird as the rarest species.
+
+### Exercise 2
+
+Begin with the binary weight indicator `above_average_weight` (`"1"` above 4,200 g, `"0"` below 4,200 g). Replace the code in that chunk so that it drops missing values of `above_average_weight` in `penguins_bayes` and plots a 100% stacked bar chart of `species` on the x-axis filled by `above_average_weight`, matching Figure 14.1 of the chapter. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-2
+#| echo: false
+learnr2::question(
+  "Begin with the binary weight indicator above_average_weight (\"1\" above 4,200 g, \"0\" below 4,200 g). Replace the code in that chunk so that it drops missing values of above_average_weight in penguins_bayes and plots a 100% stacked bar chart of species on the x-axis filled by above_average_weight, matching Figure 14.1 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-2-answer
+#| echo: true
+#| fig-alt: "Proportional stacked bar chart showing the share of penguins below (0) and above (1) the 4,200 g average weight across Adelie, Chinstrap, and Gentoo species. Nearly 90% of Chinstrap and 83% of Adelie penguins weigh below average, whereas 95% of Gentoo penguins weigh above average."
+penguins_bayes |>
+  drop_na(above_average_weight) |>
+  ggplot(aes(x = species, fill = above_average_weight)) +
+  geom_bar(position = "fill")
+```
+
+###
+
+Below-average weight is slightly more common within `Chinstrap` (`89.7%`) than within `Adelie` (`83.4%`) and rare within `Gentoo` (`4.88%`), illustrating the likelihood $L(y \mid x_1 = 0)$ before prior species abundance is factored in.
+
+### Exercise 3
+
+Replace the code in that chunk so that it drops missing values of `above_average_weight` in `penguins_bayes` and builds a two-way frequency table of `species` by `above_average_weight` with both row and column totals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-3
+#| echo: false
+learnr2::question(
+  "Replace the code in that chunk so that it drops missing values of above_average_weight in penguins_bayes and builds a two-way frequency table of species by above_average_weight with both row and column totals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-3-answer
+#| echo: true
+penguins_bayes |>
+  drop_na(above_average_weight) |>
+  tabyl(species, above_average_weight) |>
+  adorn_totals(c("row", "col"))
+```
+
+###
+
+Among the `342` penguins with recorded weight status, `193` weigh below 4,200 g: `126` `Adelie`, `61` `Chinstrap`, and `6` `Gentoo`, which already reveals that `126 / 193 = 0.653` of below-average birds are `Adelie`.
+
+### Exercise 4
+
+Confirm that two-way table calculation formally via Bayes' Rule. Replace the code in that chunk so that, across the `342` non-missing rows of `above_average_weight`, it computes for each `species` the group count `n_species`, below-average count `n_below`, `prior`, `likelihood` of `above_average_weight == "0"`, unnormalized product `unnorm = prior * likelihood`, and normalized `posterior`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-4
+#| echo: false
+learnr2::question(
+  "Confirm that two-way table calculation formally via Bayes' Rule. Replace the code in that chunk so that, across the 342 non-missing rows of above_average_weight, it computes for each species the group count n_species, below-average count n_below, prior, likelihood of above_average_weight == \"0\", unnormalized product unnorm = prior * likelihood, and normalized posterior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-4-answer
+#| echo: true
+penguins_bayes |>
+  drop_na(above_average_weight) |>
+  summarize(
+    n_species = n(),
+    n_below = sum(above_average_weight == "0"),
+    .by = species
+  ) |>
+  arrange(species) |>
+  mutate(
+    prior = n_species / sum(n_species),
+    likelihood = n_below / n_species,
+    unnorm = prior * likelihood,
+    posterior = unnorm / sum(unnorm)
+  )
+```
+
+###
+
+Although `Chinstrap` has the highest below-average weight likelihood (`0.897` vs `0.834` for `Adelie`), `Adelie`'s more-than-double prior (`0.442` vs `0.199`) yields a `0.653` posterior probability for `Adelie` compared with `0.316` for `Chinstrap` and `0.0311` for `Gentoo`.
+
+### Exercise 5
+
+Now consider classifying the penguin from its `50` mm bill length (`bill_length_mm`) instead of weight. Replace the code in that chunk so that it drops missing `bill_length_mm` values in `penguins_bayes` and plots overlapping kernel density curves of `bill_length_mm` filled by `species` (alpha `0.7`) with a dashed vertical line at `50` mm, matching Figure 14.2. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-5
+#| echo: false
+learnr2::question(
+  "Now consider classifying the penguin from its 50 mm bill length (bill_length_mm) instead of weight. Replace the code in that chunk so that it drops missing bill_length_mm values in penguins_bayes and plots overlapping kernel density curves of bill_length_mm filled by species (alpha 0.7) with a dashed vertical line at 50 mm, matching Figure 14.2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-5-answer
+#| echo: true
+#| fig-alt: "Overlapping kernel density curves of bill_length_mm in millimeters filled by penguin species with a dashed vertical line at 50 mm. Adelie bills cluster tightly around 39 mm far below the 50 mm line, while Gentoo (mean 47.5 mm) and Chinstrap (mean 48.8 mm) overlap heavily near 50 mm."
+penguins_bayes |>
+  drop_na(bill_length_mm) |>
+  ggplot(aes(x = bill_length_mm, fill = species)) +
+  geom_density(alpha = 0.7) +
+  geom_vline(xintercept = 50, linetype = "dashed")
+```
+
+###
+
+A `50` mm bill practically rules out `Adelie` (centered near `38.8` mm) and sits slightly closer to the `Chinstrap` center (`48.8` mm) than the `Gentoo` center (`47.5` mm), while each within-species distribution looks roughly bell-shaped.
+
+### Exercise 6
+
+For quantitative predictors, naive Bayes assumes conditional Normality within each class, $X_2 \mid (Y = y) \sim N(\mu_y, \sigma_y^2)$, tuned to each group's sample mean and standard deviation. Replace the code in that chunk so that it computes total species count `n_total`, `bill_mean`, and `bill_sd` of `bill_length_mm` (ignoring missing values) for each `species` in `penguins_bayes`, then adds `prior`, the Normal density height `lik_bill_50` at `50` mm, and Bayes' Rule `posterior_bill`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-6
+#| echo: false
+learnr2::question(
+  "For quantitative predictors, naive Bayes assumes conditional Normality within each class, X_2 | (Y = y) ~ N(mu_y, sigma_y^2), tuned to each group's sample mean and standard deviation. Replace the code in that chunk so that it computes total species count n_total, bill_mean, and bill_sd of bill_length_mm (ignoring missing values) for each species in penguins_bayes, then adds prior, the Normal density height lik_bill_50 at 50 mm, and Bayes' Rule posterior_bill. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-6-answer
+#| echo: true
+penguins_bayes |>
+  summarize(
+    n_total = n(),
+    bill_mean = mean(bill_length_mm, na.rm = TRUE),
+    bill_sd = sd(bill_length_mm, na.rm = TRUE),
+    .by = species
+  ) |>
+  arrange(species) |>
+  mutate(
+    prior = n_total / sum(n_total),
+    lik_bill_50 = dnorm(50, mean = bill_mean, sd = bill_sd),
+    posterior_bill = (prior * lik_bill_50) / sum(prior * lik_bill_50)
+  )
+```
+
+###
+
+At `50` mm, the Normal density height is `0.112` for `Chinstrap`, `0.0933` for `Gentoo`, and `0.0000214` for `Adelie`, yet `Gentoo`'s larger prior (`0.360` vs `0.198`) tips the single-predictor posterior to `0.602` for `Gentoo` versus `0.398` for `Chinstrap`—disagreeing with our weight-based `Adelie` classification!
+
+### Exercise 7
+
+Visualize those three tuned Normal likelihood curves directly. Replace the code in that chunk so that it plots the three Normal probability density curves over bill lengths from `30` to `60` mm—`Adelie` (`mean = 38.8`, `sd = 2.66`), `Chinstrap` (`mean = 48.8`, `sd = 3.34`), and `Gentoo` (`mean = 47.5`, `sd = 3.08`)—colored by species alongside a dashed vertical line at `50` mm, matching Figure 14.3. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-7
+#| echo: false
+learnr2::question(
+  "Visualize those three tuned Normal likelihood curves directly. Replace the code in that chunk so that it plots the three Normal probability density curves over bill lengths from 30 to 60 mm—Adelie (mean = 38.8, sd = 2.66), Chinstrap (mean = 48.8, sd = 3.34), and Gentoo (mean = 47.5, sd = 3.08)—colored by species alongside a dashed vertical line at 50 mm, matching Figure 14.3. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-7-answer
+#| echo: true
+#| fig-alt: "Three bell-shaped Normal density curves over bill lengths from 30 to 60 mm for Adelie (peaking near 38.8 mm), Gentoo (peaking near 47.5 mm), and Chinstrap (peaking near 48.8 mm), crossed by a dashed vertical line at 50 mm. At x = 50 mm, the Chinstrap curve sits slightly higher (0.112) than Gentoo (0.093) while Adelie is essentially zero."
+tibble(bill_length_mm = c(30, 60)) |>
+  ggplot(aes(x = bill_length_mm)) +
+  stat_function(fun = dnorm, args = list(mean = 38.8, sd = 2.66), aes(color = "Adelie"), linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 48.8, sd = 3.34), aes(color = "Chinstrap"), linewidth = 1) +
+  stat_function(fun = dnorm, args = list(mean = 47.5, sd = 3.08), aes(color = "Gentoo"), linewidth = 1) +
+  geom_vline(xintercept = 50, linetype = "dashed")
+```
+
+###
+
+Continuous likelihoods $L(y \mid x_2 = 50)$ equal the heights of these three Normal curves at the dashed `50` mm line (`0.0000214`, `0.112`, and `0.0933`), measuring relative plausibility across species rather than probabilities until weighted by priors and normalized.
+
+### Exercise 8
+
+Bring in the third measurement: a `195` mm flipper (`flipper_length_mm`). Replace the code in that chunk so that it computes `flipper_mean`, `flipper_sd`, and the Normal density height `lik_flip_195` at `195` mm for each `species` in `penguins_bayes` (ignoring missing values). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-8
+#| echo: false
+learnr2::question(
+  "Bring in the third measurement: a 195 mm flipper (flipper_length_mm). Replace the code in that chunk so that it computes flipper_mean, flipper_sd, and the Normal density height lik_flip_195 at 195 mm for each species in penguins_bayes (ignoring missing values). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-8-answer
+#| echo: true
+penguins_bayes |>
+  summarize(
+    flipper_mean = mean(flipper_length_mm, na.rm = TRUE),
+    flipper_sd = sd(flipper_length_mm, na.rm = TRUE),
+    .by = species
+  ) |>
+  arrange(species) |>
+  mutate(lik_flip_195 = dnorm(195, mean = flipper_mean, sd = flipper_sd))
+```
+
+###
+
+`Adelie` (`190.0` mm, SD `6.54`) and `Chinstrap` (`195.8` mm, SD `7.13`) both have substantial Normal density at `195` mm (`0.0453` and `0.0556`), whereas `Gentoo` flippers average `217.2` mm (SD `6.48`), making a `195` mm `Gentoo` flipper over three standard deviations below average (`0.000177`).
+
+### Exercise 9
+
+Combine `bill_length_mm = 50` and `flipper_length_mm = 195` using naive Bayes's second simplifying assumption: *conditional independence* within each species, $L(y \mid x_2, x_3) = f(x_2 \mid y) f(x_3 \mid y)$. Replace the code in that chunk so that it computes `prior`, `lik_bill_50`, `lik_flip_195`, product likelihood `joint_lik`, unnormalized numerator `unnorm`, and two-predictor `posterior` for each `species`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-9
+#| echo: false
+learnr2::question(
+  "Combine bill_length_mm = 50 and flipper_length_mm = 195 using naive Bayes's second simplifying assumption: conditional independence within each species, L(y | x_2, x_3) = f(x_2 | y) f(x_3 | y). Replace the code in that chunk so that it computes prior, lik_bill_50, lik_flip_195, product likelihood joint_lik, unnormalized numerator unnorm, and two-predictor posterior for each species. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-9-answer
+#| echo: true
+penguins_bayes |>
+  summarize(
+    n_total = n(),
+    bill_mean = mean(bill_length_mm, na.rm = TRUE),
+    bill_sd = sd(bill_length_mm, na.rm = TRUE),
+    flipper_mean = mean(flipper_length_mm, na.rm = TRUE),
+    flipper_sd = sd(flipper_length_mm, na.rm = TRUE),
+    .by = species
+  ) |>
+  arrange(species) |>
+  mutate(
+    prior = n_total / sum(n_total),
+    lik_bill_50 = dnorm(50, mean = bill_mean, sd = bill_sd),
+    lik_flip_195 = dnorm(195, mean = flipper_mean, sd = flipper_sd),
+    joint_lik = lik_bill_50 * lik_flip_195,
+    unnorm = prior * joint_lik,
+    posterior = unnorm / sum(unnorm)
+  ) |>
+  select(species, prior, lik_bill_50, lik_flip_195, unnorm, posterior)
+```
+
+###
+
+Multiplying the two likelihoods eliminates `Adelie` via the `50` mm bill (`0.0000214`) and eliminates `Gentoo` via the `195` mm flipper (`0.000177`), leaving a normalizing constant of `0.00124` and a `0.995` posterior probability that the penguin is a `Chinstrap` (versus `0.00479` `Gentoo` and `0.000345` `Adelie`).
+
+### Exercise 10
+
+See visually why the two measurements separate the species while also violating conditional independence. Replace the code in that chunk so that it drops missing bill and flipper values in `penguins_bayes` and plots a scatterplot of `bill_length_mm` (y-axis) versus `flipper_length_mm` (x-axis) colored by `species`, with dashed lines at `x = 195` and `y = 50`, matching Figure 14.5. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-10
+#| echo: false
+learnr2::question(
+  "See visually why the two measurements separate the species while also violating conditional independence. Replace the code in that chunk so that it drops missing bill and flipper values in penguins_bayes and plots a scatterplot of bill_length_mm (y-axis) versus flipper_length_mm (x-axis) colored by species, with dashed lines at x = 195 and y = 50, matching Figure 14.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of bill_length_mm against flipper_length_mm for 342 Antarctic penguins colored by species, with dashed crosshairs at 195 mm flipper and 50 mm bill. The three species form distinct clouds and the intersection at (195, 50) sits squarely inside the Chinstrap cluster, though upward-sloping clouds within each species show positive correlation."
+penguins_bayes |>
+  drop_na(bill_length_mm, flipper_length_mm) |>
+  ggplot(aes(x = flipper_length_mm, y = bill_length_mm, color = species)) +
+  geom_point() +
+  geom_vline(xintercept = 195, linetype = "dashed") +
+  geom_hline(yintercept = 50, linetype = "dashed")
+```
+
+###
+
+The crosshairs at `(195, 50)` land directly inside the `Chinstrap` cloud, even though bill length and flipper length slope upward together within each species—showing why naive Bayes's conditional-independence assumption is mathematically convenient yet empirically imperfect.
+
+### Exercise 11
+
+Polish that two-predictor penguin classification plot for publication. Map both color and point shape to `species`, highlight the target penguin at `(195, 50)` with a bold black diamond and dashed crosshairs, apply a minimal theme, and add clear axis labels, a title, a subtitle stating the `99.5%` posterior `Chinstrap` probability, and a source caption crediting Gorman, Williams, and Fraser (2014) via `bayesrules::penguins_bayes`. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-11
+#| echo: false
+learnr2::question(
+  "Polish that two-predictor penguin classification plot for publication. Map both color and point shape to species, highlight the target penguin at (195, 50) with a bold black diamond and dashed crosshairs, apply a minimal theme, and add clear axis labels, a title, a subtitle stating the 99.5% posterior Chinstrap probability, and a source caption crediting Gorman, Williams, and Fraser (2014) via bayesrules::penguins_bayes. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-11-answer
+#| echo: true
+#| fig-alt: "Polished scatterplot of bill length (mm) versus flipper length (mm) across 342 Adelie, Chinstrap, and Gentoo penguins distinguished by color and shape, with a black diamond and dashed crosshairs marking a target penguin at 195 mm flipper and 50 mm bill. Combining both predictors separates Chinstrap from short-billed Adelie and long-flippered Gentoo, assigning a 99.5% posterior probability to Chinstrap."
+penguins_bayes |>
+  drop_na(bill_length_mm, flipper_length_mm) |>
+  ggplot(aes(x = flipper_length_mm, y = bill_length_mm, color = species, shape = species)) +
+  geom_point(alpha = 0.8, size = 2.2) +
+  geom_vline(xintercept = 195, linetype = "dashed", color = "grey35") +
+  geom_hline(yintercept = 50, linetype = "dashed", color = "grey35") +
+  annotate("point", x = 195, y = 50, shape = 18, size = 4.5, color = "black") +
+  theme_minimal() +
+  labs(
+    title = "Bill and Flipper Lengths Jointly Separate Antarctic Penguin Species",
+    subtitle = "A 50 mm bill and 195 mm flipper yield a 99.5% naive Bayes posterior probability of Chinstrap",
+    x = "Flipper Length (mm)",
+    y = "Bill Length (mm)",
+    color = "Species",
+    shape = "Species",
+    caption = "Source: Gorman, Williams, and Fraser (2014), bayesrules::penguins_bayes (n = 342 complete cases)"
+  )
+```
+
+###
+
+Neither predictor alone identified `Chinstrap`—weight pointed to `Adelie` (`65.3%`) and bill length pointed to `Gentoo` (`60.2%`)—yet combining two complementary predictors in two dimensions isolates the `Chinstrap` cluster cleanly.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Classify penguin species from scratch with Bayes' Rule
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: classifying-one-penguin-from-scratch-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Classify penguin species from scratch with Bayes' Rule In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+a4c91e2 (HEAD -> main, origin/main) Classify penguin species from scratch with Bayes' Rule
+18c4d90 Initial commit
+```
+
+###
+
+Computing naive Bayes posteriors by hand clarifies its three building blocks—empirical class priors, categorical sample proportions or Normal density heights, and conditional independence—before scaling up to automated classifiers and cross-validation.
+
+## Evaluating naive Bayes and comparing with logistic regression
+
+In practice, **e1071** fits multi-predictor naive Bayes classifiers in milliseconds and **bayesrules** evaluates out-of-sample accuracy via $k$-fold cross-validation. This section evaluates `penguins_bayes` species classifiers and then turns to `fake_news` (150 binary `fake` vs `real` articles) to weigh naive Bayes against Bayesian logistic regression.
+
+### Exercise 1
+
+Start a new chunk in `analysis.qmd` that fits two naive Bayes classifiers on `penguins_bayes`—`naive_model_1` predicting `species` from `bill_length_mm` alone, and `naive_model_2` predicting `species` from `bill_length_mm` and `flipper_length_mm`—and displays both raw posterior probability vectors and predicted classes for `our_penguin` (`bill_length_mm = 50`, `flipper_length_mm = 195`). Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-1
+#| echo: false
+learnr2::question(
+  "Start a new chunk in analysis.qmd that fits two naive Bayes classifiers on penguins_bayes—naive_model_1 predicting species from bill_length_mm alone, and naive_model_2 predicting species from bill_length_mm and flipper_length_mm—and displays both raw posterior probability vectors and predicted classes for our_penguin (bill_length_mm = 50, flipper_length_mm = 195). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-1-answer
+#| echo: true
+naive_model_1 <- naiveBayes(species ~ bill_length_mm, data = penguins_bayes)
+naive_model_2 <- naiveBayes(species ~ bill_length_mm + flipper_length_mm, data = penguins_bayes)
+
+our_penguin <- tibble(bill_length_mm = 50, flipper_length_mm = 195)
+
+list(
+  model_1_probs = predict(naive_model_1, newdata = our_penguin, type = "raw"),
+  model_1_class = predict(naive_model_1, newdata = our_penguin),
+  model_2_probs = predict(naive_model_2, newdata = our_penguin, type = "raw"),
+  model_2_class = predict(naive_model_2, newdata = our_penguin)
+)
+```
+
+###
+
+Assigning each case to the highest-posterior class reproduces our unrounded hand calculations exactly: `naive_model_1` predicts `Gentoo` (`0.602` vs `0.398` `Chinstrap`), whereas `naive_model_2` predicts `Chinstrap` (`0.995` vs `0.00479` `Gentoo`).
+
+### Exercise 2
+
+Classify every row in `penguins_bayes` under both models (`class_1` and `class_2`), and with random seed `84735` sample 4 penguins displaying `bill_length_mm`, `flipper_length_mm`, true `species`, `class_1`, and `class_2`. Replace the code in that chunk and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-2
+#| echo: false
+learnr2::question(
+  "Classify every row in penguins_bayes under both models (class_1 and class_2), and with random seed 84735 sample 4 penguins displaying bill_length_mm, flipper_length_mm, true species, class_1, and class_2. Replace the code in that chunk and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-2-answer
+#| echo: true
+set.seed(84735)
+naive_model_1 <- naiveBayes(species ~ bill_length_mm, data = penguins_bayes)
+naive_model_2 <- naiveBayes(species ~ bill_length_mm + flipper_length_mm, data = penguins_bayes)
+
+penguins_bayes |>
+  mutate(
+    class_1 = predict(naive_model_1, newdata = penguins_bayes),
+    class_2 = predict(naive_model_2, newdata = penguins_bayes)
+  ) |>
+  slice_sample(n = 4) |>
+  select(bill_length_mm, flipper_length_mm, species, class_1, class_2)
+```
+
+###
+
+In this 4-bird draw, `class_1` mistakes a `47.5` mm-bill `Chinstrap` (`199` mm flipper) for `Gentoo` and an unusually short-billed `40.9` mm `Gentoo` (`214` mm flipper) for `Adelie`, while `class_2` classifies all four penguins accurately once flipper length enters the likelihood.
+
+### Exercise 3
+
+Evaluate both classifiers across all `344` penguins using row-percentage confusion matrices (formatted to 2 decimal places with counts in parentheses). Replace the code in that chunk so that it prints the confusion matrix of `species` against `class_1` and of `species` against `class_2`. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-3
+#| echo: false
+learnr2::question(
+  "Evaluate both classifiers across all 344 penguins using row-percentage confusion matrices (formatted to 2 decimal places with counts in parentheses). Replace the code in that chunk so that it prints the confusion matrix of species against class_1 and of species against class_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-3-answer
+#| echo: true
+naive_model_1 <- naiveBayes(species ~ bill_length_mm, data = penguins_bayes)
+naive_model_2 <- naiveBayes(species ~ bill_length_mm + flipper_length_mm, data = penguins_bayes)
+
+penguins_pred <- penguins_bayes |>
+  mutate(
+    class_1 = predict(naive_model_1, newdata = penguins_bayes),
+    class_2 = predict(naive_model_2, newdata = penguins_bayes)
+  )
+
+list(
+  confusion_1 = penguins_pred |>
+    tabyl(species, class_1) |>
+    adorn_percentages("row") |>
+    adorn_pct_formatting(digits = 2) |>
+    adorn_ns(),
+  confusion_2 = penguins_pred |>
+    tabyl(species, class_2) |>
+    adorn_percentages("row") |>
+    adorn_pct_formatting(digits = 2) |>
+    adorn_ns()
+)
+```
+
+###
+
+`naive_model_1` classifies `261 / 344` penguins (`75.9%`) accurately overall because `85.29%` (`58 / 68`) of `Chinstrap` penguins are misclassified as `Gentoo` and only `8.82%` (`6 / 68`) are caught. Adding `flipper_length_mm` in `naive_model_2` raises `Chinstrap` accuracy nearly tenfold to `86.76%` (`59 / 68`) and lifts overall accuracy to `327 / 344` (`95.1%`).
+
+### Exercise 4
+
+Check how well both models generalize to unseen penguins via 10-fold cross-validation in **bayesrules**, setting random seed `84735` before each cross-validation run and printing the `$cv` confusion matrix for `naive_model_1` and `naive_model_2`. Replace the code in that chunk and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-4
+#| echo: false
+learnr2::question(
+  "Check how well both models generalize to unseen penguins via 10-fold cross-validation in bayesrules, setting random seed 84735 before each cross-validation run and printing the $cv confusion matrix for naive_model_1 and naive_model_2. Replace the code in that chunk and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-4-answer
+#| echo: true
+naive_model_1 <- naiveBayes(species ~ bill_length_mm, data = penguins_bayes)
+naive_model_2 <- naiveBayes(species ~ bill_length_mm + flipper_length_mm, data = penguins_bayes)
+
+set.seed(84735)
+cv_model_1 <- naive_classification_summary_cv(
+  model = naive_model_1, data = penguins_bayes, y = "species", k = 10
+)
+
+set.seed(84735)
+cv_model_2 <- naive_classification_summary_cv(
+  model = naive_model_2, data = penguins_bayes, y = "species", k = 10
+)
+
+list(cv_1 = cv_model_1$cv, cv_2 = cv_model_2$cv)
+```
+
+###
+
+Cross-validated accuracy for `naive_model_2` (`96.05%` `Adelie`, `86.76%` `Chinstrap`, `98.39%` `Gentoo`, or `327 / 344 = 95.1%` overall) matches its in-sample confusion matrix, while `naive_model_1` dips slightly to `7.35%` (`5 / 68`) on `Chinstrap` (`259 / 344 = 75.3%` overall).
+
+### Exercise 5
+
+When a categorical response $Y$ is binary, both naive Bayes and Bayesian logistic regression apply (Section 14.3). Turn to `fake_news` (150 articles labeled `fake` or `real` from Exercises 14.4–14.9) and replace the code in that chunk so that it builds a two-way table of article `type` by `title_has_excl` (whether the headline contains an exclamation point) with row and column totals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-5
+#| echo: false
+learnr2::question(
+  "When a categorical response Y is binary, both naive Bayes and Bayesian logistic regression apply (Section 14.3). Turn to fake_news (150 articles labeled fake or real from Exercises 14.4–14.9) and replace the code in that chunk so that it builds a two-way table of article type by title_has_excl (whether the headline contains an exclamation point) with row and column totals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-5-answer
+#| echo: true
+fake_news |>
+  tabyl(type, title_has_excl) |>
+  adorn_totals(c("row", "col"))
+```
+
+###
+
+Of the `150` articles, `60` (`40.0%`) are `fake` and `90` (`60.0%`) are `real`: exclamation points appear in `26.7%` (`16 / 60`) of `fake` titles versus `2.22%` (`2 / 90`) of `real` titles, so an exclamation point strongly signals `fake` (`16 / 18 = 88.9%`) while its absence leaves `88 / 132 = 66.7%` posterior probability of `real`.
+
+### Exercise 6
+
+Fit the three-predictor naive Bayes classifier `news_model_4` predicting `type` from `title_words` (headline word count), `negative` (percent of negative-sentiment words), and `title_has_excl` on `fake_news`, and compute the raw posterior probabilities and predicted class for a new article with `title_words = 15`, `negative = 6`, and `title_has_excl = FALSE`. Replace the code in that chunk and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-6
+#| echo: false
+learnr2::question(
+  "Fit the three-predictor naive Bayes classifier news_model_4 predicting type from title_words (headline word count), negative (percent of negative-sentiment words), and title_has_excl on fake_news, and compute the raw posterior probabilities and predicted class for a new article with title_words = 15, negative = 6, and title_has_excl = FALSE. Replace the code in that chunk and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-6-answer
+#| echo: true
+news_model_4 <- naiveBayes(
+  type ~ title_words + negative + title_has_excl,
+  data = fake_news
+)
+
+new_article <- tibble(
+  title_words = 15,
+  negative = 6,
+  title_has_excl = FALSE
+)
+
+list(
+  probs = predict(news_model_4, newdata = new_article, type = "raw"),
+  pred_class = predict(news_model_4, newdata = new_article)
+)
+```
+
+###
+
+Even without a headline exclamation point, combining a long 15-word title and `6%` negative-sentiment wording pushes the posterior probability of `fake` to `0.878` (versus `0.122` `real`), classifying the article as `fake`.
+
+### Exercise 7
+
+Compare 10-fold cross-validated confusion matrices (each with random seed `84735`) for `news_model_1` (`type` from `title_has_excl` alone) versus `news_model_4` (`type` from `title_words`, `negative`, and `title_has_excl`) on `fake_news`. Replace the code in that chunk and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-7
+#| echo: false
+learnr2::question(
+  "Compare 10-fold cross-validated confusion matrices (each with random seed 84735) for news_model_1 (type from title_has_excl alone) versus news_model_4 (type from title_words, negative, and title_has_excl) on fake_news. Replace the code in that chunk and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-7-answer
+#| echo: true
+news_model_1 <- naiveBayes(type ~ title_has_excl, data = fake_news)
+news_model_4 <- naiveBayes(type ~ title_words + negative + title_has_excl, data = fake_news)
+
+set.seed(84735)
+cv_news_1 <- naive_classification_summary_cv(
+  model = news_model_1, data = fake_news, y = "type", k = 10
+)
+
+set.seed(84735)
+cv_news_4 <- naive_classification_summary_cv(
+  model = news_model_4, data = fake_news, y = "type", k = 10
+)
+
+list(cv_news_1 = cv_news_1$cv, cv_news_4 = cv_news_4$cv)
+```
+
+###
+
+Relying on `title_has_excl` alone catches only `26.67%` (`16 / 60`) of `fake` articles (`97.78%` on `real`), whereas adding `title_words` and `negative` in `news_model_4` lifts cross-validated `fake` detection to `46.67%` (`28 / 60`) alongside `85.56%` (`77 / 90`) `real` accuracy.
+
+### Exercise 8
+
+Unlike naive Bayes, Bayesian logistic regression estimates interpretable regression slopes $\beta_i$ without assuming predictors are conditionally Normal or independent. Replace the code in that chunk so that it fits a binomial logistic regression `news_glm` of `type` on `title_words`, `negative`, and `title_has_excl` in `fake_news` using weakly informative autoscaled Normal priors centered at `0` with scale `2.5` (`2` chains, `1000` iterations, `refresh = 0`, random seed `84735`), and tidies the posterior parameter table with 80% credible intervals. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-8
+#| echo: false
+learnr2::question(
+  "Unlike naive Bayes, Bayesian logistic regression estimates interpretable regression slopes beta_i without assuming predictors are conditionally Normal or independent. Replace the code in that chunk so that it fits a binomial logistic regression news_glm of type on title_words, negative, and title_has_excl in fake_news using weakly informative autoscaled Normal priors centered at 0 with scale 2.5 (2 chains, 1000 iterations, refresh = 0, random seed 84735), and tidies the posterior parameter table with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-8-answer
+#| echo: true
+news_glm <- stan_glm(
+  type ~ title_words + negative + title_has_excl,
+  data = fake_news,
+  family = binomial,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+tidy(news_glm, conf.int = TRUE, conf.level = 0.80)
+```
+
+###
+
+Because `real` is the second factor level (`fake` = 0, `real` = 1), every predictor lowers the log-odds of `real` news with 80% credible intervals strictly below zero: `-0.113` per extra headline word (`[-0.188, -0.039]`), `-0.325` per percentage point of negative words (`[-0.511, -0.148]`), and `-2.56` when an exclamation point is present (`[-3.72, -1.69]`).
+
+### Exercise 9
+
+Evaluate `news_glm` on `fake_news` at a `0.5` probability cutoff with random seed `84735` to inspect its confusion matrix, sensitivity (`real`), specificity (`fake`), and overall accuracy. Replace the code in that chunk and render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-9
+#| echo: false
+learnr2::question(
+  "Evaluate news_glm on fake_news at a 0.5 probability cutoff with random seed 84735 to inspect its confusion matrix, sensitivity (real), specificity (fake), and overall accuracy. Replace the code in that chunk and render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-9-answer
+#| echo: true
+news_glm <- stan_glm(
+  type ~ title_words + negative + title_has_excl,
+  data = fake_news,
+  family = binomial,
+  prior_intercept = normal(0, 2.5, autoscale = TRUE),
+  prior = normal(0, 2.5, autoscale = TRUE),
+  chains = 2, iter = 1000, refresh = 0, seed = 84735
+)
+
+set.seed(84735)
+classification_summary(model = news_glm, data = fake_news, cutoff = 0.5)
+```
+
+###
+
+At cutoff `0.5`, Bayesian logistic regression catches `28 / 60` (`46.7%` specificity) of `fake` articles and `84 / 90` (`93.3%` sensitivity) of `real` articles for `74.7%` overall accuracy (`112 / 150`), pairing competitive accuracy with direct log-odds effect estimates.
+
+### Exercise 10
+
+Explore the joint feature space of `fake_news` visually. Replace the code in that chunk so that it plots `negative` (y-axis) against `title_words` (x-axis) colored by `type` and shaped by `title_has_excl` across all `150` articles. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-10
+#| echo: false
+learnr2::question(
+  "Explore the joint feature space of fake_news visually. Replace the code in that chunk so that it plots negative (y-axis) against title_words (x-axis) colored by type and shaped by title_has_excl across all 150 articles. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-10-answer
+#| echo: true
+#| fig-alt: "Scatterplot of percent negative-sentiment words versus headline word count for 150 news articles colored by fake or real type and shaped by title exclamation point. Fake articles extend higher in negative sentiment (above 6%) and longer in title length (15+ words) and account for 16 of 18 triangular exclamation-point points, though real and fake articles overlap heavily around 8 to 13 title words and 2% to 5% negative sentiment."
+fake_news |>
+  ggplot(aes(x = title_words, y = negative, color = type, shape = title_has_excl)) +
+  geom_point(size = 2.4, alpha = 0.85)
+```
+
+###
+
+Extreme headlines (`title_has_excl == TRUE`, `15`+ words, or above `6%` negative sentiment) are overwhelmingly `fake`, whereas `fake` articles with short, neutral, exclamation-free headlines sit deep inside the `real` cluster—explaining why both classifiers miss roughly half of `fake` stories at a `0.5` threshold.
+
+### Exercise 11
+
+Finish with a publication-quality grouped bar chart comparing species-level classification accuracy on `penguins_bayes` between `naive_model_1` (`Bill Length Only`) and `naive_model_2` (`Bill + Flipper Length`). Compute each `species` accuracy proportion from `class_1` and `class_2`, format the y-axis as percentages from `0%` to `100%`, apply a minimal theme, and add clear labels, a title, a subtitle highlighting the jump in `Chinstrap` accuracy from `8.8%` to `86.8%`, and a source caption. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-11
+#| echo: false
+learnr2::question(
+  "Finish with a publication-quality grouped bar chart comparing species-level classification accuracy on penguins_bayes between naive_model_1 (Bill Length Only) and naive_model_2 (Bill + Flipper Length). Compute each species accuracy proportion from class_1 and class_2, format the y-axis as percentages from 0% to 100%, apply a minimal theme, and add clear labels, a title, a subtitle highlighting the jump in Chinstrap accuracy from 8.8% to 86.8%, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-11-answer
+#| echo: true
+#| fig-alt: "Grouped bar chart comparing penguin classification accuracy by species between Bill Length Only (naive_model_1) and Bill + Flipper Length (naive_model_2) across 344 Antarctic penguins. Adelie accuracy stays high (95.4% vs 96.1%) and Gentoo rises from 88.7% to 98.4%, while Chinstrap accuracy leaps nearly tenfold from 8.8% to 86.8% once flipper length is included."
+naive_model_1 <- naiveBayes(species ~ bill_length_mm, data = penguins_bayes)
+naive_model_2 <- naiveBayes(species ~ bill_length_mm + flipper_length_mm, data = penguins_bayes)
+
+penguins_bayes |>
+  mutate(
+    `Bill Length Only` = predict(naive_model_1, newdata = penguins_bayes) == species,
+    `Bill + Flipper Length` = predict(naive_model_2, newdata = penguins_bayes) == species
+  ) |>
+  summarize(
+    `Bill Length Only` = mean(`Bill Length Only`),
+    `Bill + Flipper Length` = mean(`Bill + Flipper Length`),
+    .by = species
+  ) |>
+  pivot_longer(-species, names_to = "model", values_to = "accuracy") |>
+  ggplot(aes(x = species, y = accuracy, fill = model)) +
+  geom_col(position = position_dodge(width = 0.78), width = 0.7) +
+  scale_y_continuous(labels = label_percent(), limits = c(0, 1)) +
+  theme_minimal() +
+  labs(
+    title = "Adding Flipper Length Rescues Chinstrap Naive Bayes Classification",
+    subtitle = "Chinstrap accuracy jumps from 8.8% to 86.8%, lifting overall accuracy from 75.9% to 95.1%",
+    x = "True Penguin Species",
+    y = "Classification Accuracy",
+    fill = "Naive Bayes Model",
+    caption = "Source: Gorman, Williams, and Fraser (2014), bayesrules::penguins_bayes (n = 344 penguins)"
+  )
+```
+
+###
+
+Overall accuracy alone (`75.9%` in `naive_model_1`) can mask near-total failure on a minority class (`8.82%` on `Chinstrap`), which is why class-specific rows of a confusion matrix are essential whenever priors are imbalanced.
+
+### Exercise 12
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Evaluate naive Bayes classifiers and compare with logistic regression
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: evaluating-naive-bayes-and-comparing-with-logistic-regression-12
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Evaluate naive Bayes classifiers and compare with logistic regression In the bash Terminal, run git log --oneline -3. CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{.output}
+c8b20f4 (HEAD -> main, origin/main) Evaluate naive Bayes classifiers and compare with logistic regression
+a4c91e2 Classify penguin species from scratch with Bayes' Rule
+18c4d90 Initial commit
+```
+
+###
+
+Naive Bayes handles multi-class outcomes effortlessly without MCMC, while Bayesian logistic regression drops conditional Normality and conditional independence to quantify predictor effects when $Y$ is binary.
+
+## Summary
+
+This tutorial covered [Chapter 14: Naive Bayes Classification](https://www.bayesrulesbook.com/chapter-14.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to classify multi-category outcomes via Bayes' Rule using empirical class priors, categorical sample proportions, conditionally Normal densities, and conditional independence, evaluate classifiers with 10-fold cross-validated confusion matrices, and compare naive Bayes with Bayesian logistic regression on binary outcomes.
+
+For the field ecology behind the Palmer Archipelago penguin measurements, read Kristen B. Gorman, Tony D. Williams, and William R. Fraser's 2014 *PLoS ONE* study "[Ecological Sexual Dimorphism and Environmental Variability within a Community of Antarctic Penguins (Genus *Pygoscelis*)](https://doi.org/10.1371/journal.pone.0090081)" and explore Allison Horst, Alison Hill, and Kristen Gorman's [**palmerpenguins** documentation](https://allisonhorst.github.io/palmerpenguins/).
+
+Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Exercise 1
+
+Render one last time. Commit and push.
+
+Open your repo on GitHub, click `analysis.qmd`, and paste the URL of that page below.
+
+```{r}
+#| label: summary-1
+#| echo: false
+learnr2::question(
+  "Render one last time. Commit and push. Open your repo on GitHub, click analysis.qmd, and paste the URL of that page below.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://github.com/your-github-username/naive-bayes/blob/main/analysis.qmd`.
+
+###
+
+Your completed report traces naive Bayes from single-penguin density heights on `penguins_bayes` to cross-validated confusion matrices and binary fake-news detection on `fake_news`.
+
+### Exercise 2
+
+Publish your analysis to GitHub Pages. In a bash Terminal, run:
+
+```bash
+quarto publish gh-pages analysis.qmd
+```
+
+Paste the URL of your published page.
+
+```{r}
+#| label: summary-2
+#| echo: false
+learnr2::question(
+  "Publish your analysis to GitHub Pages. In a bash Terminal, run: quarto publish gh-pages analysis.qmd Paste the URL of your published page.",
+  type = "reflection_editable",
+  show_text = FALSE
+)
+```
+
+###
+
+Your answer should look like `https://your-github-username.github.io/naive-bayes/`.
+
+###
+
+Even when predictors correlate within classes or depart slightly from Normal bell curves, checking cross-validated confusion matrices reveals when naive Bayes's simplifying assumptions still deliver strong out-of-sample classifications.
+
+## Your Answers
+
+```{r}
+#| label: your-answers-1
+#| echo: false
+learnr2::question(
+  "How many minutes, approximately, did it take you to complete this
+  tutorial? For example, an hour and a half would be 90 minutes.",
+  type = "reflection_editable",
+  validate = "integer"
+)
+```
+
+```{r}
+#| label: your-answers-2
+#| echo: false
+learnr2::download_answers_button(filename_prefix = "naive-bayes")
+```
