@@ -33,7 +33,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 16: Normal Hierarchical Models without Predictors](https://www.bayesrulesbook.com/chapter-16.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to contrast complete pooling and no pooling against three-layer Normal hierarchical one-way ANOVA models, decompose within-group and between-group variance with **rstanarm** and **tidybayes**, and generate multilevel posterior predictions that exhibit partial-pooling shrinkage across observed and unobserved groups.
+This tutorial covers [Chapter 16: Normal Hierarchical Models without Predictors](https://www.bayesrulesbook.com/chapter-16.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will compare complete pooling, no pooling, and hierarchical models, split variance into parts within and between groups, and make predictions for observed and new groups. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -71,7 +71,7 @@ analysis_files
 
 ###
 
-Grouped data arise whenever multiple observations $Y_{ij}$ are measured within each sampled group $j \in \{1, \dots, m\}$ drawn from a larger population of groups. Partial pooling via a hierarchical model shares information across groups while still allowing each group's true mean $\mu_j$ to differ.
+Grouped data arise when several observations are measured within each of a sample of groups. A hierarchical model shares information across groups while still letting each group's mean differ, which is called *partial pooling*.
 
 ### Exercise 2
 
@@ -103,15 +103,15 @@ library(broom.mixed)
 
 ###
 
-**bayesrules** provides the `spotify`, `bikes`, and `big_word_club` datasets analyzed in Chapter 16, while **rstanarm**, **tidybayes**, and **broom.mixed** fit precompiled Bayesian multilevel models and extract tidy summaries of global and group-specific posterior draws.
+**bayesrules** provides the `spotify`, `bikes`, and `big_word_club` data. **rstanarm** fits the multilevel models, and **tidybayes** and **broom.mixed** turn their posterior draws into tidy tables.
 
 ## Complete Pooling, No Pooling, and One-Way ANOVA
 
-In the `spotify` dataset, song popularity ratings $Y_{ij}$ on a `0`–`100` scale are nested inside sampled musical artists $j \in \{1, \dots, 44\}$. Comparing complete pooling ($Y_{ij} \sim N(\mu, \sigma^2)$) and no pooling ($Y_{ij} \sim N(\mu_j, \sigma^2)$) against the three-layer Normal hierarchical one-way ANOVA model ($Y_{ij} \mid \mu_j, \sigma_y \sim N(\mu_j, \sigma_y^2)$ and $\mu_j \mid \mu, \sigma_\mu \sim N(\mu, \sigma_\mu^2)$) reveals how multilevel modeling decomposes variance and borrows strength across uneven artist sample sizes.
+In `spotify`, the popularity of songs, on a 0 to 100 scale, is grouped by artist. We compare complete pooling, no pooling, and a hierarchical model that sits between them.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that keeps `artist`, `title`, and `popularity` from `spotify` as `spotify_clean` with `artist` reordered by mean `popularity`, builds `artist_means` with each artist's song `count` and mean `popularity`, and prints both the two lowest-popularity and two highest-popularity rows of `artist_means` along with a summary row showing total songs, artist count, minimum and maximum songs per artist, overall song mean, and unweighted average of artist means. Render.
+Add a chunk that creates `spotify_clean`, with `artist`, `title`, and `popularity` from `spotify` and artists ordered by mean popularity, and `artist_means`, each artist's number of songs and mean popularity. Show the two least and two most popular artists, and a summary across artists. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -119,7 +119,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that keeps artist, title, and popularity from spotify as spotify_clean with artist reordered by mean popularity, builds artist_means with each artist's song count and mean popularity, and prints both the two lowest-popularity and two highest-popularity rows of artist_means along with a summary row showing total songs, artist count, minimum and maximum songs per artist, overall song mean, and unweighted average of artist means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that creates spotify_clean, with artist, title, and popularity from spotify and artists ordered by mean popularity, and artist_means, each artist's number of songs and mean popularity. Show the two least and two most popular artists, and a summary across artists. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -155,11 +155,11 @@ artist_means |>
 
 ###
 
-Across `350` songs distributed over `44` sampled artists, artist sample sizes $n_j$ range twentyfold from `2` to `40` songs, which pulls the song-level mean (`58.4`) above the unweighted mean of the 44 artist averages (`52.1`). Observed artist averages span from `13.2` (`Mia X`, `4` songs) and `16.4` (`Chris Goldarg`, `10` songs) up to `79.3` (`Lil Skies`, `3` songs) and `81.0` (`Camilo`, `9` songs).
+The number of songs per artist ranges from 2 to 40. Popular artists with many songs pull the mean over all songs, 58.4, above the average of the artist means.
 
 ### Exercise 2
 
-Keep `spotify_clean` and `artist_means` in that chunk and replace the summary prints below them with a density plot of song `popularity` grouped by `artist` (one semi-transparent curve per artist) overlaid with a vertical dashed line at the overall song mean (`58.4`). Render.
+Keep those two objects, and replace the printed summaries with density curves of `popularity`, one partly transparent curve per artist, and a dashed line at the overall mean. Add a title, a subtitle, axis labels, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -167,7 +167,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: complete-pooling-no-pooling-and-one-way-anova-2
 #| echo: false
 learnr2::question(
-  "Keep spotify_clean and artist_means in that chunk and replace the summary prints below them with a density plot of song popularity grouped by artist (one semi-transparent curve per artist) overlaid with a vertical dashed line at the overall song mean (58.4). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep those two objects, and replace the printed summaries with density curves of popularity, one partly transparent curve per artist, and a dashed line at the overall mean. Add a title, a subtitle, axis labels, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -195,11 +195,11 @@ ggplot(spotify_clean, aes(x = popularity, group = artist)) +
 
 ###
 
-Artist density curves peak anywhere from below `20` to above `80` while also spanning `20` to `40` points within individual catalogs, demonstrating visually that neither a single global mean nor isolated small-sample artist curves tells the full story.
+Some artists' curves peak below 20 and others above 80. Neither one global mean nor separate small-sample artist means tells the whole story.
 
 ### Exercise 3
 
-Start with the complete pooled model $Y_{ij} \mid \mu, \sigma \sim N(\mu, \sigma^2)$, which ignores `artist` altogether and fits an intercept-only Normal regression. Keep `spotify_clean` and `artist_means` in that chunk and fit `spotify_complete` as an intercept-only Bayesian Normal regression of `popularity` with autoscaled Normal intercept prior `(50, 2.5)`, autoscaled Exponential auxiliary prior `(1)`, `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then summarize fixed and auxiliary effects with 80% credible intervals. Render.
+Keep those objects, and fit `spotify_complete`, a Normal model of `popularity` with only an intercept, which ignores `artist`. Center the intercept prior at 50, and use 2 chains of 1,000 iterations and seed 84735. Show 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -207,7 +207,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-3
 #| echo: false
 learnr2::question(
-  "Start with the complete pooled model, which ignores artist altogether and fits an intercept-only Normal regression. Keep spotify_clean and artist_means in that chunk and fit spotify_complete as an intercept-only Bayesian Normal regression of popularity with autoscaled Normal intercept prior (50, 2.5), autoscaled Exponential auxiliary prior (1), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then summarize fixed and auxiliary effects with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep those objects, and fit spotify_complete, a Normal model of popularity with only an intercept, which ignores artist. Center the intercept prior at 50, and use 2 chains of 1,000 iterations and seed 84735. Show 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -235,11 +235,11 @@ tidy(spotify_complete, effects = c("fixed", "aux"), conf.int = TRUE, conf.level 
 
 ###
 
-Lumping all `350` songs into one pool yields a posterior median global mean $\mu = 58.4$ (`80%` credible interval `57.0` to `59.8`) and a large song-to-song standard deviation $\sigma = 20.6$ (`19.7` to `21.6`) because between-artist differences get absorbed into residual noise.
+Pooling all 350 songs gives a global mean of 58.4 and a standard deviation of 20.6. The standard deviation is large because differences between artists are absorbed into the song-to-song noise.
 
 ### Exercise 4
 
-See what complete pooling predicts when artists at opposite ends of the popularity spectrum release a new track. Keep `spotify_complete` in that chunk and, with random seed `84735`, simulate posterior predictive draws for `"Mia X"`, `"Beyoncé"`, and `"Frank Ocean"`, summarizing each artist's posterior predictive mean and 80% quantile interval joined with their observed `count` and sample mean `popularity` from `artist_means`. Render.
+Keep `spotify_complete`. With seed 84735, predict a new song by Mia X, Beyoncé, and Frank Ocean, and show each prediction's mean and 80% interval next to the artist's number of songs and mean popularity. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -247,7 +247,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-4
 #| echo: false
 learnr2::question(
-  "See what complete pooling predicts when artists at opposite ends of the popularity spectrum release a new track. Keep spotify_complete in that chunk and, with random seed 84735, simulate posterior predictive draws for \"Mia X\", \"Beyoncé\", and \"Frank Ocean\", summarizing each artist's posterior predictive mean and 80% quantile interval joined with their observed count and sample mean popularity from artist_means. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep spotify_complete. With seed 84735, predict a new song by Mia X, Beyoncé, and Frank Ocean, and show each prediction's mean and 80% interval next to the artist's number of songs and mean popularity. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -274,11 +274,11 @@ as_tibble(pred_complete) |>
 
 ###
 
-Complete pooling assigns nearly identical posterior predictive means (`58.1` to `59.6`, with `80%` intervals spanning roughly `31` to `86`) to `Mia X`, `Beyoncé`, and `Frank Ocean`, completely ignoring that `Mia X` averages `13.2` across `4` songs while `Beyoncé` and `Frank Ocean` average `69.7` and `69.8`.
+Complete pooling predicts nearly the same popularity, about 58 to 60, for all three artists. It ignores that Mia X averages 13.2 while Beyoncé and Frank Ocean average about 70.
 
 ### Exercise 5
 
-Now swing to the opposite extreme with the no pooled model $Y_{ij} \mid \mu_j, \sigma \sim N(\mu_j, \sigma^2)$, which estimates a separate unconnected mean $\mu_j$ for each artist without a shared global intercept. Keep `spotify_clean`, `artist_means`, and `spotify_complete` in that chunk and fit `spotify_no_pooled` using formula `popularity ~ artist - 1` with autoscaled Normal coefficient prior `(50, 2.5)`, autoscaled Exponential auxiliary prior `(1)`, `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then display the 80% credible interval rows for `Mia X`, `Beyoncé`, `Lil Skies`, `Camilo`, and `sigma`. Render.
+Keep the earlier objects, and fit `spotify_no_pooled`, a no pooled model with a separate mean for each artist and no global intercept. Use the same prior center and settings, and show 80% credible intervals for Mia X, Beyoncé, Lil Skies, Camilo, and `sigma`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -286,7 +286,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-5
 #| echo: false
 learnr2::question(
-  "Now swing to the opposite extreme with the no pooled model, which estimates a separate unconnected mean for each artist without a shared global intercept. Keep spotify_clean, artist_means, and spotify_complete in that chunk and fit spotify_no_pooled using formula popularity ~ artist - 1 with autoscaled Normal coefficient prior (50, 2.5), autoscaled Exponential auxiliary prior (1), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then display the 80% credible interval rows for Mia X, Beyoncé, Lil Skies, Camilo, and sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the earlier objects, and fit spotify_no_pooled, a no pooled model with a separate mean for each artist and no global intercept. Use the same prior center and settings, and show 80% credible intervals for Mia X, Beyoncé, Lil Skies, Camilo, and sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -315,11 +315,11 @@ tidy(spotify_no_pooled, effects = c("fixed", "aux"), conf.int = TRUE, conf.level
 
 ###
 
-No pooling drops the within-artist residual standard deviation $\sigma$ from `20.6` to `14.0` (`80%` CI `13.4` to `14.8`) and centers each artist right on their own sample mean (`13.3` for `Mia X`, `78.9` for `Lil Skies`), but it treats `Lil Skies`'s `3` songs as completely isolated from every other artist and cannot predict any artist outside the `44` in our sample.
+No pooling lowers the song-to-song standard deviation from 20.6 to 14.0 and centers each artist on its own mean. But it treats each artist in isolation, and it cannot predict an artist outside the 44 in our sample.
 
 ### Exercise 6
 
-Build the three-layer Normal hierarchical one-way ANOVA model (`popularity ~ (1 | artist)`), which links all `44` artist means through $\mu_j \mid \mu, \sigma_\mu \stackrel{\text{ind}}{\sim} N(\mu, \sigma_\mu^2)$. Keep the previous objects in that chunk and fit `spotify_hier` as a Bayesian hierarchical Normal random-intercept model with autoscaled Normal intercept prior `(50, 2.5)`, autoscaled Exponential auxiliary prior `(1)`, unit-regularized `decov` covariance prior (`1, 1, 1, 1`), `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then print the minimum effective sample size ratio, maximum $\hat{R}$, 80% fixed-effect summary for $\mu$, and random-parameter summary for $\sigma_\mu$ and $\sigma_y$. Render.
+Keep the earlier objects, and fit `spotify_hier`, a hierarchical model with a random intercept for each artist, the same intercept prior, and the same settings. Show the smallest effective sample size ratio, the largest $\hat{R}$, and the model's parameters. Hide the chunk's warnings. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -327,7 +327,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-6
 #| echo: false
 learnr2::question(
-  "Build the three-layer Normal hierarchical one-way ANOVA model (popularity ~ (1 | artist)), which links all 44 artist means through a Normal population distribution. Keep the previous objects in that chunk and fit spotify_hier as a Bayesian hierarchical Normal random-intercept model with autoscaled Normal intercept prior (50, 2.5), autoscaled Exponential auxiliary prior (1), unit-regularized decov covariance prior (1, 1, 1, 1), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then print the minimum effective sample size ratio, maximum R-hat, 80% fixed-effect summary for the global mean, and random-parameter summary for the between-artist and within-artist standard deviations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the earlier objects, and fit spotify_hier, a hierarchical model with a random intercept for each artist, the same intercept prior, and the same settings. Show the smallest effective sample size ratio, the largest \\hat{R}, and the model's parameters. Hide the chunk's warnings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -361,13 +361,15 @@ tidy(spotify_hier, effects = "fixed", conf.int = TRUE, conf.level = 0.80)
 tidy(spotify_hier, effects = "ran_pars")
 ```
 
+The rest of this tutorial uses `spotify_hier`. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Across all `47` model parameters (`44` artist offsets plus $\mu$, $\sigma_y$, and $\sigma_\mu^2$), $\hat{R}$ stays at or below `1.006`. The typical artist's mean popularity $\mu$ has posterior median `52.2` (`80%` CI `49.3` to `55.5`—matching the artist-level average rather than the `40`-song-heavy pooled average of `58.4`), with between-artist standard deviation $\sigma_\mu = 15.4$ slightly exceeding within-artist song-to-song standard deviation $\sigma_y = 14.1$.
+The typical artist's mean popularity, $\mu$, is 52.2, close to the average of the artist means rather than the mean over all songs. Artists differ from each other ($\sigma_\mu = 15.4$) a little more than songs differ within an artist ($\sigma_y = 14.1$).
 
 ### Exercise 7
 
-Check whether simulated song datasets from `spotify_hier` reproduce the empirical popularity distribution. Keep `spotify_hier` in that chunk and replace the tables below it with a posterior predictive density overlay check drawing `50` simulated datasets with random seed `84735` and labeling the horizontal axis `"Spotify Song Popularity"`. Render.
+Keep `spotify_hier`, and replace the tables after it with a posterior predictive check of 50 simulated datasets, using seed 84735. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -375,7 +377,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: complete-pooling-no-pooling-and-one-way-anova-7
 #| echo: false
 learnr2::question(
-  "Check whether simulated song datasets from spotify_hier reproduce the empirical popularity distribution. Keep spotify_hier in that chunk and replace the tables below it with a posterior predictive density overlay check drawing 50 simulated datasets with random seed 84735 and labeling the horizontal axis \"Spotify Song Popularity\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep spotify_hier, and replace the tables after it with a posterior predictive check of 50 simulated datasets, using seed 84735. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -396,11 +398,11 @@ pp_check(spotify_hier, nreps = 50) +
 
 ###
 
-The `50` posterior predictive density curves mirror the observed central concentration between `40` and `85` and overall spread, showing only minor smoothing in the skewed lower tail and occasional draws slightly above the `100`-point cap.
+The 50 simulated density curves match the observed concentration between 40 and 85 and the overall spread. A few draws go slightly above 100, the top of the popularity scale.
 
 ### Exercise 8
 
-In a Normal one-way ANOVA model, total variance splits cleanly into $\text{Var}(Y_{ij}) = \sigma_\mu^2 + \sigma_y^2$, and the proportion of variance between groups $\sigma_\mu^2 / (\sigma_\mu^2 + \sigma_y^2)$ equals the within-artist intraclass correlation $\text{Cor}(Y_{ij}, Y_{kj})$. Keep `spotify_hier` in that chunk and convert its posterior draws into a tibble to compute posterior medians and 80% quantile intervals for `mu`, `sigma_mu`, `sigma_y`, `total_var`, `icc_between`, and `within_share`. Render.
+Keep `spotify_hier`. From its posterior draws, compute the median and 80% interval of $\mu$, $\sigma_\mu$, $\sigma_y$, the total variance, and the shares of that variance between and within artists. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -408,7 +410,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-pooling-no-pooling-and-one-way-anova-8
 #| echo: false
 learnr2::question(
-  "In a Normal one-way ANOVA model, total variance splits cleanly into between-artist variance plus within-artist variance, and the between-group variance share equals the within-artist intraclass correlation. Keep spotify_hier in that chunk and convert its posterior draws into a tibble to compute posterior medians and 80% quantile intervals for mu, sigma_mu, sigma_y, total_var, icc_between, and within_share. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep spotify_hier. From its posterior draws, compute the median and 80% interval of mu, \\sigma_mu, \\sigma_y, the total variance, and the shares of that variance between and within artists. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -435,19 +437,44 @@ as_tibble(spotify_hier) |>
 
 ###
 
-Differences between artists explain `53.5%` of total popularity variance (`80%` CI `45.0%` to `62.3%`, with total variance median `427`), while song-to-song variation within the same artist accounts for the remaining `46.5%` (`37.7%` to `55.0%`). Two songs by the same Spotify artist therefore have a moderate posterior intraclass correlation of `0.535`.
+Differences between artists explain 53.5% of the variance in popularity, and differences within an artist the other 46.5%. The between-artist share is also the *intraclass correlation*, the correlation between two songs by the same artist.
 
 ### Exercise 9
 
-Examine how artist sample size $n_j$ shapes posterior uncertainty around $\mu_j = \mu + b_j$. Keep `spotify_hier` and `artist_means` in that chunk, extract MCMC draws of `(Intercept)` and each artist offset `b` to form `mu_j` with 80% posterior mean-quantile intervals in `artist_summary_scaled`, join with `artist_means`, and display `artist_name`, `count`, observed `popularity`, posterior mean `mu_j`, `.lower`, `.upper`, and 80% interval width `width_80` for `"Mia X"`, `"Beyoncé"`, `"Camila Cabello"`, `"Frank Ocean"`, `"Lil Skies"`, and `"Camilo"`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does the intraclass correlation measure?
 
 ```{r}
 #| label: complete-pooling-no-pooling-and-one-way-anova-9
 #| echo: false
 learnr2::question(
-  "Examine how artist sample size shapes posterior uncertainty around each artist's mean popularity. Keep spotify_hier and artist_means in that chunk, extract MCMC draws of the global intercept and each artist offset b to form mu_j with 80% posterior mean-quantile intervals in artist_summary_scaled, join with artist_means, and display artist_name, count, observed popularity, posterior mean mu_j, .lower, .upper, and 80% interval width width_80 for \"Mia X\", \"Beyoncé\", \"Camila Cabello\", \"Frank Ocean\", \"Lil Skies\", and \"Camilo\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does the intraclass correlation measure?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It is the share of the total variance that comes from differences between groups, here between artists. At 0.535, two songs by the same artist are moderately correlated.
+
+###
+
+An intraclass correlation near 1 would mean songs by the same artist are nearly alike. One near 0 would mean knowing the artist tells us little about a song.
+
+### Exercise 10
+
+Keep `spotify_hier` and `artist_means`. Build `artist_summary_scaled`, each artist's posterior mean $\mu_j$ with an 80% interval and its width, joined to `artist_means`. Show it for Mia X, Beyoncé, Camila Cabello, Frank Ocean, Lil Skies, and Camilo. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: complete-pooling-no-pooling-and-one-way-anova-10
+#| echo: false
+learnr2::question(
+  "Keep spotify_hier and artist_means. Build artist_summary_scaled, each artist's posterior mean \\mu_j with an 80% interval and its width, joined to artist_means. Show it for Mia X, Beyoncé, Camila Cabello, Frank Ocean, Lil Skies, and Camilo. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -456,7 +483,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-9-answer
+#| label: complete-pooling-no-pooling-and-one-way-anova-10-answer
 #| echo: true
 artist_summary_scaled <- spotify_hier |>
   spread_draws(`(Intercept)`, b[, artist]) |>
@@ -475,19 +502,19 @@ artist_summary_scaled |>
 
 ###
 
-`Frank Ocean` (`40` songs) and `Lil Skies` (`3` songs) sit at comparable high popularity (`mu_j` of `69.5` vs `73.3`), yet `Lil Skies`'s 80% credible interval (`63.8` to `82.4`, width `18.7`) is `3.5` times wider than `Frank Ocean`'s (`66.8` to `72.2`, width `5.36`) because `40` songs pin down an artist's underlying mean far more tightly than `3`.
+Frank Ocean and Lil Skies have similar posterior means, but Lil Skies' interval is 3.5 times as wide. Lil Skies has 3 songs and Frank Ocean has 40, and more songs pin down an artist's mean more tightly.
 
-### Exercise 10
+### Exercise 11
 
-Quantify the exact partial-pooling shrinkage weight $\sigma_y^2 / (\sigma_y^2 + n_j \sigma_\mu^2)$ placed on the global mean versus each artist's local mean across all three models. Keep `spotify_complete`, `spotify_no_pooled`, `spotify_hier`, and `artist_summary_scaled` in that chunk and create a comparison table for `"Mia X"`, `"Lil Skies"`, `"Camila Cabello"`, and `"Frank Ocean"` showing `count`, observed `popularity`, `no_pool_est`, hierarchical `mu_j`, `complete_pool_est`, `shrinkage_weight_global`, and `pull_toward_global` (`|popularity - mu_j|`). Render.
+Keep the three models and `artist_summary_scaled`. For Mia X, Lil Skies, Camila Cabello, and Frank Ocean, compare the no pooled, hierarchical, and complete pooled estimates, the weight the hierarchical model puts on the global mean, and how far each artist moves. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-10
+#| label: complete-pooling-no-pooling-and-one-way-anova-11
 #| echo: false
 learnr2::question(
-  "Quantify the exact partial-pooling shrinkage weight placed on the global mean versus each artist's local mean across all three models. Keep spotify_complete, spotify_no_pooled, spotify_hier, and artist_summary_scaled in that chunk and create a comparison table for \"Mia X\", \"Lil Skies\", \"Camila Cabello\", and \"Frank Ocean\" showing count, observed popularity, no_pool_est, hierarchical mu_j, complete_pool_est, shrinkage_weight_global, and pull_toward_global. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep the three models and artist_summary_scaled. For Mia X, Lil Skies, Camila Cabello, and Frank Ocean, compare the no pooled, hierarchical, and complete pooled estimates, the weight the hierarchical model puts on the global mean, and how far each artist moves. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -496,7 +523,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-10-answer
+#| label: complete-pooling-no-pooling-and-one-way-anova-11-answer
 #| echo: true
 ran_pars_tbl <- tidy(spotify_hier, effects = "ran_pars")
 s_mu <- ran_pars_tbl$estimate[ran_pars_tbl$term == "sd_(Intercept).artist"]
@@ -521,19 +548,19 @@ artist_summary_scaled |>
 
 ###
 
-With only `3` songs, `Lil Skies` receives a `0.218` weight on the global mean and shrinks `6.0` points down from `79.3` to `73.3`—dropping below `Camila Cabello`'s `76.5` (`38` songs, global weight `0.022`, shift `0.6`) even though `Lil Skies` had the higher raw average! Likewise, `4`-song `Mia X` pulls `7.3` points upward from `13.2` to `20.5`.
+The weight on the global mean is $\sigma_y^2 / (\sigma_y^2 + n_j \sigma_\mu^2)$, so it shrinks as an artist's number of songs, $n_j$, grows. Lil Skies, with only 3 songs, gets a weight of 0.218 and falls below Camila Cabello, despite a higher raw average.
 
-### Exercise 11
+### Exercise 12
 
-Keep `spotify_hier` and `artist_summary_scaled` in that chunk and replace the table below them with a polished horizontal point-range plot of all `44` artists ordered by hierarchical posterior mean `mu_j`, displaying 80% credible intervals (`.lower` to `.upper`), overlaying each artist's observed sample mean `popularity` as a contrasting orange diamond, and adding a vertical dashed line at the global posterior mean $\mu = 52.2$, with clear title, subtitle, axis labels, legend, and source caption. Render.
+Replace the table with a plot of each artist's 80% credible interval for $\mu_j$, ordered by $\mu_j$, with the observed mean marked and a dashed line at 52.2. Add a title, a subtitle stating the main finding, a caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-11
+#| label: complete-pooling-no-pooling-and-one-way-anova-12
 #| echo: false
 learnr2::question(
-  "Keep spotify_hier and artist_summary_scaled in that chunk and replace the table below them with a polished horizontal point-range plot of all 44 artists ordered by hierarchical posterior mean mu_j, displaying 80% credible intervals (.lower to .upper), overlaying each artist's observed sample mean popularity as a contrasting orange diamond, and adding a vertical dashed line at the global posterior mean (52.2), with clear title, subtitle, axis labels, legend, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the table with a plot of each artist's 80% credible interval for \\mu_j, ordered by \\mu_j, with the observed mean marked and a dashed line at 52.2. Add a title, a subtitle stating the main finding, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -544,7 +571,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-11-answer
+#| label: complete-pooling-no-pooling-and-one-way-anova-12-answer
 #| echo: true
 #| fig-alt: "Horizontal point-range chart of 80% posterior credible intervals for mean song popularity across all 44 Spotify artists (ordered from Chris Goldarg and Mia X near 20 up to Camilo near 78.4), overlaid with orange diamonds for observed sample means and a vertical dashed line at the global mean of 52.2. Extreme small-sample artists like Mia X (observed 13.2 vs posterior 20.5) and Lil Skies (observed 79.3 vs posterior 73.3) visibly pull inward toward the dashed global mean."
 mu_hat <- tidy(spotify_hier, effects = "fixed")$estimate[1]
@@ -580,11 +607,36 @@ artist_summary_scaled |>
 
 ###
 
-Every orange diamond outside the middle band sits further from the dashed `52.2` line than its blue posterior point estimate, illustrating how hierarchical modeling tempers noisy small-sample extremes (`Mia X` and `Lil Skies`) while preserving high-precision estimates (`Frank Ocean` and `Camila Cabello`) in the bias-variance trade-off.
+Each observed mean far from the dashed line sits further out than its posterior estimate. The model tempers the noisy extremes of small samples, such as Mia X and Lil Skies, while barely moving artists with many songs.
 
-### Exercise 12
+### Exercise 13
 
-Commit and push your work in `analysis.qmd` with a clear commit message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: complete-pooling-no-pooling-and-one-way-anova-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows each of the 44 artists' hierarchical posterior mean popularity with an 80% credible interval, next to the artist's raw sample mean. The raw means sit further from the global mean of 52.2 than the posterior estimates, so the model shrinks artists toward the global mean.
+
+###
+
+Partial pooling trades a little bias for less variance. Each artist's estimate is a weighted average of its own mean and the global mean, with more weight on its own mean the more songs it has.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Add Spotify one-way ANOVA pooling comparison and shrinkage plot
@@ -593,10 +645,10 @@ Add Spotify one-way ANOVA pooling comparison and shrinkage plot
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: complete-pooling-no-pooling-and-one-way-anova-12
+#| label: complete-pooling-no-pooling-and-one-way-anova-14
 #| echo: false
 learnr2::question(
-  "Commit and push your work in analysis.qmd with a clear commit message such as: Add Spotify one-way ANOVA pooling comparison and shrinkage plot In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Add Spotify one-way ANOVA pooling comparison and shrinkage plot In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -612,15 +664,15 @@ e4f5g6h Load Bayesian hierarchical modeling packages
 
 ###
 
-Version-controlling each completed modeling milestone keeps your `spotify` one-way ANOVA workflow reproducible before adding posterior prediction and a second multilevel study.
+Complete pooling ignores the groups, and no pooling ignores what they share. The hierarchical model between them is also called a *one-way ANOVA* model.
 
 ## Posterior Prediction, Shrinkage, and School Vocabulary Gains
 
-Unlike no pooling, a Normal hierarchical model generates coherent posterior predictions $Y_{\text{new},j}$ for both observed groups (drawing directly from Layer 1 around $\mu_j^{(i)}$) and brand-new unobserved groups (drawing $\mu_{\text{new}}^{(i)}$ from Layer 2 around $\mu^{(i)}$ before simulating an individual outcome from Layer 1). After verifying both prediction pathways on `spotify`, we distinguish fixed predictors from grouping variables in `bikes` and `big_word_club` and fit a hierarchical one-way ANOVA model to evaluate children's vocabulary gains across `26` participating schools.
+A hierarchical model can predict for an artist in the data and for one it has never seen. We check both kinds of prediction on `spotify`, then fit the same model to vocabulary gains in 26 schools from `big_word_club`.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that simulates `spotify_hier` posterior predictions from scratch (without shortcut prediction functions) using random seed `84735`: extract the MCMC draws from `spotify_hier`, compute `mu_ocean = (Intercept) + b[(Intercept) artist:Frank_Ocean]` and draw `y_ocean` from a Normal distribution with mean `mu_ocean` and SD `sigma`, then draw an unobserved artist's mean `mu_mohsen` around `(Intercept)` with SD $\sigma_\mu$ followed by `y_mohsen` around `mu_mohsen` with SD `sigma`, summarizing means and 80% quantile intervals for `mu_ocean`, `y_ocean`, `mu_mohsen`, and `y_mohsen`. Render.
+Start a new chunk that, with seed 84735, uses the posterior draws of `spotify_hier` to simulate by hand the mean and a new song for Frank Ocean, and the same for a new artist, Mohsen Beats. Show the mean and 80% interval of each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -628,7 +680,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that simulates spotify_hier posterior predictions from scratch (without shortcut prediction functions) using random seed 84735: extract the MCMC draws from spotify_hier, compute mu_ocean for Frank Ocean and draw y_ocean from a Normal distribution with mean mu_ocean and SD sigma, then draw an unobserved artist's mean mu_mohsen around the global intercept with SD sigma_mu followed by y_mohsen around mu_mohsen with SD sigma, summarizing means and 80% quantile intervals for mu_ocean, y_ocean, mu_mohsen, and y_mohsen. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that, with seed 84735, uses the posterior draws of spotify_hier to simulate by hand the mean and a new song for Frank Ocean, and the same for a new artist, Mohsen Beats. Show the mean and 80% interval of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -659,11 +711,11 @@ hier_draws |>
 
 ###
 
-For observed `Frank Ocean`, adding Layer 1 song-to-song noise ($\sigma_y \approx 14.0$) widens the 80% interval almost sevenfold from `(66.8, 72.2)` for his underlying mean `mu_ocean` to `(52.4, 89.0)` for his next single song `y_ocean`. For unobserved `Mohsen Beats`, incorporating Layer 2 between-artist uncertainty (`mu_mohsen` spanning `32.2` to `72.4`) plus Layer 1 song variation yields an even broader 80% predictive interval of `(25.0, 79.2)` centered at `52.5`.
+For Frank Ocean, song-to-song noise makes his next song far less certain than his mean. For a new artist like Mohsen Beats, uncertainty about the artist's mean widens the 80% interval further, to 25.0 to 79.2.
 
 ### Exercise 2
 
-Verify that `rstanarm`'s posterior prediction engine automatically applies Layer 1 to observed artists and Layers 2 + 1 to new artists. Replace the code in that chunk so that, with random seed `84735`, it generates posterior predictive draws from `spotify_hier` for `"Frank Ocean"`, `"Lil Skies"`, `"Mohsen Beats"`, and `"Mia X"` in `shortcut_pred`, summarizing each artist's posterior predictive mean and 80% quantile interval. Render.
+Replace the code with predictions from `spotify_hier` for Frank Ocean, Lil Skies, Mohsen Beats, and Mia X, using seed 84735, saved as `shortcut_pred`. Show the mean and 80% interval of each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -671,7 +723,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-2
 #| echo: false
 learnr2::question(
-  "Verify that rstanarm's posterior prediction engine automatically applies Layer 1 to observed artists and Layers 2 + 1 to new artists. Replace the code in that chunk so that, with random seed 84735, it generates posterior predictive draws from spotify_hier for \"Frank Ocean\", \"Lil Skies\", \"Mohsen Beats\", and \"Mia X\" in shortcut_pred, summarizing each artist's posterior predictive mean and 80% quantile interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with predictions from spotify_hier for Frank Ocean, Lil Skies, Mohsen Beats, and Mia X, using seed 84735, saved as shortcut_pred. Show the mean and 80% interval of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -697,11 +749,11 @@ as_tibble(shortcut_pred) |>
 
 ###
 
-The shortcut predictions match our manual two-layer logic: `Frank Ocean` (`69.3`, `80%` CI `51.0` to `88.0`) has a `37.0`-point 80% predictive span, `Lil Skies` (`74.3`, `54.6` to `93.7`) is slightly wider (`39.1` points) because of greater uncertainty in $\mu_j$, and unseen `Mohsen Beats` (`52.4`, `26.4` to `80.8`) spans `54.4` points across all three sources of uncertainty.
+These match our hand calculations: **rstanarm** adds only song noise for artists it has seen, and artist uncertainty as well for new ones. Unseen Mohsen Beats gets the widest interval, 54.4 points across.
 
 ### Exercise 3
 
-Keep `shortcut_pred` in that chunk and replace the summary table below it with a posterior predictive area plot highlighting 80% inner probability intervals across `"Frank Ocean"`, `"Lil Skies"`, `"Mohsen Beats"`, and `"Mia X"`. Render.
+Keep `shortcut_pred`, and replace the table with a plot of the four predictive distributions, shading the middle 80% of each. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -709,7 +761,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-3
 #| echo: false
 learnr2::question(
-  "Keep shortcut_pred in that chunk and replace the summary table below it with a posterior predictive area plot highlighting 80% inner probability intervals across \"Frank Ocean\", \"Lil Skies\", \"Mohsen Beats\", and \"Mia X\". Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep shortcut_pred, and replace the table with a plot of the four predictive distributions, shading the middle 80% of each. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -729,11 +781,11 @@ mcmc_areas(shortcut_pred, prob = 0.80) +
 
 ###
 
-Comparing the four predictive densities side by side shows how hierarchical modeling preserves distinct expectations for observed artists (`Mia X` near `21` versus `Frank Ocean` near `69`) while seamlessly widening uncertainty around `52.4` for a newcomer like `Mohsen Beats`.
+Observed artists keep distinct predictions, Mia X near 21 and Frank Ocean near 69. A newcomer like Mohsen Beats is centered on the global mean, with more spread.
 
 ### Exercise 4
 
-Not every categorical variable belongs in `(1 | group)`: a variable that exhausts all categories of interest is a fixed predictor, whereas a random sample of many population groups is a grouping variable. Replace the code in that chunk so that it counts `weekend` in `bikes` and also prepares `bwc` from `big_word_club` (keeping treated students `treat == 1` with non-missing `score_pct_change` and converting `school_id` to a factor), printing a summary row with total students, participating school count, minimum and maximum students per school, and overall mean and SD of `score_pct_change`. Render.
+Replace the code with a count of `weekend` in `bikes`. Then create `bwc`, the treated students in `big_word_club` with a known `score_pct_change` and `school_id` as a factor, and summarize the number of students per school and their `score_pct_change`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -741,7 +793,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-4
 #| echo: false
 learnr2::question(
-  "Not every categorical variable belongs in a random-effects grouping term: a variable that exhausts all categories of interest is a fixed predictor, whereas a random sample of many population groups is a grouping variable. Replace the code in that chunk so that it counts weekend in bikes and also prepares bwc from big_word_club (keeping treated students treat == 1 with non-missing score_pct_change and converting school_id to a factor), printing a summary row with total students, participating school count, minimum and maximum students per school, and overall mean and SD of score_pct_change. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a count of weekend in bikes. Then create bwc, the treated students in big_word_club with a known score_pct_change and school_id as a factor, and summarize the number of students per school and their score_pct_change. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -776,11 +828,11 @@ bwc |>
 
 ###
 
-In `bikes`, `weekend` (`359` weekdays and `141` weekend days) covers every possible category and therefore acts as a fixed predictor. In `big_word_club`, `336` treated students (`12` to `17` per school, overall gain `6.27%` with SD `17.1%`) are nested inside `26` sampled schools drawn from thousands nationwide, making `school_id` a grouping variable.
+A variable whose categories are all the ones we care about, like `weekend`, is a predictor. The 26 schools are a sample from thousands, so `school_id` is a grouping variable.
 
 ### Exercise 5
 
-Inspect how raw school-level average vocabulary gains vary across the `26` Big Word Club schools. Keep `bwc` in that chunk, create `bwc_schools` with each school's student `count`, `mean_change`, and `sd_change` sorted in ascending order of `mean_change`, and print the three lowest-gain and three highest-gain schools. Render.
+Keep `bwc`, and create `bwc_schools`, each school's number of students and the mean and standard deviation of `score_pct_change`, sorted by mean. Show the three lowest and three highest schools. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -788,7 +840,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-5
 #| echo: false
 learnr2::question(
-  "Inspect how raw school-level average vocabulary gains vary across the 26 Big Word Club schools. Keep bwc in that chunk, create bwc_schools with each school's student count, mean_change, and sd_change sorted in ascending order of mean_change, and print the three lowest-gain and three highest-gain schools. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep bwc, and create bwc_schools, each school's number of students and the mean and standard deviation of score_pct_change, sorted by mean. Show the three lowest and three highest schools. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -814,11 +866,11 @@ bwc_schools |> slice(1:3, (n() - 2):n())
 
 ###
 
-Raw school sample means span from slight declines at Schools `6` (`-1.66%`, `13` students), `34` (`-1.36%`, `13` students), and `14` (`-1.35%`, `13` students) up to `+15.8%` at Schools `2` and `17` (`12` students each), yet within-school standard deviations run from `6.02%` to `28.1%`—even larger than the gap between extreme schools.
+School means range from a slight decline of 1.66% to a gain of 15.8%. Yet the standard deviation within a school runs as high as 28.1%, larger than the whole gap between schools.
 
 ### Exercise 6
 
-Keep `bwc` and `bwc_schools` in that chunk and replace the slice print below them with side-by-side boxplots of `score_pct_change` across `school_id` ordered by mean `score_pct_change`, including a horizontal dashed zero-change reference line. Render.
+Keep `bwc` and `bwc_schools`, and replace the printed rows with boxplots of `score_pct_change` for each school, ordered by school mean, with a dashed line at zero. Add a title, a subtitle, axis labels, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -826,7 +878,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-6
 #| echo: false
 learnr2::question(
-  "Keep bwc and bwc_schools in that chunk and replace the slice print below them with side-by-side boxplots of score_pct_change across school_id ordered by mean score_pct_change, including a horizontal dashed zero-change reference line. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Keep bwc and bwc_schools, and replace the printed rows with boxplots of score_pct_change for each school, ordered by school mean, with a dashed line at zero. Add a title, a subtitle, axis labels, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -856,11 +908,11 @@ bwc |>
 
 ###
 
-Nearly every school's interquartile box straddles the `0%`–`15%` region while individual students range from `-40%` to above `+80%`, signaling visually that $\sigma_y$ far exceeds $\sigma_\mu$ in this study.
+Most schools' boxes overlap, while individual students range from -40% to above +80%. The plot suggests that $\sigma_y$ is far larger than $\sigma_\mu$ in this study.
 
 ### Exercise 7
 
-Fit the hierarchical one-way ANOVA model (`score_pct_change ~ (1 | school_id)`) to test whether Big Word Club improves vocabulary overall and compare $\sigma_y$ against $\sigma_\mu$. Keep `bwc` and `bwc_schools` in that chunk and fit `bwc_hier` using a zero-centered autoscaled Normal intercept prior `(0, 2.5)`, autoscaled Exponential auxiliary prior `(1)`, unit-regularized `decov` covariance prior (`1, 1, 1, 1`), `2` chains, `1000` iterations, `refresh = 0`, and random seed `84735`, then print the 95% credible interval for $\mu$, the random-parameter estimates, and posterior summaries of $P(\mu > 0 \mid \vec{y})$ and the intraclass correlation. Render.
+Keep `bwc` and `bwc_schools`, and fit `bwc_hier`, a hierarchical model of `score_pct_change` with a random intercept for each school, an intercept prior centered at 0, 2 chains of 1,000 iterations, and seed 84735. Show $\mu$ with a 95% interval, the probability that $\mu > 0$, and the intraclass correlation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -868,7 +920,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-7
 #| echo: false
 learnr2::question(
-  "Fit the hierarchical one-way ANOVA model (score_pct_change ~ (1 | school_id)) to test whether Big Word Club improves vocabulary overall and compare within-school against between-school variability. Keep bwc and bwc_schools in that chunk and fit bwc_hier using a zero-centered autoscaled Normal intercept prior (0, 2.5), autoscaled Exponential auxiliary prior (1), unit-regularized decov covariance prior (1, 1, 1, 1), 2 chains, 1000 iterations, refresh = 0, and random seed 84735, then print the 95% credible interval for the global mean, the random-parameter estimates, and posterior summaries of the probability that the global mean exceeds 0 and the intraclass correlation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep bwc and bwc_schools, and fit bwc_hier, a hierarchical model of score_pct_change with a random intercept for each school, an intercept prior centered at 0, 2 chains of 1,000 iterations, and seed 84735. Show mu with a 95% interval, the probability that mu > 0, and the intraclass correlation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -910,13 +962,15 @@ as_tibble(bwc_hier) |>
   )
 ```
 
+The rest of this section uses `bwc_hier`. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Even starting from a skeptical baseline prior centered at `0%`, the global average vocabulary gain $\mu$ has posterior median `6.28%` with a 95% credible interval of `(4.13%, 8.38%)` and `100%` of MCMC draws above zero ($P(\mu > 0 \mid \vec{y}) = 1.000$). Within-school student variability ($\sigma_y = 16.9%$) is nearly six times larger than between-school variability ($\sigma_\mu = 2.84%$, posterior draw median `2.40%`), leaving a median intraclass correlation of just `0.020` (`2.0%` of total variance between schools).
+Even with a skeptical prior centered at 0, the average gain $\mu$ is 6.28%, and every posterior draw is above zero. Students vary much more within a school than schools vary from each other, so the intraclass correlation is just 0.020.
 
 ### Exercise 8
 
-Examine school-specific posterior means $\mu_j = \mu + b_j$ and evaluate whether School `10` convincingly surpassed a `5%` average vocabulary gain. Keep `bwc_hier` and `bwc_schools` in that chunk, extract MCMC draws of `(Intercept)` and each school offset `b` into `bwc_mu_draws`, compute 80% posterior mean-quantile intervals in `bwc_school_post` joined with `bwc_schools`, and print both the row for School `10` and the posterior probability $P(\mu_{10} > 5 \mid \vec{y})$. Render.
+Keep `bwc_hier` and `bwc_schools`. Build `bwc_mu_draws`, the posterior draws of each school's mean, and `bwc_school_post`, their 80% intervals joined to `bwc_schools`. Show School 10's row and the probability that its mean exceeds 5%. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -924,7 +978,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-8
 #| echo: false
 learnr2::question(
-  "Examine school-specific posterior means and evaluate whether School 10 convincingly surpassed a 5% average vocabulary gain. Keep bwc_hier and bwc_schools in that chunk, extract MCMC draws of the global intercept and each school offset b into bwc_mu_draws, compute 80% posterior mean-quantile intervals in bwc_school_post joined with bwc_schools, and print both the row for School 10 and the posterior probability that School 10's mean gain exceeds 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep bwc_hier and bwc_schools. Build bwc_mu_draws, the posterior draws of each school's mean, and bwc_school_post, their 80% intervals joined to bwc_schools. Show School 10's row and the probability that its mean exceeds 5%. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -956,11 +1010,11 @@ bwc_mu_draws |>
 
 ###
 
-Although School `10`'s `17` observed students averaged only `3.04%` vocabulary growth, borrowing strength from the other `25` schools pulls $\mu_{10}$ up to a posterior mean of `5.40%` (`80%` CI `2.39%` to `7.97%`). Even so, only `62.4%` of posterior draws exceed `5%`, falling well short of strong certainty that School `10` cleared the `5%` mark.
+School 10's students averaged only 3.04%, but borrowing strength from the other schools pulls its posterior mean above 5%. Still, only 62.4% of draws exceed 5%, far from certainty.
 
 ### Exercise 9
 
-See how strongly $\sigma_y \gg \sigma_\mu$ pulls the lowest-scoring and highest-scoring schools toward the global mean. Keep `bwc_school_post` in that chunk and display `school_id`, `count`, observed `mean_change`, hierarchical posterior mean `mu_j`, `.lower`, `.upper`, and `shrinkage_shift` (`mu_j - mean_change`) for the two lowest-observed and two highest-observed schools (`6`, `34`, `2`, and `17`). Render.
+Keep `bwc_school_post`, and show the two lowest and two highest schools by observed mean, with their posterior means, 80% intervals, and how far each moved. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -968,7 +1022,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-9
 #| echo: false
 learnr2::question(
-  "See how strongly large within-school variability relative to between-school variability pulls the lowest-scoring and highest-scoring schools toward the global mean. Keep bwc_school_post in that chunk and display school_id, count, observed mean_change, hierarchical posterior mean mu_j, .lower, .upper, and shrinkage_shift (mu_j - mean_change) for the two lowest-observed and two highest-observed schools (6, 34, 2, and 17). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep bwc_school_post, and show the two lowest and two highest schools by observed mean, with their posterior means, 80% intervals, and how far each moved. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -987,11 +1041,11 @@ bwc_school_post |>
 
 ###
 
-Because student-to-student noise (`16.9%`) swamps school-to-school differences (`2.84%`), School `6` jumps `+6.27` percentage points from an observed `-1.66%` loss to a positive `+4.61%` posterior mean (`80%` CI `0.99%` to `7.39%`), while School `17` shrinks `-7.61` points from `+15.8%` down to `+8.19%` (`5.04%` to `12.1%`). Every one of the `26` schools has a positive posterior mean gain!
+Because student noise swamps school differences, School 6 moves from a loss to a gain of 4.61%, and School 17 falls from 15.8% to 8.19%. Every school has a positive posterior mean.
 
 ### Exercise 10
 
-Predict the vocabulary percentage change $Y_{\text{new},j}$ of an individual new student enrolling at observed School `6`, observed School `17`, or a brand-new school `"Bayes Prep"`. Keep `bwc_hier` and `bwc_school_post` in that chunk and, with random seed `84735`, simulate posterior predictions for `school_id` values `"6"`, `"17"`, and `"Bayes Prep"`, summarizing each school's posterior predictive mean and 80% quantile interval. Render.
+Keep `bwc_hier`, and with seed 84735 predict the score change of a new student at School 6, at School 17, and at a new school, Bayes Prep. Show the mean and 80% interval of each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -999,7 +1053,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-10
 #| echo: false
 learnr2::question(
-  "Predict the vocabulary percentage change of an individual new student enrolling at observed School 6, observed School 17, or a brand-new school \"Bayes Prep\". Keep bwc_hier and bwc_school_post in that chunk and, with random seed 84735, simulate posterior predictions for school_id values \"6\", \"17\", and \"Bayes Prep\", summarizing each school's posterior predictive mean and 80% quantile interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep bwc_hier, and with seed 84735 predict the score change of a new student at School 6, at School 17, and at a new school, Bayes Prep. Show the mean and 80% interval of each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1025,11 +1079,11 @@ as_tibble(bwc_pred) |>
 
 ###
 
-All three 80% posterior predictive intervals span roughly `45` percentage points—`(-17.3%, 26.8%)` at `School 6`, `(-14.0%, 30.7%)` at `School 17`, and `(-16.0%, 30.1%)` at unseen `Bayes Prep`—because when $\sigma_\mu$ (`2.84%`) is tiny relative to $\sigma_y$ (`16.9%`), adding Layer 2 uncertainty for a new school barely widens individual student predictions.
+All three 80% intervals span about 45 percentage points. Because $\sigma_\mu$ is tiny next to $\sigma_y$, a new school adds almost no uncertainty to a student's prediction.
 
 ### Exercise 11
 
-Keep `bwc_hier` and `bwc_school_post` in that chunk and replace the prediction summary below them with a polished shrinkage plot across all `26` participating Big Word Club schools ordered by observed `mean_change`, showing 80% hierarchical credible intervals for $\mu_j$, contrasting red triangles for raw school sample means `mean_change`, a vertical dashed line at global mean $\mu = 6.28%$, and a dotted zero-change line, complete with informative title, subtitle, labels, legend, and source caption. Render.
+Replace the table with a plot of each school's 80% credible interval for $\mu_j$, ordered by observed mean, with the observed mean marked and lines at the global mean and at zero. Add a title, a subtitle stating the main finding, a caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1037,7 +1091,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-11
 #| echo: false
 learnr2::question(
-  "Keep bwc_hier and bwc_school_post in that chunk and replace the prediction summary below them with a polished shrinkage plot across all 26 participating Big Word Club schools ordered by observed mean_change, showing 80% hierarchical credible intervals for mu_j, contrasting red triangles for raw school sample means mean_change, a vertical dashed line at the global mean (6.28%), and a dotted zero-change line, complete with informative title, subtitle, labels, legend, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the table with a plot of each school's 80% credible interval for \\mu_j, ordered by observed mean, with the observed mean marked and lines at the global mean and at zero. Add a title, a subtitle stating the main finding, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1085,11 +1139,36 @@ bwc_school_post |>
 
 ###
 
-Contrasting this dramatic compression (`-1.66%` to `+15.8%` pulled into `+4.56%` to `+8.30%`) with the gentler `spotify` plot demonstrates Chapter 16's core shrinkage principle: when within-group noise dominates between-group differences ($\sigma_y \gg \sigma_\mu$), partial pooling prevents us from over-interpreting noisy small-group averages as true school failures or miracles.
+When noise within groups dominates the differences between them, partial pooling keeps us from reading noisy school averages as real failures or miracles.
 
 ### Exercise 12
 
-Commit and push your work in `analysis.qmd` with a clear commit message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows the 26 schools' observed average vocabulary gains next to their hierarchical posterior means with 80% credible intervals. The subtitle says within-school noise is large compared with school differences, and the raw averages, from -1.7% to +15.8%, are pulled into +4.6% to +8.3%.
+
+###
+
+The Spotify artists shrank a little, while these schools shrank strongly. The intraclass correlation, 0.535 for Spotify against 0.020 here, tells you in advance how much shrinkage to expect.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Complete multilevel posterior predictions and Big Word Club shrinkage analysis
@@ -1098,10 +1177,10 @@ Complete multilevel posterior predictions and Big Word Club shrinkage analysis
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-12
+#| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-13
 #| echo: false
 learnr2::question(
-  "Commit and push your work in analysis.qmd with a clear commit message such as: Complete multilevel posterior predictions and Big Word Club shrinkage analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Complete multilevel posterior predictions and Big Word Club shrinkage analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1117,13 +1196,13 @@ e4f5g6h Load Bayesian hierarchical modeling packages
 
 ###
 
-Committing both multilevel analyses preserves a complete record comparing moderate shrinkage (`spotify`, intraclass correlation `0.535`) against strong shrinkage (`big_word_club`, intraclass correlation `0.020`).
+Big Word Club raised vocabulary scores on average, with a posterior median gain of 6.28%. The differences between schools, by contrast, are mostly noise.
 
 ## Summary
 
-This tutorial covered [Chapter 16: Normal Hierarchical Models without Predictors](https://www.bayesrulesbook.com/chapter-16.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to compare complete pooling, no pooling, and Normal hierarchical one-way ANOVA models, decompose within-group and between-group variance ($\sigma_y^2$ and $\sigma_\mu^2$) to compute intraclass correlations, quantify partial-pooling shrinkage across uneven group sample sizes, and generate posterior predictions for both observed and unseen groups.
+This tutorial covered [Chapter 16: Normal Hierarchical Models without Predictors](https://www.bayesrulesbook.com/chapter-16.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You compared complete pooling, no pooling, and hierarchical models, split variance into parts between and within groups, measured shrinkage, and predicted for observed and new groups.
 
-For implementation details on covariance priors and multilevel sampling in Stan, read the [**rstanarm** Hierarchical Linear Models vignette](https://mc-stan.org/rstanarm/articles/glmer.html). For the randomized evaluation behind `big_word_club`, explore Kalil, Mayer, and Oreopoulos's 2020 ICPSR study "[Closing the Word Gap with Big Word Club](https://doi.org/10.3886/E117330V1)".
+For covariance priors in Stan, read the [**rstanarm** Hierarchical Linear Models vignette](https://mc-stan.org/rstanarm/articles/glmer.html). For the study behind `big_word_club`, see Kalil, Mayer, and Oreopoulos's "[Closing the Word Gap with Big Word Club](https://doi.org/10.3886/E117330V1)."
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1149,7 +1228,7 @@ Your answer should look like `https://github.com/your-github-username/normal-hie
 
 ###
 
-Your repository now documents how Bayesian one-way ANOVA models balance bias and variance across `44` Spotify artists and `26` Big Word Club schools.
+`big_word_club` comes from a randomized evaluation, and this tutorial used only its treated students.
 
 ### Exercise 2
 
@@ -1177,7 +1256,7 @@ Your answer should look like `https://your-github-username.github.io/normal-hier
 
 ###
 
-With intercept-only Normal hierarchical models mastered, Chapter 17 extends these group-specific intercepts by introducing observation-level and group-level predictors $X$ with varying slopes.
+How much a group shrinks depends on two things: how many observations it has, and how large $\sigma_y$ is compared with $\sigma_\mu$.
 
 ## Your Answers
 

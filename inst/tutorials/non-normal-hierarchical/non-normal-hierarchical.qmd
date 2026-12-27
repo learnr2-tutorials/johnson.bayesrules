@@ -34,7 +34,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 18: Non-Normal Hierarchical Regression and Classification](https://www.bayesrulesbook.com/chapter-18.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to combine generalized linear model link functions with group-specific random intercepts to fit Bayesian hierarchical logistic regression models for grouped binary outcomes, classify observations in seen and unseen groups across probability cutoffs, and compare hierarchical Poisson and Negative Binomial regression models for overdispersed count data.
+This tutorial covers [Chapter 18: Non-Normal Hierarchical Regression and Classification](https://www.bayesrulesbook.com/chapter-18.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will fit hierarchical logistic regression to grouped binary outcomes, and hierarchical Poisson and Negative Binomial regression to grouped counts. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -72,7 +72,7 @@ analysis_files
 
 ###
 
-Hierarchical generalized linear models express the transformed conditional mean $g(E(Y_{ij} \mid \dots)) = (\beta_0 + b_{0j}) + \beta_1 X_{ij1} + \dots + \beta_p X_{ijp}$ through a family-specific link function $g(\cdot)$, uniting Unit 3's Bernoulli, Poisson, and Negative Binomial likelihoods with Unit 4's partial pooling across groups.
+A hierarchical generalized linear model passes the mean through a link function, such as the log-odds or the log, and gives each group its own intercept. It joins the Bernoulli, Poisson, and Negative Binomial models of Unit 3 with the partial pooling of Unit 4.
 
 ### Exercise 2
 
@@ -105,15 +105,15 @@ library(scales)
 
 ###
 
-**bayesrules** provides the Himalayan climbing subset `climbers_sub` and Chicago rental dataset `airbnb` along with classification and prediction evaluators, while `stan_glmer()` in **rstanarm** fits precompiled multilevel generalized linear models without waiting for C++ compilation.
+**bayesrules** provides the Himalayan climbing data `climbers_sub` and the Chicago rental data `airbnb`. **rstanarm** fits multilevel generalized linear models with precompiled Stan code, so nothing needs to compile.
 
 ## Hierarchical Logistic Regression
 
-Climbers attempting peaks in the Nepali Himalaya travel in shared expeditions whose members face the same peak, leaders, route, and weather, violating the independence assumption of complete-pooling logistic regression. Letting $Y_{ij} \mid \pi_{ij} \sim \text{Bern}(\pi_{ij})$ denote whether climber $i$ in expedition $j$ summits, a random-intercepts logistic model sets $\log(\pi_{ij} / (1 - \pi_{ij})) = (\beta_0 + b_{0j}) + \beta_1 X_{ij1} + \beta_2 X_{ij2}$ with $b_{0j} \mid \sigma_0 \stackrel{\text{ind}}{\sim} N(0, \sigma_0^2)$.
+Climbers in the Nepali Himalaya travel in expeditions whose members share the same peak, leaders, route, and weather. Their outcomes are not independent, so we give each expedition its own intercept in a logistic regression of summit success.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that selects `expedition_id`, `member_id`, `success`, `year`, `season`, `age`, `expedition_role`, and `oxygen_used` from `climbers_sub` and summarizes total climbers `n_climbers`, distinct expeditions `n_expeditions`, successful ascents `successes`, unsuccessful attempts `failures`, and overall summit proportion `success_rate`. Render.
+Add a chunk that summarizes `climbers_sub`: the numbers of climbers and expeditions, the numbers who did and did not reach the summit, and the success rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -121,7 +121,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that selects expedition_id, member_id, success, year, season, age, expedition_role, and oxygen_used from climbers_sub and summarizes total climbers n_climbers, distinct expeditions n_expeditions, successful ascents successes, unsuccessful attempts failures, and overall summit proportion success_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that summarizes climbers_sub: the numbers of climbers and expeditions, the numbers who did and did not reach the summit, and the success rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -148,11 +148,11 @@ climbers_sub |>
 
 ###
 
-Across `2,076` Himalayan climbers spanning `200` expeditions since 1978, only `807` (`38.9%`) summited their peak while `1,269` (`61.1%`) turned back. Whereas `member_id` identifies individual climbers and `season`, `expedition_role`, and `oxygen_used` have fixed repeatable levels that serve as predictors, `expedition_id` defines the grouping variable sampled from a broader population of expeditions.
+Only 38.9% of the 2,076 climbers reached the summit. `expedition_id` is the grouping variable, since its 200 expeditions are a sample from a larger population of expeditions.
 
 ### Exercise 2
 
-Explore how strongly summit outcomes cluster by expedition across all `200` expeditions in `climbers_sub`. Replace the code in that chunk so that it computes `team_size` and `success_rate` per `expedition_id`, and then summarizes `n_expeditions`, `mean_team_size`, `median_team_size`, the count `zero_success_exps` and proportion `zero_success_share` of expeditions with a `0%` summit rate, and the count `full_success_exps` and proportion `full_success_share` with a `100%` summit rate. Render.
+Replace the code with a summary of the 200 expeditions: their mean and median team size, and the number and share of expeditions with a success rate of 0% and of 100%. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -160,7 +160,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-2
 #| echo: false
 learnr2::question(
-  "Explore how strongly summit outcomes cluster by expedition across all 200 expeditions in climbers_sub. Replace the code in that chunk so that it computes team_size and success_rate per expedition_id, and then summarizes n_expeditions, mean_team_size, median_team_size, the count zero_success_exps and proportion zero_success_share of expeditions with a 0% summit rate, and the count full_success_exps and proportion full_success_share with a 100% summit rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a summary of the 200 expeditions: their mean and median team size, and the number and share of expeditions with a success rate of 0% and of 100%. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -190,11 +190,11 @@ climbers_sub |>
 
 ###
 
-Expeditions average `10.4` climbers (`median = 9`), and `86` of the `200` expeditions (`43.0%`) saw zero climbers reach the summit while `18` (`9.0%`) achieved a `100%` summit rate. Because teammates succeed or retreat together under shared storms and route conditions, ignoring `expedition_id` would severely overstate the number of independent observations.
+In 86 of the 200 expeditions no one reached the summit, while in 18 everyone did. Teammates succeed or fail together, so treating every climber as independent would overstate how much information we have.
 
 ### Exercise 3
 
-Examine how climber age $X_{ij1}$ and supplemental oxygen use $X_{ij2}$ relate to summit success across `climbers_sub`. Replace the code in that chunk so that it groups `climbers_sub` by `oxygen_used` and computes climber count `n`, `mean_age`, `sd_age`, `successes`, and `success_rate`. Render.
+Replace the code with a summary for each value of `oxygen_used`: the number of climbers, the mean and standard deviation of `age`, the number of successes, and the success rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -202,7 +202,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-3
 #| echo: false
 learnr2::question(
-  "Examine how climber age and supplemental oxygen use relate to summit success across climbers_sub. Replace the code in that chunk so that it groups climbers_sub by oxygen_used and computes climber count n, mean_age, sd_age, successes, and success_rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a summary for each value of oxygen_used: the number of climbers, the mean and standard deviation of age, the number of successes, and the success rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -226,11 +226,11 @@ climbers_sub |>
 
 ###
 
-Summit rates jump nearly fourfold from `20.9%` (`309` of `1,475` climbers) without supplemental oxygen to `82.9%` (`498` of `601` climbers) with oxygen, while climbers using oxygen are only slightly younger on average (`35.7` vs `37.5` years).
+The success rate is 20.9% without oxygen and 82.9% with it, nearly four times as high. Climbers using oxygen are only slightly younger on average.
 
 ### Exercise 4
 
-To keep Markov chain Monte Carlo estimation fast while preserving full multi-climber teams, draw a reproducible sample of `30` expeditions and fit the random-intercepts logistic model (Equation 18.1). Replace the code in that chunk so that with random seed `84735` it samples `30` distinct `expedition_id` values from `climbers_sub` into `climbers_sample` (retaining `expedition_id`, `success`, `age`, and `oxygen_used`), fits a Bayesian hierarchical binomial regression `climb_model` of `success` on `age`, `oxygen_used`, and expedition random intercepts using autoscaled weakly informative $N(0, 2.5^2)$ priors on the centered intercept and slopes and an autoscaled $\text{Exp}(1)$ auxiliary prior across `2` chains of `1,000` iterations (`refresh = 0`, seed `84735`), and displays fixed-effect estimates, standard errors, and 80% credible intervals rounded to 3 decimal places. Render.
+With seed 84735, sample 30 expeditions into `climbers_sample`. Fit `climb_model`, a logistic regression of `success` on `age` and `oxygen_used` with a random intercept for each expedition, using 2 chains of 1,000 iterations and seed 84735. Show the fixed effects with 80% credible intervals, and hide messages and warnings. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -238,7 +238,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-4
 #| echo: false
 learnr2::question(
-  "To keep Markov chain Monte Carlo estimation fast while preserving full multi-climber teams, draw a reproducible sample of 30 expeditions and fit the random-intercepts logistic model (Equation 18.1). Replace the code in that chunk so that with random seed 84735 it samples 30 distinct expedition_id values from climbers_sub into climbers_sample (retaining expedition_id, success, age, and oxygen_used), fits a Bayesian hierarchical binomial regression climb_model of success on age, oxygen_used, and expedition random intercepts using autoscaled weakly informative N(0, 2.5^2) priors on the centered intercept and slopes and an autoscaled Exp(1) auxiliary prior across 2 chains of 1,000 iterations (refresh = 0, seed = 84735), and displays fixed-effect estimates, standard errors, and 80% credible intervals rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, sample 30 expeditions into climbers_sample. Fit climb_model, a logistic regression of success on age and oxygen_used with a random intercept for each expedition, using 2 chains of 1,000 iterations and seed 84735. Show the fixed effects with 80% credible intervals, and hide messages and warnings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -278,13 +278,15 @@ tidy(climb_model, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 ```
 
+The rest of this section uses `climbers_sample` and `climb_model`. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Across the `312` climbers in `climbers_sample`, the global posterior median log-odds equation is $\log(\pi / (1 - \pi)) = -0.937 - 0.048 X_1 + 3.730 X_2$, with an 80% credible interval for `age` (`-0.084` to `-0.017`) entirely below zero and for `oxygen_usedTRUE` (`2.440` to `5.320`) well above zero.
+Across the 312 climbers in the sample, the 80% credible interval for `age` lies entirely below zero and the one for oxygen use lies well above it. Older climbers are less likely to reach the summit, and climbers using oxygen are more likely.
 
 ### Exercise 5
 
-Keep that `climb_model` chunk in place so it does not need to be re-estimated, and add a new working chunk below it in `analysis.qmd` that translates the fixed-effect log-odds estimates and 80% credible intervals into multiplicative odds ratios (`odds_ratio`, `or_low`, `or_high`) and prints the hierarchical random-intercept standard deviation $\sigma_0$ across expeditions. Render.
+Keep that chunk as it is, so the model is not refit, and add a new chunk below it. Turn the fixed effects and their 80% credible intervals into odds ratios, and show the standard deviation of the expedition intercepts. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -292,7 +294,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-5
 #| echo: false
 learnr2::question(
-  "Keep that climb_model chunk in place so it does not need to be re-estimated, and add a new working chunk below it in analysis.qmd that translates the fixed-effect log-odds estimates and 80% credible intervals into multiplicative odds ratios (odds_ratio, or_low, or_high) and prints the hierarchical random-intercept standard deviation sigma_0 across expeditions. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep that chunk as it is, so the model is not refit, and add a new chunk below it. Turn the fixed effects and their 80% credible intervals into odds ratios, and show the standard deviation of the expedition intercepts. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -318,11 +320,11 @@ tidy(climb_model, effects = "ran_pars") |>
 
 ###
 
-Controlling for oxygen use, each additional year of age multiplies summit odds by `0.953` (`80% CI: 0.920 to 0.983`, a `1.7%` to `8.0%` decrease per year), whereas supplemental oxygen multiplies summit odds `41.5`-fold (`80% CI: 11.5 to 204`). Meanwhile, $\sigma_0 = 3.59$ on the log-odds scale confirms massive baseline variability in summit difficulty from expedition to expedition.
+Each extra year of age multiplies the odds of success by 0.953, while oxygen multiplies them by 41.5. The standard deviation of the expedition intercepts, 3.59 on the log-odds scale, shows that expeditions differ hugely in difficulty.
 
 ### Exercise 6
 
-Run a posterior predictive check on the overall summit rate in `climbers_sample` (Figure 18.3). Replace the code in that working chunk so that with random seed `84735` it simulates `100` posterior predictive datasets from `climb_model`, calculates the proportion of successful climbers in each simulated dataset, and summarizes `observed_rate` alongside the simulated `ppc_median`, 10th percentile `ppc_q10`, 90th percentile `ppc_q90`, `ppc_min`, and `ppc_max` rounded to 3 decimal places. Render.
+Replace the code in the new chunk with a posterior predictive check. With seed 84735, simulate 100 datasets from `climb_model`, and compare a summary of their success rates with the observed rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -330,7 +332,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-6
 #| echo: false
 learnr2::question(
-  "Run a posterior predictive check on the overall summit rate in climbers_sample (Figure 18.3). Replace the code in that working chunk so that with random seed 84735 it simulates 100 posterior predictive datasets from climb_model, calculates the proportion of successful climbers in each simulated dataset, and summarizes observed_rate alongside the simulated ppc_median, 10th percentile ppc_q10, 90th percentile ppc_q90, ppc_min, and ppc_max rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code in the new chunk with a posterior predictive check. With seed 84735, simulate 100 datasets from climb_model, and compare a summary of their success rates with the observed rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -358,11 +360,11 @@ tibble(
 
 ###
 
-Across `100` posterior replicated datasets, simulated summit rates span `27.2%` to `36.5%` (`80%` interval `29.5%` to `35.3%`) with a median of `32.1%` that matches the observed `32.1%` (`100 / 312`) summit rate in `climbers_sample`.
+The simulated success rates have a median of 32.1%, the same as the observed rate. The model captures the overall share of climbers who reach the summit.
 
 ### Exercise 7
 
-Suppose four climbers set out on a brand-new expedition `"new_expedition"`: two aged `20` (`oxygen_used` `FALSE` and `TRUE`) and two aged `60` (`oxygen_used` `FALSE` and `TRUE`). Replace the code in that working chunk so that with random seed `84735` it generates binary posterior predictions for those four climbers from `climb_model` and reports each climber's `pred_prob` (rounded to 3 decimal places) and binary classification `classify_050` under a `0.50` probability cutoff. Render.
+Predict for four climbers on a new expedition: ages 20 and 60, each with and without oxygen. With seed 84735, show each climber's predicted probability of success and whether a cutoff of 0.5 classifies them as successful. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -370,7 +372,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-7
 #| echo: false
 learnr2::question(
-  "Suppose four climbers set out on a brand-new expedition \"new_expedition\": two aged 20 (oxygen_used FALSE and TRUE) and two aged 60 (oxygen_used FALSE and TRUE). Replace the code in that working chunk so that with random seed 84735 it generates binary posterior predictions for those four climbers from climb_model and reports each climber's pred_prob (rounded to 3 decimal places) and binary classification classify_050 under a 0.50 probability cutoff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Predict for four climbers on a new expedition: ages 20 and 60, each with and without oxygen. With seed 84735, show each climber's predicted probability of success and whether a cutoff of 0.5 classifies them as successful. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -400,11 +402,11 @@ new_expedition |>
 
 ###
 
-Because `posterior_predict()` draws a fresh expedition random intercept $b_{0,\text{new}} \sim N(0, \sigma_0^2)$ on every MCMC iteration, predicted summit probabilities moderate toward `0.50`—from `67.8%` for the 20-year-old on oxygen down to `16.2%` for the 60-year-old without oxygen, leaving the 60-year-old on oxygen at `48.9%` just shy of the `0.50` threshold.
+A new expedition gets a fresh random intercept in every draw, which pulls the predictions toward 0.5. The probability for a 60-year-old on oxygen is 48.9%, just below the cutoff.
 
 ### Exercise 8
 
-In high-altitude mountaineering, falsely predicting a safe summit when a climber will fail carries severe injury risks, motivating higher *specificity* (true negative rate). Replace the code in that working chunk so that with random seed `84735` before each evaluation it computes classification summaries for `climb_model` on `climbers_sample` at probability cutoffs `0.50` and `0.65`, printing a two-row comparison of `cutoff`, `sensitivity`, `specificity`, and `overall_accuracy` rounded to 3 decimal places. Render.
+Compare classification summaries of `climb_model` on `climbers_sample` at cutoffs of 0.5 and 0.65, setting seed 84735 before each. Show the sensitivity, specificity, and overall accuracy at each cutoff. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -412,7 +414,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-8
 #| echo: false
 learnr2::question(
-  "In high-altitude mountaineering, falsely predicting a safe summit when a climber will fail carries severe injury risks, motivating higher specificity (true negative rate). Replace the code in that working chunk so that with random seed 84735 before each evaluation it computes classification summaries for climb_model on climbers_sample at probability cutoffs 0.50 and 0.65, printing a two-row comparison of cutoff, sensitivity, specificity, and overall_accuracy rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Compare classification summaries of climb_model on climbers_sample at cutoffs of 0.5 and 0.65, setting seed 84735 before each. Show the sensitivity, specificity, and overall accuracy at each cutoff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -444,11 +446,11 @@ tibble(
 
 ###
 
-Raising the classification cutoff from `0.50` to `0.65` lifts specificity past the chapter's 95% target from `92.9%` to `96.7%` while maintaining `91.0%` overall accuracy, trading away sensitivity (`90.0%` down to `79.0%`) by requiring stronger posterior evidence before predicting summit success.
+Predicting a summit for a climber who will fail is dangerous, so we want high *specificity*, the share of failures predicted correctly. Raising the cutoff to 0.65 lifts it from 92.9% to 96.7%, at the cost of sensitivity.
 
 ### Exercise 9
 
-Inspect how individual expeditions deviate from the global baseline via their random-intercept tweaks $b_{0j} = \beta_{0j} - \beta_0$. Replace the code in that working chunk so that it tidies group-level random intercepts from `climb_model` with 80% credible intervals, sorts by `estimate`, and displays the 3 lowest-baseline and 3 highest-baseline expeditions rounded to 2 decimal places. Render.
+Replace the code with the expedition intercepts from `climb_model`, with 80% credible intervals, showing the 3 lowest and the 3 highest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -456,7 +458,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-logistic-regression-9
 #| echo: false
 learnr2::question(
-  "Inspect how individual expeditions deviate from the global baseline via their random-intercept tweaks b_0j = beta_0j - beta_0. Replace the code in that working chunk so that it tidies group-level random intercepts from climb_model with 80% credible intervals, sorts by estimate, and displays the 3 lowest-baseline and 3 highest-baseline expeditions rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with the expedition intercepts from climb_model, with 80% credible intervals, showing the 3 lowest and the 3 highest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -479,11 +481,11 @@ bind_rows(slice_head(ran_exps, n = 3), slice_tail(ran_exps, n = 3))
 
 ###
 
-Failed Everest and Nemjung expeditions such as `EVER99107` ($b_{0j} = -3.62$, `80% CI: -6.75 to -1.30`) sit far below the global log-odds intercept, whereas Ama Dablam and Cho Oyu teams like `AMAD11340` ($b_{0j} = 5.56$, `80% CI: 3.54 to 8.58`) enjoyed dramatically higher team-wide summit baselines even after accounting for age and oxygen.
+Expedition EVER99107 sits far below the global intercept, with an estimate of -3.62, while AMAD11340 sits far above it, at 5.56. These differences remain after accounting for age and oxygen.
 
 ### Exercise 10
 
-Visualize `100` posterior plausible global probability curves ($b_{0j} = 0$, matching Figure 18.4) across climber ages `18` to `65` for both levels of `oxygen_used`. Replace the code in that working chunk so that with random seed `84735` it draws `100` global expected-probability trajectories across an `18`–`65` age grid for `oxygen_used` (`FALSE` and `TRUE`) and plots translucent fitted lines of summit probability against `age` colored by `oxygen_used`. Render.
+With seed 84735, plot 100 posterior curves of the probability of success against `age`, from 18 to 65, for a typical expedition, with one color for each value of `oxygen_used`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -491,7 +493,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: hierarchical-logistic-regression-10
 #| echo: false
 learnr2::question(
-  "Visualize 100 posterior plausible global probability curves (b_0j = 0, matching Figure 18.4) across climber ages 18 to 65 for both levels of oxygen_used. Replace the code in that working chunk so that with random seed 84735 it draws 100 global expected-probability trajectories across an 18-65 age grid for oxygen_used (FALSE and TRUE) and plots translucent fitted lines of summit probability against age colored by oxygen_used. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "With seed 84735, plot 100 posterior curves of the probability of success against age, from 18 to 65, for a typical expedition, with one color for each value of oxygen_used. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -518,11 +520,11 @@ expand_grid(
 
 ###
 
-Setting `re_formula = NA` isolates the global typical-expedition relationship ($b_{0j} = 0$): posterior uncertainty is widest among older climbers using oxygen (where data are sparse) and tightest among older climbers without oxygen, whose summit probability sits uniformly near zero.
+These curves describe a typical expedition, whose random intercept is zero. Uncertainty is widest for older climbers using oxygen, where data are sparse.
 
 ### Exercise 11
 
-Polish that posterior probability plot for publication. Replace the code in that working chunk so that it labels the two groups `"Supplemental Oxygen"` and `"No Supplemental Oxygen"`, overlays bold posterior-median curves across all posterior draws on top of the `100` translucent trajectories, formats the y-axis with percentage labels from `0%` to `100%`, applies a clean minimal theme, and adds a title, a subtitle stating the quantitative takeaway across ages `20` and `60`, human-readable axis labels, and a source caption. Render.
+Improve the plot. Give the groups clear labels, add a bold median curve for each, and show the y-axis as percentages. Add a title, a subtitle that states the main finding, axis labels, a caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -530,7 +532,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: hierarchical-logistic-regression-11
 #| echo: false
 learnr2::question(
-  "Polish that posterior probability plot for publication. Replace the code in that working chunk so that it labels the two groups \"Supplemental Oxygen\" and \"No Supplemental Oxygen\", overlays bold posterior-median curves across all posterior draws on top of the 100 translucent trajectories, formats the y-axis with percentage labels from 0% to 100%, applies a clean minimal theme, and adds a title, a subtitle stating the quantitative takeaway across ages 20 and 60, human-readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Give the groups clear labels, add a bold median curve for each, and show the y-axis as percentages. Add a title, a subtitle that states the main finding, axis labels, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -591,9 +593,34 @@ ggplot() +
 
 ###
 
-For a typical expedition ($b_{0j} = 0$), global posterior median summit probability falls from `87.4%` at age `20` to `48.4%` at age `60` with supplemental oxygen, and from `13.5%` to just `2.1%` without oxygen.
+The age effect is the same on the log-odds scale for both groups. On the probability scale, the same effect looks steepest where the probability is near 50%, as it is for older climbers on oxygen.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: hierarchical-logistic-regression-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows the predicted probability of reaching the summit by age, with and without supplemental oxygen, for a typical expedition. With oxygen it falls from 87.4% at age 20 to 48.4% at age 60, and without oxygen from 13.5% to 2.1%.
+
+###
+
+These are predictions for a typical expedition. A real expedition's own intercept could shift its curve far up or down, because the intercepts vary with a standard deviation of 3.59.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -604,7 +631,7 @@ Model Himalayan summit success with hierarchical logistic regression
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: hierarchical-logistic-regression-12
+#| label: hierarchical-logistic-regression-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Model Himalayan summit success with hierarchical logistic regression In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -623,15 +650,15 @@ learnr2::question(
 
 ###
 
-Random-intercepts logistic regression accounts for within-expedition team dependence while estimating shared age and oxygen slopes on the log-odds scale.
+Random intercepts handle the dependence among teammates, while the age and oxygen slopes are shared by all expeditions.
 
 ## Hierarchical Poisson and Negative Binomial Regression
 
-When modeling non-negative count outcomes $Y_{ij}$ grouped inside clusters—such as guest review counts for AirBnB listings nested within Chicago neighborhoods—a hierarchical Poisson model $Y_{ij} \mid \lambda_{ij} \sim \text{Pois}(\lambda_{ij})$ with $\log(\lambda_{ij}) = (\beta_0 + b_{0j}) + \beta_1 X_{ij1} + \dots + \beta_p X_{ijp}$ enforces equal conditional mean and variance, $E(Y_{ij}) = \text{Var}(Y_{ij}) = \lambda_{ij}$. When listing-to-listing review counts exhibit severe overdispersion, swapping in a Negative Binomial likelihood $Y_{ij} \mid \mu_{ij}, r \sim \text{NegBin}(\mu_{ij}, r)$ introduces a reciprocal dispersion parameter $r > 0$ so variance can exceed the mean.
+AirBnB review counts are grouped within Chicago neighborhoods. A hierarchical Poisson model forces the variance of the counts to equal their mean, and a Negative Binomial model relaxes that, so the variance can be larger.
 
 ### Exercise 1
 
-Add a new chunk to `analysis.qmd` that summarizes the full `airbnb` dataset across Chicago: total listings `n_listings`, distinct neighborhoods `n_neighborhoods`, `mean_reviews`, `var_reviews`, variance-to-mean ratio `var_mean_ratio`, `median_reviews`, and the proportion of listings with fewer than `20` reviews `prop_under_20`. Render.
+Add a new chunk that summarizes `airbnb`: the numbers of listings and neighborhoods, the mean, variance, and median of `reviews`, the ratio of variance to mean, and the share of listings with fewer than 20 reviews. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -639,7 +666,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-1
 #| echo: false
 learnr2::question(
-  "Add a new chunk to analysis.qmd that summarizes the full airbnb dataset across Chicago: total listings n_listings, distinct neighborhoods n_neighborhoods, mean_reviews, var_reviews, variance-to-mean ratio var_mean_ratio, median_reviews, and the proportion of listings with fewer than 20 reviews prop_under_20. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a new chunk that summarizes airbnb: the numbers of listings and neighborhoods, the mean, variance, and median of reviews, the ratio of variance to mean, and the share of listings with fewer than 20 reviews. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -664,11 +691,11 @@ as_tibble(airbnb) |>
 
 ###
 
-Across `1,561` Chicago AirBnB listings in `43` neighborhoods, `59.0%` have fewer than `20` reviews (`median = 15`), yet right-skewed high-volume rentals pull `mean_reviews` to `27.2` and `var_reviews` to `1,220.9`—nearly `45` times the mean.
+The variance of reviews, 1,220.9, is nearly 45 times their mean of 27.2. That is far more spread than a Poisson model allows.
 
 ### Exercise 2
 
-Explore how review counts and guest ratings vary across `room_type` in `airbnb`, where `"Entire home/apt"` is the reference category and `"Private room"` ($X_{ij2}$) and `"Shared room"` ($X_{ij3}$) represent lower privacy levels. Replace the code in that chunk so that it computes listing count `n`, `mean_rating`, `mean_reviews`, `var_reviews`, and `median_reviews` grouped by `room_type`. Render.
+Replace the code with the number of listings, the mean `rating`, and the mean, variance, and median of `reviews` for each `room_type`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -676,7 +703,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-2
 #| echo: false
 learnr2::question(
-  "Explore how review counts and guest ratings vary across room_type in airbnb, where \"Entire home/apt\" is the reference category and \"Private room\" and \"Shared room\" represent lower privacy levels. Replace the code in that chunk so that it computes listing count n, mean_rating, mean_reviews, var_reviews, and median_reviews grouped by room_type. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with the number of listings, the mean rating, and the mean, variance, and median of reviews for each room_type. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -700,11 +727,11 @@ as_tibble(airbnb) |>
 
 ###
 
-`"Shared room"` listings (`n = 50`) attract substantially fewer reviews (`mean = 16.3`, `median = 8.5`) than `"Entire home/apt"` (`mean = 26.5`, `n = 826`) or `"Private room"` (`mean = 28.8`, `n = 685`), and within every room type the variance in `reviews` (`421.7` to `1,303.1`) dwarfs the mean.
+Shared rooms get fewer reviews, with a median of 8.5, than entire homes or private rooms. Within every room type, the variance of reviews dwarfs the mean.
 
 ### Exercise 3
 
-Compare the chapter's three focal Chicago neighborhoods—`"Albany Park"` (northern residential), `"East Garfield Park"` (central residential near transit), and `"The Loop"` (downtown commercial district)—in `airbnb`. Replace the code in that chunk so that it filters `airbnb` to those three neighborhoods and summarizes `n`, `mean_rating`, `mean_reviews`, `median_reviews`, and `sd_reviews` by `neighborhood`. Render.
+Replace the code with a summary of three neighborhoods, Albany Park, East Garfield Park, and The Loop: the number of listings, the mean `rating`, and the mean, median, and standard deviation of `reviews`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -712,7 +739,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-3
 #| echo: false
 learnr2::question(
-  "Compare the chapter's three focal Chicago neighborhoods—\"Albany Park\" (northern residential), \"East Garfield Park\" (central residential near transit), and \"The Loop\" (downtown commercial district)—in airbnb. Replace the code in that chunk so that it filters airbnb to those three neighborhoods and summarizes n, mean_rating, mean_reviews, median_reviews, and sd_reviews by neighborhood. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a summary of three neighborhoods, Albany Park, East Garfield Park, and The Loop: the number of listings, the mean rating, and the mean, median, and standard deviation of reviews. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -739,11 +766,13 @@ as_tibble(airbnb) |>
 
 ###
 
-Even though `"Albany Park"` boasts the highest average guest rating (`4.81` across `51` listings), its listings average far fewer reviews (`16.9`, `median = 10`) than `"East Garfield Park"` (`38.2`, `median = 26`) or `"The Loop"` (`26.5`, `median = 10`), underscoring the need for neighborhood random intercepts.
+Albany Park has the highest mean rating, 4.81, but far fewer reviews on average than East Garfield Park. Neighborhoods differ in their baseline number of reviews, which calls for neighborhood intercepts.
 
 ### Exercise 4
 
-Construct a compact, reproducible 10-neighborhood subsample `airbnb_sample` and fit the hierarchical Poisson regression model `airbnb_poisson` (Equation 18.2). Replace the code in that chunk so that with random seed `84735` it selects `7` random neighborhoods outside `"Albany Park"`, `"East Garfield Park"`, and `"The Loop"`, then with random seed `84735` samples up to `20` listings per neighborhood across those `10` neighborhoods (`142` listings total, dropping unused factor levels), fits a hierarchical Poisson regression of `reviews` on `rating`, `room_type`, and `(1 | neighborhood)` using a centered intercept prior $N(3, 2.5^2)$, autoscaled $N(0, 2.5^2)$ slope priors, an autoscaled $\text{Exp}(1)$ auxiliary prior, and QR predictor decomposition (`QR = TRUE`, `2` chains, `1,000` iterations, `refresh = 0`, seed `84735`), and displays the fixed effects with 80% credible intervals rounded to 3 decimal places. Render.
+With seed 84735, build `airbnb_sample`: those three neighborhoods plus 7 others chosen at random, then, with the same seed, up to 20 listings from each. Fit `airbnb_poisson`, a Poisson regression of `reviews` on `rating`, `room_type`, and a neighborhood intercept, and show its fixed effects. Render.
+
+For the model, center the intercept prior at 3, and use QR decomposition, 2 chains of 1,000 iterations, and seed 84735. Hide messages and warnings.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -751,7 +780,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-4
 #| echo: false
 learnr2::question(
-  "Construct a compact, reproducible 10-neighborhood subsample airbnb_sample and fit the hierarchical Poisson regression model airbnb_poisson (Equation 18.2). Replace the code in that chunk so that with random seed 84735 it selects 7 random neighborhoods outside \"Albany Park\", \"East Garfield Park\", and \"The Loop\", then with random seed 84735 samples up to 20 listings per neighborhood across those 10 neighborhoods (142 listings total, dropping unused factor levels), fits a hierarchical Poisson regression of reviews on rating, room_type, and (1 | neighborhood) using a centered intercept prior N(3, 2.5^2), autoscaled N(0, 2.5^2) slope priors, an autoscaled Exp(1) auxiliary prior, and QR predictor decomposition (QR = TRUE, 2 chains, 1,000 iterations, refresh = 0, seed = 84735), and displays the fixed effects with 80% credible intervals rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, build airbnb_sample: those three neighborhoods plus 7 others chosen at random, then, with the same seed, up to 20 listings from each. Fit airbnb_poisson, a Poisson regression of reviews on rating, room_type, and a neighborhood intercept, and show its fixed effects. Render. For the model, center the intercept prior at 3, and use QR decomposition, 2 chains of 1,000 iterations, and seed 84735. Hide messages and warnings. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -797,13 +826,15 @@ tidy(airbnb_poisson, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 ```
 
+The rest of this section uses `airbnb_sample` and `airbnb_poisson`. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Centering the intercept prior at $\log(20) \approx 3$ reflects our baseline belief of roughly `20` reviews per listing, yet notice how suspiciously tiny the Poisson standard errors are (`0.048` on `rating`, `0.037` on `room_typePrivate room`) because the Poisson likelihood treats every single review as an independent event with zero extra-Poisson listing variability.
+Centering the intercept prior at 3 reflects a belief of about 20 reviews per listing, since $\log(20) \approx 3$. The Poisson standard errors are suspiciously small, because the model allows no extra variation from listing to listing.
 
 ### Exercise 5
 
-Keep `airbnb_sample` and `airbnb_poisson` in place, and add a chunk below it in `analysis.qmd` that fits the hierarchical Negative Binomial alternative `airbnb_negbin` (Equation 18.3) on `airbnb_sample` with the same priors, QR decomposition, `2` chains, `1,000` iterations, `refresh = 0`, and seed `84735`, displaying its fixed-effect summaries (`80%` credible intervals) and neighborhood random-intercept standard deviation rounded to 3 decimal places. Render.
+Keep that chunk, and add one below it that fits `airbnb_negbin`, the same model with a Negative Binomial likelihood and the same settings. Show its fixed effects and the standard deviation of the neighborhood intercepts, and hide messages and warnings. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -811,7 +842,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-5
 #| echo: false
 learnr2::question(
-  "Keep airbnb_sample and airbnb_poisson in place, and add a chunk below it in analysis.qmd that fits the hierarchical Negative Binomial alternative airbnb_negbin (Equation 18.3) on airbnb_sample with the same priors, QR decomposition, 2 chains, 1,000 iterations, refresh = 0, and seed 84735, displaying its fixed-effect summaries (80% credible intervals) and neighborhood random-intercept standard deviation rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep that chunk, and add one below it that fits airbnb_negbin, the same model with a Negative Binomial likelihood and the same settings. Show its fixed effects and the standard deviation of the neighborhood intercepts, and hide messages and warnings. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -845,13 +876,15 @@ tidy(airbnb_negbin, effects = "ran_pars") |>
   mutate(across(where(is.numeric), ~ round(.x, 3)))
 ```
 
+The rest of this section uses `airbnb_negbin`. If your numbers differ from ours, replace your code with ours.
+
 ###
 
-Allowing listing-level overdispersion increases the posterior standard error on `rating` nearly sixfold from `0.048` to `0.280` (`estimate = 0.171`) and estimates between-neighborhood log-rate standard deviation $\sigma_0 = 0.493$, preventing the false overconfidence of the Poisson model.
+The Negative Binomial adds a dispersion parameter, so the variance of the counts can exceed their mean. The standard error on `rating` grows from 0.048 to 0.280, so the Poisson model was falsely confident.
 
 ### Exercise 6
 
-Test both hierarchical count models head-to-head with posterior predictive checks (Figures 18.7 and 18.8). Add a new working chunk below `airbnb_negbin` in `analysis.qmd` that simulates `100` posterior predictive datasets from `airbnb_poisson` (seed `84735`) and `100` from `airbnb_negbin` (seed `84735`), comparing `mean_reviews`, `sd_reviews`, `prop_under_20`, and `max_reviews` across `"Observed sample"`, `"Poisson PPC (median)"`, and `"Negative Binomial PPC (median)"` rounded to 2 decimal places. Render.
+Add a new chunk below that one. With seed 84735 before each, simulate 100 datasets from each model, and compare the median mean, standard deviation, share under 20, and maximum of `reviews` with the observed sample. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -859,7 +892,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: hierarchical-poisson-and-negative-binomial-regression-6
 #| echo: false
 learnr2::question(
-  "Test both hierarchical count models head-to-head with posterior predictive checks (Figures 18.7 and 18.8). Add a new working chunk below airbnb_negbin in analysis.qmd that simulates 100 posterior predictive datasets from airbnb_poisson (seed 84735) and 100 from airbnb_negbin (seed 84735), comparing mean_reviews, sd_reviews, prop_under_20, and max_reviews across \"Observed sample\", \"Poisson PPC (median)\", and \"Negative Binomial PPC (median)\" rounded to 2 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a new chunk below that one. With seed 84735 before each, simulate 100 datasets from each model, and compare the median mean, standard deviation, share under 20, and maximum of reviews with the observed sample. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -908,19 +941,44 @@ tibble(
 
 ###
 
-While both models match `mean_reviews` (`25.10`), the Poisson model severely underestimates listing-to-listing spread (`SD = 11.16` vs `33.42` observed, `max = 53` vs `239`, and only `36%` under 20 reviews vs `62%` observed), whereas the Negative Binomial PPC closely tracks reality (`SD = 29.50`, `56%` under 20 reviews, `max = 174`).
+Both models match the mean number of reviews. But the Poisson model's standard deviation is 11.16 against an observed 33.42, while the Negative Binomial comes close.
 
 ### Exercise 7
 
-Interpret the global fixed effects of `airbnb_negbin` on the multiplicative review-rate scale $\mu_{ij} = \exp(\beta_{0j} + \beta_1 X_{ij1} + \beta_2 X_{ij2} + \beta_3 X_{ij3})$. Replace the code in that working chunk so that it tidies `airbnb_negbin` fixed effects with 80% credible intervals and computes `log_rate` (rounded to 3 decimal places) alongside exponentiated `rate_ratio`, `rr_low`, and `rr_high` (rounded to 2 decimal places). Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does the Negative Binomial model allow that the Poisson model does not?
 
 ```{r}
 #| label: hierarchical-poisson-and-negative-binomial-regression-7
 #| echo: false
 learnr2::question(
-  "Interpret the global fixed effects of airbnb_negbin on the multiplicative review-rate scale. Replace the code in that working chunk so that it tidies airbnb_negbin fixed effects with 80% credible intervals and computes log_rate (rounded to 3 decimal places) alongside exponentiated rate_ratio, rr_low, and rr_high (rounded to 2 decimal places). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does the Negative Binomial model allow that the Poisson model does not?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The Poisson model forces the variance of the counts to equal their mean. The Negative Binomial adds a dispersion parameter, so the variance can be larger than the mean, as it is for these review counts.
+
+###
+
+Counts with more spread than a Poisson allows are called *overdispersed*. Review counts are a classic case, with a few listings collecting over 200 reviews.
+
+### Exercise 8
+
+Replace the code with the fixed effects of `airbnb_negbin`, with 80% credible intervals, on both the log scale and as rate ratios. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: hierarchical-poisson-and-negative-binomial-regression-8
+#| echo: false
+learnr2::question(
+  "Replace the code with the fixed effects of airbnb_negbin, with 80% credible intervals, on both the log scale and as rate ratios. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -929,7 +987,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-7-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-8-answer
 #| echo: true
 tidy(airbnb_negbin, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |>
   transmute(
@@ -943,19 +1001,19 @@ tidy(airbnb_negbin, effects = "fixed", conf.int = TRUE, conf.level = 0.80) |>
 
 ###
 
-On our `142`-listing subsample (which includes just `3` shared rooms), posterior median rate ratios point in the same substantive directions as the chapter's full `1,561`-listing fit—each extra rating point multiplies expected reviews by `1.19` (`80% CI: 0.83 to 1.74`) and shared rooms receive `0.54` times as many reviews as entire homes (`80% CI: 0.25 to 1.38`)—while honestly reflecting wider small-sample uncertainty.
+Each extra rating point multiplies expected reviews by 1.19, and shared rooms get 0.54 times as many reviews as entire homes. Both intervals include 1, which reflects the uncertainty of a sample of 142 listings.
 
-### Exercise 8
+### Exercise 9
 
-Examine the neighborhood-specific random-intercept shifts $b_{0j} = \beta_{0j} - \beta_0$ in `airbnb_negbin` for `"Albany_Park"`, `"East_Garfield_Park"`, and `"The_Loop"`. Replace the code in that working chunk so that it tidies group-level random values with 80% credible intervals, filters to those three neighborhoods, and reports `b0_median`, `b0_low`, `b0_high` (rounded to 3 decimal places), and the multiplicative baseline shift `rate_multiplier = exp(estimate)` (rounded to 2 decimal places). Render.
+Replace the code with the neighborhood intercepts of `airbnb_negbin` for Albany Park, East Garfield Park, and The Loop, with 80% credible intervals, and the factor by which each shifts the review rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-8
+#| label: hierarchical-poisson-and-negative-binomial-regression-9
 #| echo: false
 learnr2::question(
-  "Examine the neighborhood-specific random-intercept shifts b_0j = beta_0j - beta_0 in airbnb_negbin for \"Albany_Park\", \"East_Garfield_Park\", and \"The_Loop\". Replace the code in that working chunk so that it tidies group-level random values with 80% credible intervals, filters to those three neighborhoods, and reports b0_median, b0_low, b0_high (rounded to 3 decimal places), and the multiplicative baseline shift rate_multiplier (rounded to 2 decimal places). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with the neighborhood intercepts of airbnb_negbin for Albany Park, East Garfield Park, and The Loop, with 80% credible intervals, and the factor by which each shifts the review rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -964,7 +1022,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-8-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-9-answer
 #| echo: true
 tidy(airbnb_negbin, effects = "ran_vals", conf.int = TRUE, conf.level = 0.80) |>
   filter(level %in% c("Albany_Park", "East_Garfield_Park", "The_Loop")) |>
@@ -979,19 +1037,19 @@ tidy(airbnb_negbin, effects = "ran_vals", conf.int = TRUE, conf.level = 0.80) |>
 
 ###
 
-Controlling for rating and room type, listings in `"East_Garfield_Park"` attract `1.42` times the global baseline review volume ($b_{0j} = 0.350$, `80% CI: 0.054 to 0.681`), whereas `"Albany_Park"` ($b_{0j} = -0.457$, multiplier `0.63`) and our 20-listing slice of `"The_Loop"` ($b_{0j} = -0.526$, multiplier `0.59`) sit below the 10-neighborhood baseline.
+Given rating and room type, East Garfield Park listings get 1.42 times the baseline number of reviews. Albany Park and The Loop sit below the baseline, at 0.63 and 0.59 times.
 
-### Exercise 9
+### Exercise 10
 
-See how those neighborhood intercepts translate into concrete count predictions for three identical 5-star `"Entire home/apt"` listings located in `"Albany Park"`, `"East Garfield Park"`, and `"The Loop"`. Replace the code in that working chunk so that with random seed `84735` it simulates posterior predictive review counts from `airbnb_negbin` for those three listings and summarizes `median_pred`, `mean_pred` (rounded to 1 decimal place), 10th percentile `q10`, and 90th percentile `q90` for each neighborhood. Render.
+With seed 84735, simulate review counts from `airbnb_negbin` for three identical 5-star entire homes, one in each of those neighborhoods. Show the median, mean, and 10th and 90th percentiles for each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-9
+#| label: hierarchical-poisson-and-negative-binomial-regression-10
 #| echo: false
 learnr2::question(
-  "See how those neighborhood intercepts translate into concrete count predictions for three identical 5-star \"Entire home/apt\" listings located in \"Albany Park\", \"East Garfield Park\", and \"The Loop\". Replace the code in that working chunk so that with random seed 84735 it simulates posterior predictive review counts from airbnb_negbin for those three listings and summarizes median_pred, mean_pred (rounded to 1 decimal place), 10th percentile q10, and 90th percentile q90 for each neighborhood. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, simulate review counts from airbnb_negbin for three identical 5-star entire homes, one in each of those neighborhoods. Show the median, mean, and 10th and 90th percentiles for each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1000,7 +1058,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-9-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-10-answer
 #| echo: true
 three_listings <- tibble(
   rating = c(5, 5, 5),
@@ -1025,19 +1083,19 @@ as_tibble(pred_three) |>
 
 ###
 
-For an identical 5-star entire apartment, posterior median predicted reviews more than double from `13` in `"Albany Park"` (`80%` PI: `2` to `42.1`) and `11` in `"The Loop"` (`1` to `42.0`) to `28` in `"East Garfield Park"` (`4` to `100.0`).
+The median prediction is 28 reviews in East Garfield Park, more than double the 13 in Albany Park and 11 in The Loop. The prediction intervals are very wide.
 
-### Exercise 10
+### Exercise 11
 
-Formally evaluate the posterior predictive accuracy of `airbnb_negbin` across `airbnb_sample`. Replace the code in that working chunk so that with random seed `84735` it computes `mae`, `mae_scaled`, `within_50`, and `within_95` on `airbnb_sample` rounded to 3 decimal places. Render.
+Replace the code with the posterior predictive accuracy of `airbnb_negbin` on `airbnb_sample`, with seed 84735. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-10
+#| label: hierarchical-poisson-and-negative-binomial-regression-11
 #| echo: false
 learnr2::question(
-  "Formally evaluate the posterior predictive accuracy of airbnb_negbin across airbnb_sample. Replace the code in that working chunk so that with random seed 84735 it computes mae, mae_scaled, within_50, and within_95 on airbnb_sample rounded to 3 decimal places. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with the posterior predictive accuracy of airbnb_negbin on airbnb_sample, with seed 84735. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1046,7 +1104,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-10-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-11-answer
 #| echo: true
 set.seed(84735)
 prediction_summary(model = airbnb_negbin, data = airbnb_sample) |>
@@ -1055,19 +1113,19 @@ prediction_summary(model = airbnb_negbin, data = airbnb_sample) |>
 
 ###
 
-Posterior predictive intervals are well calibrated (`49.3%` inside 50% intervals and `97.2%` inside 95% intervals), yet the median absolute error of `16.3` reviews (`0.620` predictive standard deviations) remains wide on a scale where `62%` of sampled listings have under `20` reviews, motivating additional predictors such as listing age or nightly price.
+The intervals are well calibrated, with 97.2% of listings inside their 95% prediction intervals. But the median absolute error of 16.3 reviews is large, so more predictors would help.
 
-### Exercise 11
+### Exercise 12
 
-Plot the neighborhood-specific posterior predictive distributions from Exercise 9 (matching Figure 18.9). Replace the code in that working chunk so that with random seed `84735` it simulates posterior predictive review counts for the three 5-star `"Entire home/apt"` listings in `"Albany Park"`, `"East Garfield Park"`, and `"The Loop"`, filters simulated values to `150` reviews or fewer so extreme right-tail draws do not flatten the display, and plots faceted histograms by `neighborhood`. Render.
+Replace the code with histograms of the simulated review counts for the three 5-star listings, one panel per neighborhood, leaving out draws above 150 reviews. Use seed 84735. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-11
+#| label: hierarchical-poisson-and-negative-binomial-regression-12
 #| echo: false
 learnr2::question(
-  "Plot the neighborhood-specific posterior predictive distributions from Exercise 9 (matching Figure 18.9). Replace the code in that working chunk so that with random seed 84735 it simulates posterior predictive review counts for the three 5-star \"Entire home/apt\" listings in \"Albany Park\", \"East Garfield Park\", and \"The Loop\", filters simulated values to 150 reviews or fewer so extreme right-tail draws do not flatten the display, and plots faceted histograms by neighborhood. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with histograms of the simulated review counts for the three 5-star listings, one panel per neighborhood, leaving out draws above 150 reviews. Use seed 84735. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1078,7 +1136,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-11-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-12-answer
 #| echo: true
 #| fig-alt: "Three side-by-side histograms showing Negative Binomial posterior predictive review counts (up to 150 reviews) for 5-star entire-home AirBnB listings in Albany Park, East Garfield Park, and The Loop. Albany Park and The Loop concentrate sharply below 25 reviews, whereas East Garfield Park exhibits a much flatter, heavier right tail extending well past 75 reviews."
 three_listings <- tibble(
@@ -1101,19 +1159,19 @@ as_tibble(pred_three) |>
 
 ###
 
-All three posterior predictive distributions inherit the Negative Binomial's right skew, with `"East Garfield Park"` shifting noticeably toward larger guest review totals than `"Albany Park"` or `"The Loop"`.
+All three predictive distributions are skewed right, like the Negative Binomial itself. East Garfield Park sits further right than Albany Park or The Loop.
 
-### Exercise 12
+### Exercise 13
 
-Polish that neighborhood posterior predictive plot for publication. Replace the code in that working chunk so that it plots faceted histograms (`binwidth = 5`, up to `150` reviews) filled by neighborhood without a redundant legend, overlays a vertical dashed line at each neighborhood's full-sample posterior predictive median (`13`, `28`, and `11` reviews), formats y-axis counts with comma labels, applies a clean minimal theme, and adds a title, a subtitle stating the quantitative comparison across neighborhoods, human-readable axis labels, and a source caption. Render.
+Improve the plot. Use bins 5 reviews wide, a fill for each neighborhood with no legend, and a dashed line at each median. Add a title, a subtitle that states the main finding, axis labels, a caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-12
+#| label: hierarchical-poisson-and-negative-binomial-regression-13
 #| echo: false
 learnr2::question(
-  "Polish that neighborhood posterior predictive plot for publication. Replace the code in that working chunk so that it plots faceted histograms (binwidth = 5, up to 150 reviews) filled by neighborhood without a redundant legend, overlays a vertical dashed line at each neighborhood's full-sample posterior predictive median (13, 28, and 11 reviews), formats y-axis counts with comma labels, applies a clean minimal theme, and adds a title, a subtitle stating the quantitative comparison across neighborhoods, human-readable axis labels, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Use bins 5 reviews wide, a fill for each neighborhood with no legend, and a dashed line at each median. Add a title, a subtitle that states the main finding, axis labels, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1124,7 +1182,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-12-answer
+#| label: hierarchical-poisson-and-negative-binomial-regression-13-answer
 #| echo: true
 #| fig-alt: "Polished three-panel histogram of Negative Binomial posterior predictive review counts (0 to 150 reviews) for 5-star entire-home Chicago AirBnB listings in Albany Park, East Garfield Park, and The Loop, with dashed vertical lines marking posterior medians. East Garfield Park has a posterior median of 28 predicted reviews compared with 13 in Albany Park and 11 in The Loop."
 three_listings <- tibble(
@@ -1167,9 +1225,34 @@ pred_long |>
 
 ###
 
-Even for identical 5-star entire apartments, neighborhood random intercepts and Negative Binomial dispersion generate wide, skewed predictive ranges whose medians span `11` to `28` reviews—and because `airbnb` covers Chicago alone, these findings generalize cautiously rather than universally to other cities.
+The `airbnb` data cover Chicago alone, so these findings may not hold in other cities.
 
-### Exercise 13
+### Exercise 14
+
+Describe what this graphic shows.
+
+```{r}
+#| label: hierarchical-poisson-and-negative-binomial-regression-14
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The plot shows predicted review counts for identical 5-star entire homes in three Chicago neighborhoods. All three are skewed right, and the subtitle says East Garfield Park predicts a median of 28 reviews, against 13 in Albany Park and 11 in The Loop.
+
+###
+
+The three listings are identical, so the shift between panels comes from the neighborhood intercepts. The wide spread within each panel reflects how much individual listings vary.
+
+### Exercise 15
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1180,7 +1263,7 @@ Compare hierarchical Poisson and Negative Binomial AirBnB models
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: hierarchical-poisson-and-negative-binomial-regression-13
+#| label: hierarchical-poisson-and-negative-binomial-regression-15
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Compare hierarchical Poisson and Negative Binomial AirBnB models In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1199,13 +1282,13 @@ d72f19e (HEAD -> main, origin/main) Compare hierarchical Poisson and Negative Bi
 
 ###
 
-Checking dispersion with posterior predictive simulations before trusting count-model standard errors ensures that both within-group variance and between-group clustering are modeled realistically.
+Check a count model's dispersion with posterior predictive simulations before trusting its standard errors. The Poisson model looked precise only because it ignored most of the variation.
 
 ## Summary
 
-This tutorial covered [Chapter 18: Non-Normal Hierarchical Regression and Classification](https://www.bayesrulesbook.com/chapter-18.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to unify generalized linear model link functions with hierarchical random intercepts, fit and interpret Bayesian hierarchical logistic regression models on the log-odds, odds-ratio, and probability scales, tune classification probability cutoffs when false positives carry high risk, and diagnose overdispersion in grouped count data by moving from hierarchical Poisson regression to hierarchical Negative Binomial regression.
+This tutorial covered [Chapter 18: Non-Normal Hierarchical Regression and Classification](https://www.bayesrulesbook.com/chapter-18.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You fit a hierarchical logistic regression to Himalayan climbs, tuned its classification cutoff, and moved from a Poisson to a Negative Binomial model for overdispersed AirBnB reviews.
 
-For deeper coverage of frequentist and applied generalized multilevel modeling on datasets including AirBnB and book challenges, read Julie Legler and Paul Roback's [*Beyond Multiple Linear Regression: Applied Generalized Linear Models and Multilevel Models in R*](https://bookdown.org/roback/bookdown-BeyondMLR/). For prior specification, QR predictor scaling, and posterior predictive diagnostics in Stan-backed generalized linear mixed models, consult the **[rstanarm](https://mc-stan.org/rstanarm/articles/glmer.html)** hierarchical vignette and Gelman and Hill's *Data Analysis Using Regression and Multilevel/Hierarchical Models*.
+For more on generalized multilevel models, read Julie Legler and Paul Roback's [*Beyond Multiple Linear Regression*](https://bookdown.org/roback/bookdown-BeyondMLR/) and the **[rstanarm](https://mc-stan.org/rstanarm/articles/glmer.html)** vignette on hierarchical models.
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1231,7 +1314,7 @@ Your answer should look like `https://github.com/your-github-username/non-normal
 
 ###
 
-Your committed `analysis.qmd` brings together Bernoulli logit and Negative Binomial log-link hierarchical models with posterior predictive checks and group-aware predictions.
+The climbing data come from The Himalayan Database, and the review data from Trinh and Ameri (2016).
 
 ### Exercise 2
 
@@ -1259,7 +1342,7 @@ Your answer should look like `https://your-github-username.github.io/non-normal-
 
 ###
 
-With Normal, logistic, Poisson, and Negative Binomial random-intercept models in your toolkit, Chapter 19 extends hierarchical models to multiple nested or crossed grouping layers.
+Normal, logistic, Poisson, and Negative Binomial models all become hierarchical the same way. Each group gets its own intercept, drawn from a common Normal distribution.
 
 ## Your Answers
 

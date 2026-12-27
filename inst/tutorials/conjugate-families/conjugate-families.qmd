@@ -29,7 +29,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 5: Conjugate Families](https://www.bayesrulesbook.com/chapter-5.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn why conjugate priors produce closed-form and interpretable posterior distributions, how to analyze event rates with the Gamma-Poisson conjugate family, and how to update continuous population means with the Normal-Normal conjugate family.
+This tutorial covers [Chapter 5: Conjugate Families](https://www.bayesrulesbook.com/chapter-5.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will see why conjugate priors give exact, interpretable posteriors, and use two new conjugate families: the Gamma-Poisson for event rates and the Normal-Normal for means. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -67,7 +67,7 @@ analysis_files
 
 ###
 
-A prior $f(\theta)$ is *conjugate* to a likelihood $L(\theta \mid y)$ when the resulting posterior $f(\theta \mid y) \propto f(\theta)L(\theta \mid y)$ belongs to the exact same probability family as the prior. Conjugacy gives us analytical posterior formulas whose updated parameters reveal the balance between prior beliefs and observed data at a glance.
+A prior is *conjugate* to a likelihood when the posterior belongs to the same family as the prior. Conjugacy gives exact posterior formulas whose parameters show the balance between prior and data at a glance.
 
 ### Exercise 2
 
@@ -95,15 +95,15 @@ library(bayesrules)
 
 ###
 
-**bayesrules** provides conjugate plotting and summary helpers for the Beta-Binomial, Gamma-Poisson, and Normal-Normal families along with the `football` and `weather_perth` datasets used in Chapter 5.
+**bayesrules** provides plotting and summary helpers for the Beta-Binomial, Gamma-Poisson, and Normal-Normal families. It also holds the `football` and `weather_perth` datasets used in Chapter 5.
 
 ## The Gamma-Poisson Conjugate Family
 
-When daily or spatial counts $Y_i \in \{0, 1, 2, \dots\}$ occur independently at a positive continuous rate $\lambda > 0$, the Poisson data model $Y_i \mid \lambda \stackrel{\text{ind}}{\sim} \text{Pois}(\lambda)$ pairs naturally with a $\text{Gamma}(s, r)$ prior on $\lambda$. Recognizing shared kernels $\lambda^{\blacksquare} e^{-\blacksquare \lambda}$ avoids awkward numerical integration and yields an exact $\text{Gamma}(s + \sum y_i, r + n)$ posterior.
+Counts that occur independently at a rate $\lambda > 0$ follow a Poisson model, which pairs naturally with a Gamma($s$, $r$) prior on $\lambda$. Observing counts $y_1, \dots, y_n$ gives an exact Gamma($s + \sum y_i$, $r + n$) posterior.
 
 ### Exercise 1
 
-Section 5.1 contrasts a messy non-conjugate prior $f(\pi) = e - e^\pi$ on $\pi \in [0, 1]$ with a clean $\text{Beta}(1, 2)$ conjugate approximation when $Y = 10$ successes occur in $n = 50$ Binomial trials. Add a chunk to `analysis.qmd` that evaluates both priors and their normalized posteriors across a 1,001-point grid of $\pi$ from `0` to `1` (step size `0.001`), summarizing `nonconj_prior_mean`, `beta_prior_mean`, `nonconj_post_mean`, and `beta_post_mean`. Render.
+Section 5.1 compares a messy prior for `pi`, $e - e^\pi$, with a clean Beta(1, 2), when 10 of 50 trials succeed. Add a chunk that finds the prior and posterior means under both, using a grid of 1,001 values of `pi` from 0 to 1. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -111,7 +111,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-1
 #| echo: false
 learnr2::question(
-  "Section 5.1 contrasts a messy non-conjugate prior f(pi) = e - e^pi on pi in [0, 1] with a clean Beta(1, 2) conjugate approximation when Y = 10 successes occur in n = 50 Binomial trials. Add a chunk to analysis.qmd that evaluates both priors and their normalized posteriors across a 1,001-point grid of pi from 0 to 1 (step size 0.001), summarizing nonconj_prior_mean, beta_prior_mean, nonconj_post_mean, and beta_post_mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Section 5.1 compares a messy prior for pi, e - e^pi, with a clean Beta(1, 2), when 10 of 50 trials succeed. Add a chunk that finds the prior and posterior means under both, using a grid of 1,001 values of pi from 0 to 1. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -138,11 +138,11 @@ tibble(pi = seq(0, 1, length.out = 1001)) |>
 
 ###
 
-Whereas $(e - e^\pi)\pi^{10}(1 - \pi)^{40}$ requires an unpleasant normalizing integral to find its posterior mean of `0.209`, the $\text{Beta}(1, 2)$ prior captures nearly the same prior belief (`0.333` versus `0.359`) and updates immediately to $\text{Beta}(11, 42)$ with exact posterior mean $11 / 53 = 0.208$.
+The messy prior needs an awkward integral to find its posterior mean, 0.209. The Beta(1, 2) prior captures nearly the same belief and updates at once to Beta(11, 42), with posterior mean 0.208.
 
 ### Exercise 2
 
-Explore the Poisson probability mass function $f(y \mid \lambda) = \lambda^y e^{-\lambda} / y!$ across event rates $\lambda \in \{1, 2.75, 5\}$. Replace the code in that chunk so that it evaluates counts $y = 0, 1, \dots, 30$ for each of those three $\lambda$ values and summarizes `prob_zero` ($P(Y = 0)$), `prob_4_or_5` ($P(Y \in \{4, 5\})$), `prob_gt_5` ($P(Y > 5)$), `mean_y`, and `var_y`. Render.
+Change the code so that, for Poisson rates `lambda` of 1, 2.75, and 5, it finds the chance of 0 events, of 4 or 5 events, and of more than 5, plus the mean and variance, using counts from 0 to 30. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -150,7 +150,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-2
 #| echo: false
 learnr2::question(
-  "Explore the Poisson probability mass function f(y | lambda) = lambda^y e^-lambda / y! across event rates lambda in {1, 2.75, 5}. Replace the code in that chunk so that it evaluates counts y = 0, 1, ..., 30 for each of those three lambda values and summarizes prob_zero, prob_4_or_5, prob_gt_5, mean_y, and var_y. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, for Poisson rates lambda of 1, 2.75, and 5, it finds the chance of 0 events, of 4 or 5 events, and of more than 5, plus the mean and variance, using counts from 0 to 30. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -175,11 +175,11 @@ expand_grid(lambda = c(1, 2.75, 5), y = 0:30) |>
 
 ###
 
-Every Poisson distribution has equal mean and variance ($E(Y \mid \lambda) = \text{Var}(Y \mid \lambda) = \lambda$). At $\lambda = 1$, zero events occur `36.8%` of the time and counts above 5 are rare (`0.059%`), whereas at $\lambda = 5$ counts of 4 or 5 occur `35.1%` of the time and counts above 5 occur `38.4%` of the time.
+Every Poisson distribution has equal mean and variance, both $\lambda$. At $\lambda = 1$, zero events occur 36.8% of the time, while at $\lambda = 5$ more than 5 events occur 38.4% of the time.
 
 ### Exercise 3
 
-Compare how the shape hyperparameter $s$ and rate hyperparameter $r$ govern $\lambda \sim \text{Gamma}(s, r)$ across Section 5.2.3's four quiz models—`Gamma(2, 1)`, `Gamma(1, 2)`, `Gamma(20, 20)`, and `Gamma(20, 100)`—plus the fraud-call prior `Gamma(10, 2)`. Replace the code in that chunk so that it computes `mean` ($s / r$), `mode` ($(s - 1) / r$), `sd` ($\sqrt{s / r^2}$), `q_025`, and `q_975` (the 2.5th and 97.5th Gamma percentiles) for all five models. Render.
+Change the code so that it shows the mean, mode, standard deviation, and middle 95% interval of five Gamma models: Gamma(2, 1), Gamma(1, 2), Gamma(20, 20), Gamma(20, 100), and the fraud-call prior, Gamma(10, 2). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -187,7 +187,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-3
 #| echo: false
 learnr2::question(
-  "Compare how the shape hyperparameter s and rate hyperparameter r govern lambda ~ Gamma(s, r) across Section 5.2.3's four quiz models—Gamma(2, 1), Gamma(1, 2), Gamma(20, 20), and Gamma(20, 100)—plus the fraud-call prior Gamma(10, 2). Replace the code in that chunk so that it computes mean (s / r), mode ((s - 1) / r), sd (square root of s / r^2), q_025, and q_975 (the 2.5th and 97.5th Gamma percentiles) for all five models. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it shows the mean, mode, standard deviation, and middle 95% interval of five Gamma models: Gamma(2, 1), Gamma(1, 2), Gamma(20, 20), Gamma(20, 100), and the fraud-call prior, Gamma(10, 2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -214,11 +214,11 @@ tibble(
 
 ###
 
-When $s > r$ (`Gamma(2, 1)`), the mean exceeds 1 (`2.0`), whereas when $s < r$ (`Gamma(1, 2)`, an Exponential distribution), the mode hits `0` and the mean is `0.5`. Raising $r$ from `20` to `100` at fixed $s = 20$ shrinks the standard deviation fivefold from `0.224` to `0.0447`, while `Gamma(10, 2)` centers at `5.0` (`mode = 4.5`, `sd = 1.58`) to match the author's guess of roughly 2 to 7 fraud calls per day.
+A larger rate makes a Gamma model narrower: at shape 20, moving the rate from 20 to 100 shrinks the standard deviation fivefold. The fraud-call prior, Gamma(10, 2), centers at 5 calls per day.
 
 ### Exercise 4
 
-In the second week of August, the author recorded daily fraud-call counts of `6`, `2`, `2`, and `1` across $n = 4$ days ($\sum y_i = 11$, $\bar{y} = 2.75$). Replace the code in that chunk so that it evaluates both the product of the four individual Poisson mass values $\prod_{i=1}^4 f(y_i \mid \lambda)$ and the simplified joint formula $\lambda^{\sum y_i} e^{-n\lambda} / \prod_{i=1}^4 y_i!$ across $\lambda \in \{1, 2, 2.75, 4, 5\}$, reporting `lambda`, `joint_prod`, `simplified`, and their absolute difference `abs_diff`. Render.
+The author got 6, 2, 2, and 1 fraud calls on four days. Change the code so that, at `lambda` of 1, 2, 2.75, 4, and 5, it compares the product of the four Poisson probabilities with the chapter's simplified joint formula. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -226,7 +226,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-4
 #| echo: false
 learnr2::question(
-  "In the second week of August, the author recorded daily fraud-call counts of 6, 2, 2, and 1 across n = 4 days (sum = 11, mean = 2.75). Replace the code in that chunk so that it evaluates both the product of the four individual Poisson mass values and the simplified joint formula lambda^(sum y_i) e^(-n lambda) / prod(y_i!) across lambda in {1, 2, 2.75, 4, 5}, reporting lambda, joint_prod, simplified, and their absolute difference abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "The author got 6, 2, 2, and 1 fraud calls on four days. Change the code so that, at lambda of 1, 2, 2.75, 4, and 5, it compares the product of the four Poisson probabilities with the chapter's simplified joint formula. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -249,11 +249,11 @@ tibble(lambda = c(1, 2, 2.75, 4, 5)) |>
 
 ###
 
-The two columns agree to machine precision ($\le 8.1 \times 10^{-20}$), confirming that the Poisson likelihood depends on the individual counts solely through $\sum y_i = 11$ and $n = 4$ up to proportionality. Across these candidates, likelihood peaks right at the sample mean $\lambda = \bar{y} = 2.75$ (`0.000394`), more than eleven times higher than at $\lambda = 5$ (`0.0000349`).
+The two columns agree, so the likelihood depends on the counts only through their sum, 11, and the number of days, 4. Of these values of $\lambda$, it is highest at the sample mean, 2.75.
 
 ### Exercise 5
 
-Combine the $\text{Gamma}(10, 2)$ prior with the observed fraud-call data (`sum_y = 11`, `n = 4`) to inspect the $\text{Gamma}(21, 6)$ posterior. Replace the code in that chunk so that it summarizes the Gamma-Poisson prior and posterior (`model`, `shape`, `rate`, `mean`, `mode`, `var`, `sd`) and adds `q_025`, `q_975` (the central 95% interval), and `prob_lt_5` ($P(\lambda < 5)$). Render.
+Change the code so that it uses **bayesrules** to summarize the Gamma(10, 2) prior and the posterior after 11 calls in 4 days, adding a middle 95% interval and the chance that `lambda` is below 5. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -261,7 +261,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-5
 #| echo: false
 learnr2::question(
-  "Combine the Gamma(10, 2) prior with the observed fraud-call data (sum_y = 11, n = 4) to inspect the Gamma(21, 6) posterior. Replace the code in that chunk so that it summarizes the Gamma-Poisson prior and posterior (model, shape, rate, mean, mode, var, sd) and adds q_025, q_975 (the central 95% interval), and prob_lt_5 (P(lambda < 5)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it uses bayesrules to summarize the Gamma(10, 2) prior and the posterior after 11 calls in 4 days, adding a middle 95% interval and the chance that lambda is below 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -283,15 +283,11 @@ summarize_gamma_poisson(shape = 10, rate = 2, sum_y = 11, n = 4) |>
 
 ###
 
-Four days of data pull the expected daily fraud-call rate down from `5.0` to `3.5` calls per day and more than halve the standard deviation from `1.58` to `0.764`. Posterior probability that $\lambda < 5$ jumps from `0.542` under the prior to `0.965`, with a 95% posterior credible interval of `(2.17, 5.15)` calls per day.
+Four days of data pull the expected rate down from 5.0 to 3.5 calls per day. The chance that $\lambda$ is below 5 rises from 0.542 under the prior to 0.965.
 
 ### Exercise 6
 
-Exercise 5.17 notes that the Gamma-Poisson posterior mean is a weighted average of the prior mean $s / r$ and sample mean $\bar{y}$:
-
-$$E(\lambda \mid \vec{y}) = \frac{r}{r + n}\left(\frac{s}{r}\right) + \frac{n}{r + n}\bar{y}$$
-
-Compare the fraud-call update ($s = 10$, $r = 2$, `sum_y = 11`, `n = 4`) against Exercises 5.5 and 5.6, where a tight hourly text-message prior with mean `5` and standard deviation `0.25` ($s = 400$, $r = 80$) meets six friends' hourly counts of `7`, `3`, `8`, `9`, `10`, and `12` (`sum_y = 49`, `n = 6`). Replace the code in that chunk so that it computes `prior_mean`, `y_bar`, `prior_weight`, `data_weight`, `weighted_post_mean`, and `post_sd` for both studies. Render.
+The posterior mean is a weighted average of the prior and sample means. Change the code so that it shows both means, their weights, and the posterior mean and standard deviation for the fraud calls and for Exercise 5.5's texts: a Gamma(400, 80) prior and 49 texts in 6 hours. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -299,7 +295,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-gamma-poisson-conjugate-family-6
 #| echo: false
 learnr2::question(
-  "Exercise 5.17 notes that the Gamma-Poisson posterior mean is a weighted average of the prior mean s / r and sample mean y_bar: E(lambda | y) = (r / (r + n)) * (s / r) + (n / (r + n)) * y_bar. Compare the fraud-call update (s = 10, r = 2, sum_y = 11, n = 4) against Exercises 5.5 and 5.6, where a tight hourly text-message prior with mean 5 and standard deviation 0.25 (s = 400, r = 80) meets six friends' hourly counts of 7, 3, 8, 9, 10, and 12 (sum_y = 49, n = 6). Replace the code in that chunk so that it computes prior_mean, y_bar, prior_weight, data_weight, weighted_post_mean, and post_sd for both studies. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "The posterior mean is a weighted average of the prior and sample means. Change the code so that it shows both means, their weights, and the posterior mean and standard deviation for the fraud calls and for Exercise 5.5's texts: a Gamma(400, 80) prior and 49 texts in 6 hours. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -330,19 +326,44 @@ tibble(
 
 ###
 
-Prior rate $r$ acts as an *effective prior sample size* measured in units of observation windows. Because $r = 2$ is half of $n = 4$ in the fraud-call study, the data receive `66.7%` of the weight (`3.50`), whereas $r = 80$ acts like 80 prior hours in the text-message study, keeping `93.0%` of the weight on the prior so the posterior mean inches from `5.00` to just `5.22` despite $\bar{y} = 8.17$.
+The weights are $r / (r + n)$ on the prior and $n / (r + n)$ on the data, so $r$ acts as an *effective prior sample size*. With $r = 80$ against 6 hours, the text-message prior keeps 93.0% of the weight.
 
 ### Exercise 7
 
-Apply Gamma-Poisson conjugacy to the ecologist's insect survey in Exercise 5.18. A Gamma prior on insect density $\theta$ per $\text{m}^2$ has prior mean `0.5` and prior standard deviation `0.25` (solving $s / r = 0.5$ and $\sqrt{s / r^2} = 0.25$ gives `shape = 4` and `rate = 8`), and inspecting `20` square-meter plots yields counts of `3`, `2`, `5`, `1`, and `2` in the first five plots and `0` in the remaining fifteen. Replace the code in that chunk so that it summarizes the Gamma-Poisson prior and posterior along with the 95% interval bounds `q_025` and `q_975`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does the rate hyperparameter r do in a Gamma-Poisson model?
 
 ```{r}
 #| label: the-gamma-poisson-conjugate-family-7
 #| echo: false
 learnr2::question(
-  "Apply Gamma-Poisson conjugacy to the ecologist's insect survey in Exercise 5.18. A Gamma prior on insect density theta per m^2 has prior mean 0.5 and prior standard deviation 0.25 (solving s / r = 0.5 and square root of s / r^2 = 0.25 gives shape = 4 and rate = 8), and inspecting 20 square-meter plots yields counts of 3, 2, 5, 1, and 2 in the first five plots and 0 in the remaining fifteen. Replace the code in that chunk so that it summarizes the Gamma-Poisson prior and posterior along with the 95% interval bounds q_025 and q_975. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does the rate hyperparameter r do in a Gamma-Poisson model?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The rate $r$ acts like an effective prior sample size. The larger $r$ is compared with the number of observations $n$, the more weight the posterior mean puts on the prior mean.
+
+###
+
+The fraud-call prior has $r = 2$ against 4 days, so the data get 66.7% of the weight and the posterior mean is 3.50.
+
+### Exercise 8
+
+An ecologist's Gamma(4, 8) prior for insects per square meter meets 20 plots, with counts of 3, 2, 5, 1, and 2 in five of them and 0 in the rest. Change the code so that it summarizes the prior and posterior, with a middle 95% interval. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: the-gamma-poisson-conjugate-family-8
+#| echo: false
+learnr2::question(
+  "An ecologist's Gamma(4, 8) prior for insects per square meter meets 20 plots, with counts of 3, 2, 5, 1, and 2 in five of them and 0 in the rest. Change the code so that it summarizes the prior and posterior, with a middle 95% interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -351,7 +372,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-7-answer
+#| label: the-gamma-poisson-conjugate-family-8-answer
 #| echo: true
 y_insects <- c(3, 2, 5, 1, 2, rep(0, 15))
 summarize_gamma_poisson(
@@ -369,19 +390,19 @@ summarize_gamma_poisson(
 
 ###
 
-Observing `13` insects across `20` plots ($\bar{y} = 0.65$ per $\text{m}^2$) updates $\text{Gamma}(4, 8)$ to $\text{Gamma}(17, 28)$, shifting the posterior mean to `0.607` insects per $\text{m}^2$ (`sd = 0.147`, 95% credible interval `0.354` to `0.928`). Because $n = 20$ exceeds the prior rate $r = 8$ by 2.5 to 1, the posterior leans `71.4%` (`20 / 28`) toward the field survey data.
+Thirteen insects in 20 plots update Gamma(4, 8) to Gamma(17, 28), with posterior mean 0.607. Because 20 plots outweigh the prior rate of 8, the data get 71.4% of the weight.
 
-### Exercise 8
+### Exercise 9
 
-Evaluate prior sensitivity in the fraud-call analysis (`sum_y = 11`, `n = 4`) across three priors: a diffuse `Gamma(1, 0.2)` prior (`mean = 5`, `sd = 5`), the author's tuned `Gamma(10, 2)` prior (`mean = 5`, `sd = 1.58`), and Exercise 5.3's high `Gamma(24, 2)` prior (`mean = 12`, `sd = 2.45`). Replace the code in that chunk so that it computes `prior_mean`, `prior_sd`, `data_weight`, `post_mean`, and `post_sd` for each prior. Render.
+Change the code so that it compares three priors for the fraud-call rate: a diffuse Gamma(1, 0.2), the tuned Gamma(10, 2), and a high Gamma(24, 2). Show each prior's mean and standard deviation, the data weight, and the posterior mean and standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-8
+#| label: the-gamma-poisson-conjugate-family-9
 #| echo: false
 learnr2::question(
-  "Evaluate prior sensitivity in the fraud-call analysis (sum_y = 11, n = 4) across three priors: a diffuse Gamma(1, 0.2) prior (mean = 5, sd = 5), the author's tuned Gamma(10, 2) prior (mean = 5, sd = 1.58), and Exercise 5.3's high Gamma(24, 2) prior (mean = 12, sd = 2.45). Replace the code in that chunk so that it computes prior_mean, prior_sd, data_weight, post_mean, and post_sd for each prior. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it compares three priors for the fraud-call rate: a diffuse Gamma(1, 0.2), the tuned Gamma(10, 2), and a high Gamma(24, 2). Show each prior's mean and standard deviation, the data weight, and the posterior mean and standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -390,7 +411,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-8-answer
+#| label: the-gamma-poisson-conjugate-family-9-answer
 #| echo: true
 tibble(
   prior_label = c("Diffuse Gamma(1, 0.2)", "Tuned Gamma(10, 2)", "High Gamma(24, 2)"),
@@ -411,42 +432,11 @@ tibble(
 
 ###
 
-Under the diffuse `Gamma(1, 0.2)` prior, four days of observations carry `95.2%` of the weight and pull the posterior mean to `2.86` (just above $\bar{y} = 2.75$). With only `n = 4` days, however, a high `Gamma(24, 2)` prior centered at 12 calls per day still leaves the posterior mean at `5.83` (`Gamma(35, 6)`), showing that small samples remain sensitive to strong prior beliefs.
-
-### Exercise 9
-
-Plot the prior density, scaled Poisson likelihood, and posterior density for the author's fraud-call model (`shape = 10`, `rate = 2`, `sum_y = 11`, `n = 4`), reproducing Figure 5.7 of the chapter. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: the-gamma-poisson-conjugate-family-9
-#| echo: false
-learnr2::question(
-  "Plot the prior density, scaled Poisson likelihood, and posterior density for the author's fraud-call model (shape = 10, rate = 2, sum_y = 11, n = 4), reproducing Figure 5.7 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: the-gamma-poisson-conjugate-family-9-answer
-#| echo: true
-#| fig-alt: "Overlapping density curves of the Gamma(10, 2) prior, scaled Poisson likelihood for 11 calls in 4 days, and Gamma(21, 6) posterior across daily call rates lambda from 0 to 12. The taller, narrower posterior peaks near 3.33 between the likelihood peak at 2.75 and the broader prior peak at 4.5."
-plot_gamma_poisson(shape = 10, rate = 2, sum_y = 11, n = 4)
-```
-
-###
-
-The `Gamma(21, 6)` posterior curve is taller and narrower than both the `Gamma(10, 2)` prior and the scaled likelihood, peaking at its mode of `3.33` calls per day—closer to the likelihood peak (`2.75`) than to the prior mode (`4.50`).
+The diffuse prior gives the data 95.2% of the weight, pulling the posterior mean to 2.86. With only 4 days, the high prior still leaves the posterior mean at 5.83, so small samples stay sensitive to strong priors.
 
 ### Exercise 10
 
-Compare all three fraud-call priors visually on one faceted chart. Replace the code in that chunk so that it evaluates the `Prior` density $\text{Gamma}(s, r)$, `Scaled Likelihood` density $\text{Gamma}(12, 4)$ (which equals $L(\lambda \mid \vec{y})$ normalized to integrate to 1 over $\lambda > 0$), and `Posterior` density $\text{Gamma}(s + 11, r + 4)$ across $\lambda \in [0.02, 18]$ for `"Diffuse: Gamma(1, 0.2)"`, `"Tuned: Gamma(10, 2)"`, and `"High: Gamma(24, 2)"`, plotting density curves colored by distribution and faceted by prior. Render.
+Change the code so that it plots the prior, scaled likelihood, and posterior for the fraud-call model, a Gamma(10, 2) prior with 11 calls in 4 days, as in Figure 5.7 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -454,7 +444,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-gamma-poisson-conjugate-family-10
 #| echo: false
 learnr2::question(
-  "Compare all three fraud-call priors visually on one faceted chart. Replace the code in that chunk so that it evaluates the Prior density Gamma(s, r), Scaled Likelihood density Gamma(12, 4) (which equals L(lambda | y) normalized to integrate to 1 over lambda > 0), and Posterior density Gamma(s + 11, r + 4) across lambda in [0.02, 18] for \"Diffuse: Gamma(1, 0.2)\", \"Tuned: Gamma(10, 2)\", and \"High: Gamma(24, 2)\", plotting density curves colored by distribution and faceted by prior. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the prior, scaled likelihood, and posterior for the fraud-call model, a Gamma(10, 2) prior with 11 calls in 4 days, as in Figure 5.7 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -466,6 +456,37 @@ learnr2::question(
 
 ```{r}
 #| label: the-gamma-poisson-conjugate-family-10-answer
+#| echo: true
+#| fig-alt: "Overlapping density curves of the Gamma(10, 2) prior, scaled Poisson likelihood for 11 calls in 4 days, and Gamma(21, 6) posterior across daily call rates lambda from 0 to 12. The taller, narrower posterior peaks near 3.33 between the likelihood peak at 2.75 and the broader prior peak at 4.5."
+plot_gamma_poisson(shape = 10, rate = 2, sum_y = 11, n = 4)
+```
+
+###
+
+The Gamma(21, 6) posterior is taller and narrower than both the prior and the likelihood. Its mode, 3.33, sits closer to the likelihood's peak, 2.75, than to the prior's, 4.50.
+
+### Exercise 11
+
+Change the code so that it plots the prior, scaled likelihood, and posterior for each of the three fraud-call priors, one panel per prior, with `lambda` from 0 to 18. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: the-gamma-poisson-conjugate-family-11
+#| echo: false
+learnr2::question(
+  "Change the code so that it plots the prior, scaled likelihood, and posterior for each of the three fraud-call priors, one panel per prior, with lambda from 0 to 18. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: the-gamma-poisson-conjugate-family-11-answer
 #| echo: true
 #| fig-alt: "Three-panel faceted line plot of Prior, Scaled Likelihood, and Posterior densities over lambda from 0 to 18 under Diffuse Gamma(1, 0.2), Tuned Gamma(10, 2), and High Gamma(24, 2) priors. As prior concentration shifts upward from diffuse to Gamma(24, 2), the posterior curve moves rightward from overlapping the likelihood near 2.8 to sitting midway between 2.75 and 12 at 5.83."
 tibble(
@@ -494,19 +515,19 @@ tibble(
 
 ###
 
-In the left panel, the flat `Gamma(1, 0.2)` prior hugs the horizontal axis so tightly that the `Gamma(12, 4.2)` posterior nearly traces the scaled likelihood, whereas in the right panel the `Gamma(24, 2)` prior pulls the `Gamma(35, 6)` posterior well to the right of the data.
+With the diffuse prior, the posterior nearly traces the scaled likelihood. With the high Gamma(24, 2) prior, the posterior sits well to the right of the data.
 
-### Exercise 11
+### Exercise 12
 
-Polish the three-panel Gamma-Poisson sensitivity plot to publication quality. Add distinct colors and linetypes so `Prior`, `Scaled Likelihood`, and `Posterior` remain distinguishable in print, draw a dashed vertical reference line at the sample mean $\bar{y} = 2.75$, label both axes and the legend clearly, add a title, a subtitle reporting how the posterior mean shifts across the three priors (`2.86`, `3.50`, and `5.83` calls/day), and a source caption citing *Bayes Rules!* Chapter 5 (`sum_y = 11`, `n = 4`), using a clean minimal theme with the legend at the top. Render.
+Improve the plot. Give the three curves different colors and line types, add a vertical line at the sample mean, 2.75, and put the legend at the top. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-11
+#| label: the-gamma-poisson-conjugate-family-12
 #| echo: false
 learnr2::question(
-  "Polish the three-panel Gamma-Poisson sensitivity plot to publication quality. Add distinct colors and linetypes so Prior, Scaled Likelihood, and Posterior remain distinguishable in print, draw a dashed vertical reference line at the sample mean y_bar = 2.75, label both axes and the legend clearly, add a title, a subtitle reporting how the posterior mean shifts across the three priors (2.86, 3.50, and 5.83 calls/day), and a source caption citing Bayes Rules! Chapter 5 (sum_y = 11, n = 4), using a clean minimal theme with the legend at the top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Give the three curves different colors and line types, add a vertical line at the sample mean, 2.75, and put the legend at the top. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -517,7 +538,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-11-answer
+#| label: the-gamma-poisson-conjugate-family-12-answer
 #| echo: true
 #| fig-alt: "Polished three-panel plot comparing Prior, Scaled Likelihood, and Posterior densities for daily fraud calls across Diffuse Gamma(1, 0.2), Tuned Gamma(10, 2), and High Gamma(24, 2) priors, with a vertical reference line at the sample mean 2.75. Posterior means shift from 2.86 under the diffuse prior to 3.50 under the tuned prior and 5.83 under the high prior."
 tibble(
@@ -567,9 +588,34 @@ tibble(
 
 ###
 
-Because any proper Gamma prior lives on $(0, \infty)$, Section 5.5 notes that no Gamma prior can be completely flat everywhere—`Gamma(1, 0.2)` comes close locally around $\lambda \in [1, 6]$ by choosing tiny $s$ and $r$, letting the four observed days dominate (`95.2%` data weight).
+No Gamma prior can be flat everywhere, since every Gamma lives on $(0, \infty)$. Gamma(1, 0.2) comes close over the plausible range, which lets the four days of data dominate.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: the-gamma-poisson-conjugate-family-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Each panel shows the prior, scaled likelihood, and posterior for one prior on the daily fraud-call rate. With the same data, a sample mean of 2.75 calls per day, the posterior means are 2.86, 3.50, and 5.83 under the diffuse, tuned, and high priors.
+
+###
+
+The scaled likelihood is the same in all three panels, because the data do not change. Only the prior differs, and with it the posterior.
+
+### Exercise 14
 
 Commit and push `analysis.qmd` with a clear commit message:
 
@@ -580,7 +626,7 @@ Complete Gamma-Poisson conjugate analysis
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: the-gamma-poisson-conjugate-family-12
+#| label: the-gamma-poisson-conjugate-family-14
 #| echo: false
 learnr2::question(
   "Commit and push analysis.qmd with a clear commit message: Complete Gamma-Poisson conjugate analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -599,15 +645,15 @@ a4c91e2 Complete Gamma-Poisson conjugate analysis
 
 ###
 
-Saving a clean commit after completing the Gamma-Poisson workflow preserves a reproducible checkpoint before starting the Normal-Normal brain-volume analysis.
+The Gamma-Poisson update adds the total count to the shape and the number of observations to the rate. Gamma(10, 2) plus 11 calls in 4 days gives Gamma(21, 6).
 
 ## The Normal-Normal Conjugate Family
 
-When continuous measurements $Y_i \mid \mu \stackrel{\text{ind}}{\sim} \text{Normal}(\mu, \sigma^2)$ vary symmetrically around an unknown mean $\mu \in (-\infty, \infty)$ with known standard deviation $\sigma$, placing a $\text{Normal}(\theta, \tau^2)$ prior on $\mu$ forms the Normal-Normal conjugate family. This section uses `football` (Singh et al. 2014) and `weather_perth` in **bayesrules** to examine Normal-Normal precision weighting, cross-group hippocampal volume comparisons, sequential invariance, and why naive rejection simulation breaks down for continuous data.
+When measurements vary symmetrically around an unknown mean $\mu$ with known standard deviation $\sigma$, a Normal($\theta$, $\tau^2$) prior on $\mu$ gives a Normal posterior. This section applies that Normal-Normal model to brain volumes in `football` (Singh et al. 2014) and temperatures in `weather_perth`.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that summarizes hippocampal brain `volume` (in $\text{cm}^3$) in `football` for each `group` (`"control"`, `"fb_no_concuss"`, and `"fb_concuss"`), computing sample size `n`, `mean_volume`, `sd_volume`, `min_volume`, and `max_volume`. Render.
+Start a new chunk that shows, for each `group` in `football`, the number of subjects and the mean, standard deviation, minimum, and maximum of `volume`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -615,7 +661,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that summarizes hippocampal brain volume (in cm^3) in football for each group (\"control\", \"fb_no_concuss\", and \"fb_concuss\"), computing sample size n, mean_volume, sd_volume, min_volume, and max_volume. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that shows, for each group in football, the number of subjects and the mean, standard deviation, minimum, and maximum of volume. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -639,11 +685,11 @@ football |>
 
 ###
 
-Across the 75 subjects (`25` per group), mean hippocampal volume drops from `7.60 cm³` in non-football `control` subjects to `6.46 cm³` in collegiate football players without concussions (`fb_no_concuss`) and `5.73 cm³` (`5.7346`) in collegiate players with a concussion history (`fb_concuss`). Within `fb_concuss`, the empirical standard deviation (`0.593 cm³`) sits reasonably close to Chapter 5's assumed $\sigma = 0.5\text{ cm}^3$.
+Mean hippocampal volume is 5.73 cm³ among the 25 football players with a concussion history, against 7.60 cm³ in the control group. The concussion group's standard deviation, 0.593, is close to the chapter's assumed $\sigma$ of 0.5.
 
 ### Exercise 2
 
-Verify Equation 5.13's Normal likelihood simplification on the 25 `fb_concuss` subjects under $\sigma = 0.5$. Replace the code in that chunk so that across a 601-point grid of $\mu$ from `5.2` to `6.4` (step `0.002`), it computes both the exact product of the 25 individual Normal densities $\prod_{i=1}^{25} f(y_i \mid \mu)$ and the sufficient-statistic kernel $\exp[-(\bar{y} - \mu)^2 / (2\sigma^2 / n)]$, normalizes each to integrate to 1 on the grid, and summarizes `sample_mean`, the grid value `peak_mu` maximizing the joint likelihood, and `max_norm_diff` (the maximum absolute difference between the two normalized likelihood curves). Render.
+Change the code so that, for the 25 `fb_concuss` subjects with $\sigma = 0.5$, it compares the product of their Normal densities with Equation 5.13's simplified likelihood, both normalized over 601 values of `mu` from 5.2 to 6.4. Show the peak and the largest gap. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -651,7 +697,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-2
 #| echo: false
 learnr2::question(
-  "Verify Equation 5.13's Normal likelihood simplification on the 25 fb_concuss subjects under sigma = 0.5. Replace the code in that chunk so that across a 601-point grid of mu from 5.2 to 6.4 (step 0.002), it computes both the exact product of the 25 individual Normal densities and the sufficient-statistic kernel exp(-(y_bar - mu)^2 / (2 * sigma^2 / n)), normalizes each to integrate to 1 on the grid, and summarizes sample_mean, the grid value peak_mu maximizing the joint likelihood, and max_norm_diff (the maximum absolute difference between the two normalized likelihood curves). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, for the 25 fb_concuss subjects with sigma = 0.5, it compares the product of their Normal densities with Equation 5.13's simplified likelihood, both normalized over 601 values of mu from 5.2 to 6.4. Show the peak and the largest gap. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -682,11 +728,11 @@ tibble(mu = seq(5.2, 6.4, length.out = 601)) |>
 
 ###
 
-Once normalized, the 25-observation joint product and the sufficient-statistic Gaussian kernel match to within $1.02 \times 10^{-14}$ across the entire grid, peaking at $\bar{y} = 5.7346\text{ cm}^3$ with standard error $\sigma / \sqrt{n} = 0.5 / \sqrt{25} = 0.10\text{ cm}^3$.
+The two curves match, and both peak at the sample mean, 5.7346 cm³. The likelihood depends on the data only through $\bar{y}$, with standard error $\sigma / \sqrt{n} = 0.10$.
 
 ### Exercise 3
 
-Combine Section 5.3.2's $\text{Normal}(6.5, 0.4^2)$ prior (reflecting general-population adult hippocampal volumes of 6 to 7 $\text{cm}^3$ with conservative uncertainty $\tau = 0.4$) with the `fb_concuss` data (`sigma = 0.5`, `y_bar = 5.735`, `n = 25`). Replace the code in that chunk so that it summarizes the Normal-Normal prior and posterior (`model`, `mean`, `mode`, `var`, `sd`) and adds the central 95% interval (`q_025`, `q_975`), `weight_on_prior` ($\sigma^2 / (n\tau^2 + \sigma^2)$), and `weight_on_data` ($n\tau^2 / (n\tau^2 + \sigma^2)$). Render.
+Change the code so that it uses **bayesrules** to combine Section 5.3.2's Normal(6.5, 0.4²) prior with the `fb_concuss` data: $\sigma$ of 0.5, a sample mean of 5.735, and 25 subjects. Add a middle 95% interval and the weights on prior and data. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -694,7 +740,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-3
 #| echo: false
 learnr2::question(
-  "Combine Section 5.3.2's Normal(6.5, 0.4^2) prior (reflecting general-population adult hippocampal volumes of 6 to 7 cm^3 with conservative uncertainty tau = 0.4) with the fb_concuss data (sigma = 0.5, y_bar = 5.735, n = 25). Replace the code in that chunk so that it summarizes the Normal-Normal prior and posterior (model, mean, mode, var, sd) and adds the central 95% interval (q_025, q_975), weight_on_prior (sigma^2 / (n * tau^2 + sigma^2)), and weight_on_data ((n * tau^2) / (n * tau^2 + sigma^2)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it uses bayesrules to combine Section 5.3.2's Normal(6.5, 0.4²) prior with the fb_concuss data: sigma of 0.5, a sample mean of 5.735, and 25 subjects. Add a middle 95% interval and the weights on prior and data. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -723,11 +769,11 @@ summarize_normal_normal(
 
 ###
 
-Because the data variance of $\bar{Y}$ ($\sigma^2 / n = 0.01$) is sixteen times smaller than the prior variance ($\tau^2 = 0.16$), the posterior places `94.1%` (`0.941`) of its weight on $\bar{y} = 5.735$ and `5.88%` on $\theta = 6.5$, producing $\mu \mid \vec{y} \sim \text{Normal}(5.78, 0.0970^2)$ with 95% credible interval `(5.59, 5.97) cm³`.
+The data's variance, $\sigma^2 / n = 0.01$, is sixteen times smaller than the prior's, so the posterior puts 94.1% of its weight on the data. The posterior mean is 5.78 cm³.
 
 ### Exercise 4
 
-Extend the Normal-Normal update across all three groups in `football` (`control`, `fb_no_concuss`, and `fb_concuss`, covering Exercise 5.12's control-group analysis) using the shared prior $\mu \sim \text{Normal}(6.5, 0.4^2)$ and $\sigma = 0.5$. Replace the code in that chunk so that for each `group` it computes `n`, `y_bar`, `post_mean`, `post_sd`, 95% credible bounds `ci_lower` and `ci_upper`, and `prob_lt_6_5` ($P(\mu < 6.5 \mid \vec{y})$). Render.
+Change the code so that, with the same prior and $\sigma$, it updates the mean volume for each `group` in `football`, showing the posterior mean and standard deviation, a 95% credible interval, and the chance that `mu` is below 6.5. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -735,7 +781,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-4
 #| echo: false
 learnr2::question(
-  "Extend the Normal-Normal update across all three groups in football (control, fb_no_concuss, and fb_concuss, covering Exercise 5.12's control-group analysis) using the shared prior mu ~ Normal(6.5, 0.4^2) and sigma = 0.5. Replace the code in that chunk so that for each group it computes n, y_bar, post_mean, post_sd, 95% credible bounds ci_lower and ci_upper, and prob_lt_6_5 (P(mu < 6.5 | y)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, with the same prior and sigma, it updates the mean volume for each group in football, showing the posterior mean and standard deviation, a 95% credible interval, and the chance that mu is below 6.5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -764,11 +810,11 @@ football |>
 
 ###
 
-Starting from the exact same $\text{Normal}(6.5, 0.4^2)$ prior, the three 25-person groups separate cleanly: non-overlapping 95% credible intervals span `(5.59, 5.97) cm³` for `fb_concuss`, `(6.27, 6.65) cm³` for `fb_no_concuss`, and `(7.35, 7.73) cm³` for `control`, with posterior probability $P(\mu < 6.5 \mid \vec{y})$ nearly `1.00` for `fb_concuss`, `0.654` for `fb_no_concuss`, and $5.27 \times 10^{-27}$ for `control`.
+From the same prior, the three groups separate cleanly, with 95% intervals that do not overlap. The concussion group's interval runs from 5.59 to 5.97 cm³, and the control group's from 7.35 to 7.73.
 
 ### Exercise 5
 
-Check how sensitive the `fb_concuss` posterior is to Chapter 5's simplifying assumption of known $\sigma = 0.5\text{ cm}^3$. Replace the code in that chunk so that it compares three values of $\sigma$—the assumed `0.50`, the empirical `fb_concuss` standard deviation (`0.593`), and the much wider `control` group standard deviation (`1.074`)—computing `prior_weight`, `data_weight`, `post_mean`, and `post_sd` on `fb_concuss` (`theta = 6.5`, `tau = 0.4`, `n = 25`). Render.
+The chapter assumes $\sigma = 0.5$. Change the code so that it shows how the `fb_concuss` posterior changes with $\sigma$ of 0.50, the group's own standard deviation, and the control group's standard deviation. Show the weights and the posterior mean and standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -776,7 +822,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-5
 #| echo: false
 learnr2::question(
-  "Check how sensitive the fb_concuss posterior is to Chapter 5's simplifying assumption of known sigma = 0.5 cm^3. Replace the code in that chunk so that it compares three values of sigma—the assumed 0.50, the empirical fb_concuss standard deviation (0.593), and the much wider control group standard deviation (1.074)—computing prior_weight, data_weight, post_mean, and post_sd on fb_concuss (theta = 6.5, tau = 0.4, n = 25). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "The chapter assumes sigma = 0.5. Change the code so that it shows how the fb_concuss posterior changes with sigma of 0.50, the group's own standard deviation, and the control group's standard deviation. Show the weights and the posterior mean and standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -810,11 +856,11 @@ tibble(
 
 ###
 
-Replacing $\sigma = 0.50$ with `fb_concuss`'s empirical standard deviation of `0.593` barely changes the conclusion (`post_mean = 5.80`, `post_sd = 0.114`), whereas noisier individual measurements ($\sigma = 1.074$) raise the prior weight nearly fourfold from `5.88%` to `22.4%` (`post_mean = 5.91`, `post_sd = 0.189`). Later chapters estimate $\mu$ and $\sigma$ jointly via MCMC instead of fixing $\sigma$ in advance.
+Using the group's own standard deviation, 0.593, barely changes the result. Noisier measurements, at 1.074, raise the prior's weight from 5.88% to 22.4%.
 
 ### Exercise 6
 
-Verify sequential invariance in the Normal-Normal model using Exercise 5.11's final exam scenario: prior $\mu \sim \text{Normal}(80, 4^2)$ and individual exam standard deviation $\sigma = 3$, with Prof. Abebe's `32` students averaging `86` points and Prof. Morales's `32` students averaging `82` points. Replace the code in that chunk so that it builds a four-row comparison of the posterior `mean`, `var`, and `sd` for `"Abebe only (n = 32)"`, `"Morales only (n = 32)"`, `"Sequential (Abebe -> Morales)"` (using Abebe's posterior as the prior for Morales's class), and `"Combined single update (n = 64)"` (`y_bar = 84`, `n = 64`). Render.
+A Normal(80, 4²) prior for exam scores, with $\sigma = 3$, meets two classes of 32: Abebe's averages 86 and Morales's 82. Change the code so that it compares the posteriors from each class alone, from one class and then the other, and from all 64 at once. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -822,7 +868,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-6
 #| echo: false
 learnr2::question(
-  "Verify sequential invariance in the Normal-Normal model using Exercise 5.11's final exam scenario: prior mu ~ Normal(80, 4^2) and individual exam standard deviation sigma = 3, with Prof. Abebe's 32 students averaging 86 points and Prof. Morales's 32 students averaging 82 points. Replace the code in that chunk so that it builds a four-row comparison of the posterior mean, var, and sd for \"Abebe only (n = 32)\", \"Morales only (n = 32)\", \"Sequential (Abebe -> Morales)\" (using Abebe's posterior as the prior for Morales's class), and \"Combined single update (n = 64)\" (y_bar = 84, n = 64). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A Normal(80, 4²) prior for exam scores, with sigma = 3, meets two classes of 32: Abebe's averages 86 and Morales's 82. Change the code so that it compares the posteriors from each class alone, from one class and then the other, and from all 64 at once. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -855,11 +901,11 @@ bind_rows(
 
 ###
 
-Just like Beta-Binomial updating in Chapter 4, Normal-Normal Bayesian learning is order-invariant: updating sequentially from Abebe (`mean = 85.9`, `var = 0.276`) to Morales yields the exact same posterior (`mean = 84.0`, `var = 0.139`, `sd = 0.373`) as pooling all `64` exams at once.
+Updating on Abebe's class and then Morales's gives exactly the same posterior as pooling all 64 exams, with mean 84.0. Like the Beta-Binomial, the Normal-Normal model does not depend on the order of the data.
 
 ### Exercise 7
 
-See what happens when $n$ grows large in Exercise 5.13's Perth weather analysis using `weather_perth` (`1,000` daily observations of 3 p.m. Celsius temperature `temp3pm`). A friend specifies a wide prior $\mu \sim \text{Normal}(30, 10^2)$ (`95%` prior range of $10^\circ\text{C}$ to $50^\circ\text{C}$) and assumes daily temperatures vary with $\sigma = 5^\circ\text{C}$. Replace the code in that chunk so that it summarizes the Normal-Normal prior and posterior for `weather_perth$temp3pm` and adds `sample_mean`, `sample_sd`, and `data_weight`. Render.
+A friend's prior for Perth's mean 3 p.m. temperature is Normal(30, 10²), with $\sigma = 5$. Change the code so that it summarizes the prior and posterior for `temp3pm` in `weather_perth`, adding the sample mean, sample standard deviation, and data weight. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -867,7 +913,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-7
 #| echo: false
 learnr2::question(
-  "See what happens when n grows large in Exercise 5.13's Perth weather analysis using weather_perth (1,000 daily observations of 3 p.m. Celsius temperature temp3pm). A friend specifies a wide prior mu ~ Normal(30, 10^2) (95% prior range of 10 to 50 degrees Celsius) and assumes daily temperatures vary with sigma = 5 degrees Celsius. Replace the code in that chunk so that it summarizes the Normal-Normal prior and posterior for weather_perth's temp3pm and adds sample_mean, sample_sd, and data_weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A friend's prior for Perth's mean 3 p.m. temperature is Normal(30, 10²), with sigma = 5. Change the code so that it summarizes the prior and posterior for temp3pm in weather_perth, adding the sample mean, sample standard deviation, and data weight. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -895,11 +941,11 @@ summarize_normal_normal(
 
 ###
 
-With `1,000` afternoons of data (`sample_mean = 24.0°C`, `sample_sd = 5.83°C`), `data_weight` reaches `0.99975` (`99.98%`), sweeping away the friend's $30^\circ\text{C}$ prior guess so the posterior locks onto `24.0°C` with a standard deviation of just `0.158°C` ($\approx 5 / \sqrt{1000}$).
+With 1,000 afternoons of data, the data carry 99.98% of the weight. The posterior locks onto 24.0°C, sweeping away the friend's guess of 30°C.
 
 ### Exercise 8
 
-Demonstrate Section 5.4 and Exercise 5.14's lesson on why Chapter 4's exact-match simulation fails for continuous data. Under $\mu \sim \text{Normal}(0, 1^2)$ and a single observation $Y = 1.1$ from $Y \mid \mu \sim \text{Normal}(\mu, 1^2)$, the exact conjugate posterior is $\text{Normal}(0.55, 0.5)$. Replace the code in that chunk so that with random seed `84735` it simulates `10,000` prior draws of `mu` and corresponding `y` values, summarizing `exact_matches` (where `y == 1.1`), `within_0_05` (where the distance between `y` and `1.1` is under `0.05`), `approx_post_mean`, `approx_post_sd`, `exact_post_mean` (`0.55`), and `exact_post_sd` ($\sqrt{0.5}$). Render.
+With seed 84735, change the code so that it simulates 10,000 values of `mu` from a Normal(0, 1) prior and one `y` for each, with $\sigma = 1$. Count how many `y` equal 1.1 exactly, and how many fall within 0.05 of it. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -907,7 +953,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: the-normal-normal-conjugate-family-8
 #| echo: false
 learnr2::question(
-  "Demonstrate Section 5.4 and Exercise 5.14's lesson on why Chapter 4's exact-match simulation fails for continuous data. Under mu ~ Normal(0, 1^2) and a single observation Y = 1.1 from Y | mu ~ Normal(mu, 1^2), the exact conjugate posterior is Normal(0.55, 0.5). Replace the code in that chunk so that with random seed 84735 it simulates 10,000 prior draws of mu and corresponding y values, summarizing exact_matches (where y == 1.1), within_0_05 (where the distance between y and 1.1 is under 0.05), approx_post_mean, approx_post_sd, exact_post_mean (0.55), and exact_post_sd (square root of 0.5). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, change the code so that it simulates 10,000 values of mu from a Normal(0, 1) prior and one y for each, with sigma = 1. Count how many y equal 1.1 exactly, and how many fall within 0.05 of it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -933,11 +979,11 @@ tibble(mu = rnorm(10000, mean = 0, sd = 1)) |>
 
 ###
 
-Continuous random variables take any exact value with probability zero, so `0` of the `10,000` draws hit `y == 1.1` (and matching a 25-observation vector $\vec{y}$ is harder still, even with tolerance bands like `within_0_05 = 210` giving noisy estimates `0.612` vs `0.55`). That bottleneck motivates grid approximation and Markov chain Monte Carlo (MCMC) in Chapters 6 and 7.
+Not one of the 10,000 draws hits 1.1 exactly, because a continuous variable takes any exact value with probability zero. The 210 near matches give a noisy posterior mean of 0.612, against the exact 0.55.
 
 ### Exercise 9
 
-Plot the $\text{Normal}(6.5, 0.4^2)$ prior density, scaled Normal likelihood, and $\text{Normal}(5.78, 0.097^2)$ posterior density for mean hippocampal volume $\mu$ among the 25 `fb_concuss` subjects (`mean = 6.5`, `sd = 0.4`, `sigma = 0.5`, `y_bar = 5.735`, `n = 25`), reproducing Figure 5.12 of the chapter. Render.
+Change the code so that it plots the Normal(6.5, 0.4²) prior, the scaled likelihood, and the posterior for the `fb_concuss` group, as in Figure 5.12 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -945,7 +991,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-normal-normal-conjugate-family-9
 #| echo: false
 learnr2::question(
-  "Plot the Normal(6.5, 0.4^2) prior density, scaled Normal likelihood, and Normal(5.78, 0.097^2) posterior density for mean hippocampal volume mu among the 25 fb_concuss subjects (mean = 6.5, sd = 0.4, sigma = 0.5, y_bar = 5.735, n = 25), reproducing Figure 5.12 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the Normal(6.5, 0.4²) prior, the scaled likelihood, and the posterior for the fb_concuss group, as in Figure 5.12 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -964,11 +1010,11 @@ plot_normal_normal(mean = 6.5, sd = 0.4, sigma = 0.5, y_bar = 5.735, n = 25)
 
 ###
 
-Because 25 subjects with $\sigma = 0.5$ yield a standard error of `0.10 cm³` compared with the prior standard deviation of `0.40 cm³`, the tall posterior curve at `5.78 cm³` hugs the likelihood curve at `5.735 cm³` and barely overlaps the wide prior peak at `6.50 cm³`.
+The standard error, 0.10, is much smaller than the prior's standard deviation, 0.40. So the tall posterior hugs the likelihood and barely overlaps the prior.
 
 ### Exercise 10
 
-Plot the shared $\text{Normal}(6.5, 0.4^2)$ prior density alongside the three Normal-Normal posterior densities for `fb_concuss`, `fb_no_concuss`, and `control` across $\mu \in [5.2, 8.2]\text{ cm}^3$ on one chart. Render.
+Change the code so that it plots the shared prior and the three groups' posteriors for mean volume on one chart, with `mu` from 5.2 to 8.2. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -976,7 +1022,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-normal-normal-conjugate-family-10
 #| echo: false
 learnr2::question(
-  "Plot the shared Normal(6.5, 0.4^2) prior density alongside the three Normal-Normal posterior densities for fb_concuss, fb_no_concuss, and control across mu in [5.2, 8.2] cm^3 on one chart. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the shared prior and the three groups' posteriors for mean volume on one chart, with mu from 5.2 to 8.2. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1008,11 +1054,11 @@ football |>
 
 ###
 
-Notice that all three posterior curves share the exact same width (`sd = 0.0970`) and peak height (`4.11`), because under the Normal-Normal formula $\tau^2\sigma^2 / (n\tau^2 + \sigma^2)$ posterior variance depends on $n = 25$, $\tau = 0.4$, and $\sigma = 0.5$—never on $\bar{y}$!
+All three posteriors have the same width, with standard deviation 0.0970. The posterior variance depends on $n$, $\tau$, and $\sigma$, but never on $\bar{y}$.
 
 ### Exercise 11
 
-Polish the hippocampal Normal-Normal comparison plot to publication quality. Give the four distributions human-readable labels (`"Shared Prior N(6.5, 0.4^2)"`, `"Football + Concussion"`, `"Football, No Concussion"`, and `"Non-Football Control"`), shade light semi-transparent ribbons under the three group posteriors while drawing the shared prior as a dashed curve, add clear axis and legend titles, a title, a subtitle citing the three posterior means (`5.78`, `6.46`, and `7.54 cm³`), and a source caption citing Singh et al. (2014) and `bayesrules::football` (`n = 25` per group), using a minimal theme with the legend at the top. Render.
+Improve the plot. Give the groups readable labels, shade under the three posteriors, draw the prior as a dashed curve, and put the legend at the top. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1020,7 +1066,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: the-normal-normal-conjugate-family-11
 #| echo: false
 learnr2::question(
-  "Polish the hippocampal Normal-Normal comparison plot to publication quality. Give the four distributions human-readable labels (\"Shared Prior N(6.5, 0.4^2)\", \"Football + Concussion\", \"Football, No Concussion\", and \"Non-Football Control\"), shade light semi-transparent ribbons under the three group posteriors while drawing the shared prior as a dashed curve, add clear axis and legend titles, a title, a subtitle citing the three posterior means (5.78, 6.46, and 7.54 cm^3), and a source caption citing Singh et al. (2014) and bayesrules::football (n = 25 per group), using a minimal theme with the legend at the top. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Give the groups readable labels, shade under the three posteriors, draw the prior as a dashed curve, and put the legend at the top. Add a title, axis labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1110,9 +1156,34 @@ ggplot(football_curves, aes(x = mu, y = density, color = label, linetype = label
 
 ###
 
-Starting from an identical prior centered at `6.5 cm³`, collegiate football participation—and especially concussion history—corresponds to markedly smaller posterior mean hippocampal volumes (`5.78 cm³` and `6.46 cm³` versus `7.54 cm³` among controls), though causal interpretation still requires care because this is an observational cross-sectional study.
+Football players, and especially those with a concussion history, have smaller posterior mean volumes than the controls, 5.78 and 6.46 cm³ against 7.54. This is an observational study, so the difference does not prove cause.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: the-normal-normal-conjugate-family-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows a shared prior centered at 6.5 cm³ and the posterior for mean hippocampal volume in each of three groups. The posterior means are 5.78 cm³ for football players with a concussion, 6.46 for those without, and 7.54 for the controls.
+
+###
+
+Each posterior is far narrower than the shared prior, because 25 subjects per group carry most of the weight.
+
+### Exercise 13
 
 Commit and push `analysis.qmd` with a clear commit message:
 
@@ -1123,7 +1194,7 @@ Complete Normal-Normal conjugate analysis
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: the-normal-normal-conjugate-family-12
+#| label: the-normal-normal-conjugate-family-13
 #| echo: false
 learnr2::question(
   "Commit and push analysis.qmd with a clear commit message: Complete Normal-Normal conjugate analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1142,13 +1213,13 @@ a4c91e2 Complete Gamma-Poisson conjugate analysis
 
 ###
 
-Committing after each analytical family documents a clean, step-by-step history of your Bayesian modeling workflow.
+The Normal-Normal posterior mean is a weighted average of the prior mean and the sample mean. The weights depend on the prior variance, $\tau^2$, and the data variance, $\sigma^2 / n$.
 
 ## Summary
 
-This tutorial covered [Chapter 5: Conjugate Families](https://www.bayesrulesbook.com/chapter-5.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how kernel recognition establishes conjugacy, how the Gamma-Poisson model updates event rates via $\text{Gamma}(s + \sum y_i, r + n)$, how the Normal-Normal model combines prior and sample means via precision-weighted averages, and why conjugate models—despite their speed and interpretability—motivate simulation-based MCMC when priors are asymmetric, multi-parameter, or non-conjugate.
+This tutorial covered [Chapter 5: Conjugate Families](https://www.bayesrulesbook.com/chapter-5.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You used kernels to recognize conjugacy, updated event rates with the Gamma-Poisson model, and updated means with the Normal-Normal model.
 
-For deeper mathematical derivations of single-parameter exponential families and conjugate priors, see Chapter 2 of Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/) and Chapters 7 and 8 of Jim Albert and Jingchen Hu's [*Probability and Bayesian Modeling*](https://bayesball.github.io/BOOK/).
+For deeper derivations of conjugate priors, see Chapter 2 of Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/) and Chapters 7 and 8 of Jim Albert and Jingchen Hu's [*Probability and Bayesian Modeling*](https://bayesball.github.io/BOOK/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1174,7 +1245,7 @@ Your answer should look like `https://github.com/your-github-username/conjugate-
 
 ###
 
-Three conjugate families now anchor your Bayesian toolkit: Beta-Binomial for bounded proportions $\pi \in [0, 1]$, Gamma-Poisson for positive count rates $\lambda > 0$, and Normal-Normal for real-valued means $\mu \in (-\infty, \infty)$.
+The three conjugate families cover proportions between 0 and 1 with the Beta-Binomial, positive rates with the Gamma-Poisson, and real-valued means with the Normal-Normal.
 
 ### Exercise 2
 
@@ -1202,7 +1273,7 @@ Your answer should look like `https://your-github-username.github.io/conjugate-f
 
 ###
 
-In Chapter 6, you will move beyond closed-form conjugate formulas to approximate non-conjugate posteriors using grid approximation and Markov chain Monte Carlo.
+Conjugate models are fast and interpretable, but many real models are not conjugate. Their posteriors must be approximated, by grid approximation or by Markov chain Monte Carlo.
 
 ## Your Answers
 

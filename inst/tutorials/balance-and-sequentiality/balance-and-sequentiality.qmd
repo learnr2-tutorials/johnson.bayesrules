@@ -31,7 +31,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 4: Balance and Sequentiality in Bayesian Analyses](https://www.bayesrulesbook.com/chapter-4.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how prior certainty and sample size balance each other in the posterior distribution, how sequential Bayesian updating evolves as data arrive in stages regardless of order, and why assigning zero prior plausibility to valid parameter values permanently blocks learning.
+This tutorial covers [Chapter 4: Balance and Sequentiality in Bayesian Analyses](https://www.bayesrulesbook.com/chapter-4.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how prior certainty and sample size balance in a posterior, how a posterior updates as data arrive in stages, and why a prior should never rule out a possible value. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -69,7 +69,7 @@ analysis_files
 
 ###
 
-In Alison Bechdel's 1985 comic strip *The Rule*, a film passes the Bechdel test only if it features at least two women who talk to each other about something other than a man. In a Beta-Binomial analysis of the unknown pass proportion $\pi \in [0, 1]$, observing $Y = y$ passes in $n$ movies updates any $\text{Beta}(\alpha, \beta)$ prior to a $\text{Beta}(\alpha + y, \beta + n - y)$ posterior.
+In Alison Bechdel's 1985 comic strip *The Rule*, a film passes the Bechdel test only if it has at least two women who talk to each other about something other than a man. This tutorial studies the share of films that pass.
 
 ### Exercise 2
 
@@ -99,15 +99,15 @@ library(scales)
 
 ###
 
-The `bechdel` dataset in **bayesrules** contains FiveThirtyEight's Bechdel test records for Hollywood releases, letting us test how analysts with conflicting prior beliefs respond as movie evidence accumulates.
+The `bechdel` dataset in **bayesrules** holds FiveThirtyEight's Bechdel test records for Hollywood films. It lets us see how analysts with conflicting priors respond as evidence accumulates.
 
 ## Balancing the prior and the data
 
-A posterior distribution is a tug-of-war between prior certainty and sample evidence. Informative priors have low variability and pull the posterior toward prior expectations when samples are small, whereas vague priors let even modest samples dominate—and large samples pull all non-dogmatic analysts toward the observed rate $y / n$.
+A posterior is a tug-of-war between the prior and the data. An informative prior pulls hard when the sample is small, but a large sample pulls every analyst toward the observed rate.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that summarizes `bechdel` by computing total movies `n`, pass count `passes` where `binary` equals `"PASS"`, fail count `fails` where `binary` equals `"FAIL"`, overall pass proportion `pass_rate`, earliest release year `min_year`, and latest release year `max_year`. Render.
+Add a chunk that summarizes `bechdel`: the number of movies, how many pass and how many fail the test, the pass rate, and the earliest and latest release years. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -115,7 +115,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that summarizes bechdel by computing total movies n, pass count passes where binary equals \"PASS\", fail count fails where binary equals \"FAIL\", overall pass proportion pass_rate, earliest release year min_year, and latest release year max_year. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that summarizes bechdel: the number of movies, how many pass and how many fail the test, the pass rate, and the earliest and latest release years. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -139,11 +139,11 @@ bechdel |>
 
 ###
 
-Across all `1,794` films released between `1970` and `2013` in `bechdel`, only `803` (`44.8%`) pass the Bechdel test while `991` (`55.2%`) fail.
+Only 44.8% of the 1,794 films in `bechdel` pass the Bechdel test. Each row is one film, with its release `year` and its result in `binary`.
 
 ### Exercise 2
 
-Reproduce Section 4.1's shared `20`-movie sample. Replace the code in that chunk so that, with random seed `84735`, it draws `20` random rows from `bechdel` using **dplyr**'s legacy row-count sampler so the draw matches the textbook, and tabulates `binary` with counts, proportions, and a bottom total row. Render.
+With seed 84735, draw the book's sample of 20 random movies from `bechdel`, using `sample_n()` as the book does. Tabulate the count and share of passes and fails, with a total row. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -151,7 +151,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-2
 #| echo: false
 learnr2::question(
-  "Reproduce Section 4.1's shared 20-movie sample. Replace the code in that chunk so that, with random seed 84735, it draws 20 random rows from bechdel using dplyr's legacy row-count sampler so the draw matches the textbook, and tabulates binary with counts, proportions, and a bottom total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, draw the book's sample of 20 random movies from bechdel, using sample_n() as the book does. Tabulate the count and share of passes and fails, with a total row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -171,11 +171,11 @@ bechdel |>
 
 ###
 
-In this `20`-movie random sample, `9` films (`45%`) pass the Bechdel test and `11` (`55%`) fail, closely mirroring the full `bechdel` dataset's `44.8%` pass rate.
+In this sample of 20 films, 9 pass, or 45%. That is close to the full dataset's pass rate of 44.8%.
 
 ### Exercise 3
 
-Three friends bring very different prior beliefs about $\pi$ to those `9` passes in `20` movies: `"Feminist"` uses $\text{Beta}(5, 11)$, `"Clueless"` uses the flat prior $\text{Beta}(1, 1)$, and `"Optimist"` uses the informative prior $\text{Beta}(14, 1)$. Replace the code in that chunk so that it creates a three-row table for `"Feminist"`, `"Clueless"`, and `"Optimist"` with `alpha` and `beta`, updates to `post_alpha` and `post_beta` for $y = 9$ and $n = 20$, and computes `prior_mean`, `prior_sd`, `post_mean`, and `post_sd`. Render.
+Three analysts bring different priors to those 9 passes in 20 movies: the feminist uses Beta(5, 11), the clueless one Beta(1, 1), and the optimist Beta(14, 1). Replace the code so that it shows each analyst's prior and posterior parameters, means, and standard deviations. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -183,7 +183,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-3
 #| echo: false
 learnr2::question(
-  "Three friends bring very different prior beliefs about pi to those 9 passes in 20 movies: \"Feminist\" uses Beta(5, 11), \"Clueless\" uses the flat prior Beta(1, 1), and \"Optimist\" uses the informative prior Beta(14, 1). Replace the code in that chunk so that it creates a three-row table for \"Feminist\", \"Clueless\", and \"Optimist\" with alpha and beta, updates to post_alpha and post_beta for y = 9 and n = 20, and computes prior_mean, prior_sd, post_mean, and post_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Three analysts bring different priors to those 9 passes in 20 movies: the feminist uses Beta(5, 11), the clueless one Beta(1, 1), and the optimist Beta(14, 1). Replace the code so that it shows each analyst's prior and posterior parameters, means, and standard deviations. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -211,11 +211,11 @@ tibble(
 
 ###
 
-The clueless analyst starts with the widest prior uncertainty (`prior_sd = 0.289`) and lands right next to the `45%` sample rate at $\text{Beta}(10, 12)$ (`post_mean = 0.455`), whereas the optimist's tight prior (`prior_sd = 0.0624`, `prior_mean = 0.933`) holds their $\text{Beta}(23, 12)$ posterior mean up at `0.657`.
+The clueless analyst starts with the widest prior and ends near the 45% sample rate, at a posterior mean of 0.455. The optimist's tight prior holds the posterior mean up at 0.657.
 
 ### Exercise 4
 
-Quantify how strongly each of those three analysts still believes that more than half of recent movies pass the Bechdel test ($\pi > 0.50$) after seeing $Y = 9$ of $n = 20$. Replace the code in that chunk so that it computes each analyst's 95% prior credible interval (`prior_lower` and `prior_upper`), 95% posterior credible interval (`post_lower` and `post_upper`), and posterior probability `prob_majority_pass` that $\pi > 0.50$. Render.
+Replace the code so that it shows each analyst's 95% prior and posterior credible intervals, and the posterior probability that more than half of movies pass. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -223,7 +223,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-4
 #| echo: false
 learnr2::question(
-  "Quantify how strongly each of those three analysts still believes that more than half of recent movies pass the Bechdel test (pi > 0.50) after seeing Y = 9 of n = 20. Replace the code in that chunk so that it computes each analyst's 95% prior credible interval (prior_lower and prior_upper), 95% posterior credible interval (post_lower and post_upper), and posterior probability prob_majority_pass that pi > 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it shows each analyst's 95% prior and posterior credible intervals, and the posterior probability that more than half of movies pass. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -252,11 +252,11 @@ tibble(
 
 ###
 
-After `20` films, the feminist assigns only an `8.8%` posterior probability to $\pi > 0.50$ (`95%` interval `0.239` to `0.551`) and the clueless analyst assigns `33.2%` (`0.257` to `0.660`), whereas the optimist still assigns `97.1%` (`0.495` to `0.803`).
+After the same 20 films, the feminist gives only an 8.8% posterior probability to a majority passing. The optimist still gives it 97.1%.
 
 ### Exercise 5
 
-Turn to Section 4.2, where three new analysts—Morteza, Nadide, and Ursula—examine all movies in `bechdel` from `1991`, `2000`, and `2013`, respectively. Replace the code in that chunk so that it filters `bechdel` to `year` values `1991`, `2000`, and `2013`, sorts by `year`, and computes sample size `n`, pass count `y`, and `pass_rate` for each year. Render.
+Section 4.2 has three new analysts, Morteza, Nadide, and Ursula, who study the movies from 1991, 2000, and 2013. Replace the code so that it shows the number of movies, the passes, and the pass rate for each of those years. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -264,7 +264,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-5
 #| echo: false
 learnr2::question(
-  "Turn to Section 4.2, where three new analysts—Morteza, Nadide, and Ursula—examine all movies in bechdel from 1991, 2000, and 2013, respectively. Replace the code in that chunk so that it filters bechdel to year values 1991, 2000, and 2013, sorts by year, and computes sample size n, pass count y, and pass_rate for each year. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Section 4.2 has three new analysts, Morteza, Nadide, and Ursula, who study the movies from 1991, 2000, and 2013. Replace the code so that it shows the number of movies, the passes, and the pass rate for each of those years. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -288,15 +288,11 @@ bechdel |>
 
 ###
 
-All three cohorts exhibit virtually identical Bechdel pass rates around `46%`—`6` of `13` (`46.2%`) in `1991`, `29` of `63` (`46.0%`) in `2000`, and `46` of `99` (`46.5%`) in `2013`—isolating sample size $n$ as the sole difference across the three datasets.
+All three years have a pass rate near 46%, from 13 movies in 1991 to 99 in 2013. Only the sample size differs.
 
 ### Exercise 6
 
-In Section 4.3.2, the Beta-Binomial posterior mean decomposes into a weighted average of the prior mean and observed sample proportion,
-
-$$E(\pi \mid Y = y) = \frac{\alpha + \beta}{\alpha + \beta + n} E(\pi) + \frac{n}{\alpha + \beta + n} \frac{y}{n}.$$
-
-Give `"Morteza"` (`1991`), `"Nadide"` (`2000`), and `"Ursula"` (`2013`) the shared optimistic prior $\text{Beta}(14, 1)$. Replace the code in that chunk so that it computes `post_alpha`, `post_beta`, `prior_weight`, `data_weight`, `post_mean`, `post_mode`, and `post_sd` for each analyst from `bechdel`. Render.
+Give Morteza, Nadide, and Ursula the same optimistic Beta(14, 1) prior. Replace the code so that it shows each analyst's posterior parameters, the weights on the prior and on the data, and the posterior mean, mode, and standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -304,7 +300,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: balancing-the-prior-and-the-data-6
 #| echo: false
 learnr2::question(
-  "In Section 4.3.2, the Beta-Binomial posterior mean decomposes into a weighted average of the prior mean and observed sample proportion. Give \"Morteza\" (1991), \"Nadide\" (2000), and \"Ursula\" (2013) the shared optimistic prior Beta(14, 1). Replace the code in that chunk so that it computes post_alpha, post_beta, prior_weight, data_weight, post_mean, post_mode, and post_sd for each analyst from bechdel. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Give Morteza, Nadide, and Ursula the same optimistic Beta(14, 1) prior. Replace the code so that it shows each analyst's posterior parameters, the weights on the prior and on the data, and the posterior mean, mode, and standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -341,19 +337,44 @@ bechdel |>
 
 ###
 
-Because the $\text{Beta}(14, 1)$ prior acts like $\alpha + \beta = 15$ prior pseudo-trials, Morteza's `13`-film sample puts more weight on the prior (`0.536`) than on the data (`0.464`) for a posterior mean of `0.714`, whereas Ursula's `99`-film sample puts `0.868` weight on the data and pulls her posterior mean down to `0.526` (`post_sd = 0.0466`).
+The posterior mean is a weighted average of the prior mean and the sample proportion. Beta(14, 1) acts like 15 prior movies, so Ursula's 99 films put a weight of 0.868 on the data.
 
 ### Exercise 7
 
-Measure how rapidly the three prior perspectives (`"Optimist"` $\text{Beta}(14, 1)$, `"Feminist"` $\text{Beta}(5, 11)$, and `"Clueless"` $\text{Beta}(1, 1)$) converge as sample size increases from `1991` ($n = 13$) to `2000` ($n = 63$) to `2013` ($n = 99$). Replace the code in that chunk so that it crosses all three priors with those three `bechdel` cohorts and summarizes `n`, `y`, `min_post_mean`, `max_post_mean`, and `analyst_gap` (`max_post_mean - min_post_mean`) for each `year`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, how does the posterior mean balance the prior and the data?
 
 ```{r}
 #| label: balancing-the-prior-and-the-data-7
 #| echo: false
 learnr2::question(
-  "Measure how rapidly the three prior perspectives (\"Optimist\" Beta(14, 1), \"Feminist\" Beta(5, 11), and \"Clueless\" Beta(1, 1)) converge as sample size increases from 1991 (n = 13) to 2000 (n = 63) to 2013 (n = 99). Replace the code in that chunk so that it crosses all three priors with those three bechdel cohorts and summarizes n, y, min_post_mean, max_post_mean, and analyst_gap (max_post_mean - min_post_mean) for each year. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, how does the posterior mean balance the prior and the data?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The posterior mean is a weighted average of the prior mean and the sample proportion. The weight on the data grows with the sample size, so a larger sample pulls the posterior closer to the data.
+
+###
+
+Morteza's 13 films put more weight on the prior than on the data, so his posterior mean, 0.714, stays well above the 46% pass rate.
+
+### Exercise 8
+
+Replace the code so that, for each of the three years, it finds the posterior means under the optimist, feminist, and clueless priors, and shows the lowest, the highest, and the gap between them. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: balancing-the-prior-and-the-data-8
+#| echo: false
+learnr2::question(
+  "Replace the code so that, for each of the three years, it finds the posterior means under the optimist, feminist, and clueless priors, and shows the lowest, the highest, and the gap between them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -362,7 +383,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-7-answer
+#| label: balancing-the-prior-and-the-data-8-answer
 #| echo: true
 expand_grid(
   tibble(
@@ -388,19 +409,19 @@ expand_grid(
 
 ###
 
-At $n = 13$, `33.5` percentage points separate the feminist (`0.379`) and optimist (`0.714`) posterior means, but by $n = 99$ that gap shrinks fourfold to just `8.3` percentage points (`0.443` versus `0.526`).
+At 13 movies, the analysts' posterior means are 33.5 percentage points apart. At 99 movies the gap shrinks fourfold, to 8.3 points.
 
-### Exercise 8
+### Exercise 9
 
-Apply the prior-versus-data weight formula to the five scenarios in Practice Exercise 4.7: $\text{Beta}(1, 4)$ with $Y = 8$ of $n = 10$, $\text{Beta}(20, 3)$ with $Y = 0$ of $n = 1$, $\text{Beta}(4, 2)$ with $Y = 1$ of $n = 3$, $\text{Beta}(3, 10)$ with $Y = 10$ of $n = 13$, and $\text{Beta}(20, 2)$ with $Y = 10$ of $n = 200$. Replace the code in that chunk so that it computes `prior_weight`, `data_weight`, `prior_mean`, `sample_rate`, `post_mean`, and a `dominance` label (`"Prior"`, `"Data"`, or `"Equal compromise"`) for all five rows. Render.
+Practice Exercise 4.7 has five scenarios: Beta(1, 4) with 8 of 10, Beta(20, 3) with 0 of 1, Beta(4, 2) with 1 of 3, Beta(3, 10) with 10 of 13, and Beta(20, 2) with 10 of 200. Replace the code to show, for each, the prior and data weights, the prior mean, the sample rate, the posterior mean, and whether the prior or the data dominates. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-8
+#| label: balancing-the-prior-and-the-data-9
 #| echo: false
 learnr2::question(
-  "Apply the prior-versus-data weight formula to the five scenarios in Practice Exercise 4.7: Beta(1, 4) with Y = 8 of n = 10, Beta(20, 3) with Y = 0 of n = 1, Beta(4, 2) with Y = 1 of n = 3, Beta(3, 10) with Y = 10 of n = 13, and Beta(20, 2) with Y = 10 of n = 200. Replace the code in that chunk so that it computes prior_weight, data_weight, prior_mean, sample_rate, post_mean, and a dominance label (\"Prior\", \"Data\", or \"Equal compromise\") for all five rows. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Practice Exercise 4.7 has five scenarios: Beta(1, 4) with 8 of 10, Beta(20, 3) with 0 of 1, Beta(4, 2) with 1 of 3, Beta(3, 10) with 10 of 13, and Beta(20, 2) with 10 of 200. Replace the code to show, for each, the prior and data weights, the prior mean, the sample rate, the posterior mean, and whether the prior or the data dominates. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -409,7 +430,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-8-answer
+#| label: balancing-the-prior-and-the-data-9-answer
 #| echo: true
 tibble(
   scenario = 1:5,
@@ -434,19 +455,19 @@ tibble(
 
 ###
 
-Comparing effective prior sample size $\alpha + \beta$ directly to trial count $n$ settles dominance immediately: Scenario 4 (`13` vs. `13`) is an exact `50%-50%` compromise (`post_mean = 0.500`), Scenario 2 (`23` vs. `1`) gives `95.8%` weight to the prior (`post_mean = 0.833`), and Scenario 5 (`22` vs. `200`) gives `90.1%` weight to the data (`post_mean = 0.135`).
+Comparing the prior's alpha plus beta with the sample size settles which side dominates. In Scenario 4 both are 13, an even compromise, while in Scenario 5 the 200 trials get 90.1% of the weight.
 
-### Exercise 9
+### Exercise 10
 
-Test Practice Exercises 4.4–4.6 on Chad's 2 p.m. ice-cream shop problem, where coworkers `"Kimya"` ($\text{Beta}(1, 2)$), `"Fernando"` ($\text{Beta}(0.5, 1)$), `"Ciara"` ($\text{Beta}(3, 10)$), and `"Taylor"` ($\text{Beta}(2, 0.1)$) observe $Y = 3$ open days out of $n = 7$. Replace the code in that chunk so that, with random seed `84735`, it draws `10,000` random posterior Beta values per coworker and compares `sim_mean` against `exact_mean` alongside their absolute difference `abs_diff`. Render.
+Practice Exercises 4.4 to 4.6 give four coworkers priors on whether Chad's ice-cream shop is open at 2 p.m.: Kimya Beta(1, 2), Fernando Beta(0.5, 1), Ciara Beta(3, 10), and Taylor Beta(2, 0.1). They find it open on 3 of 7 days. With seed 84735, compare each exact posterior mean with the mean of 10,000 random draws. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-9
+#| label: balancing-the-prior-and-the-data-10
 #| echo: false
 learnr2::question(
-  "Test Practice Exercises 4.4–4.6 on Chad's 2 p.m. ice-cream shop problem, where coworkers \"Kimya\" (Beta(1, 2)), \"Fernando\" (Beta(0.5, 1)), \"Ciara\" (Beta(3, 10)), and \"Taylor\" (Beta(2, 0.1)) observe Y = 3 open days out of n = 7. Replace the code in that chunk so that, with random seed 84735, it draws 10,000 random posterior Beta values per coworker and compares sim_mean against exact_mean alongside their absolute difference abs_diff. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Practice Exercises 4.4 to 4.6 give four coworkers priors on whether Chad's ice-cream shop is open at 2 p.m.: Kimya Beta(1, 2), Fernando Beta(0.5, 1), Ciara Beta(3, 10), and Taylor Beta(2, 0.1). They find it open on 3 of 7 days. With seed 84735, compare each exact posterior mean with the mean of 10,000 random draws. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -455,7 +476,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-9-answer
+#| label: balancing-the-prior-and-the-data-10-answer
 #| echo: true
 set.seed(84735)
 tibble(
@@ -474,19 +495,19 @@ tibble(
 
 ###
 
-Across all four coworkers—including non-integer priors such as Fernando's $\text{Beta}(0.5, 1)$ (`exact_mean = 0.412`) and Taylor's optimistic $\text{Beta}(2, 0.1)$ (`exact_mean = 0.549`)—`10,000` Monte Carlo draws match the exact Beta-Binomial posterior means within `0.0023`.
+For every coworker, including Fernando's non-integer Beta(0.5, 1) prior, 10,000 random draws match the exact posterior mean to within 0.0023.
 
-### Exercise 10
+### Exercise 11
 
-Build the $3 \times 3$ grid of density curves from Figure 4.4 of the chapter. Across `400` evenly spaced values of $\pi$ from `0.002` to `0.998`, evaluate the `Prior` density, the `Scaled Likelihood` density (normalized to integrate to `1`, which equals a $\text{Beta}(y + 1, n - y + 1)$ density), and the `Posterior` density for the three priors ($\text{Beta}(14, 1)$, $\text{Beta}(5, 11)$, and $\text{Beta}(1, 1)$) crossed with the `1991`, `2000`, and `2013` cohorts of `bechdel`, faceted with priors on rows and cohorts on columns. Render.
+Replace the code with a grid of plots of the prior, scaled likelihood, and posterior densities, with the optimist, feminist, and clueless priors in rows and the 1991, 2000, and 2013 movies in columns. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-10
+#| label: balancing-the-prior-and-the-data-11
 #| echo: false
 learnr2::question(
-  "Build the 3 x 3 grid of density curves from Figure 4.4 of the chapter. Across 400 evenly spaced values of pi from 0.002 to 0.998, evaluate the Prior density, the Scaled Likelihood density (normalized to integrate to 1, which equals a Beta(y + 1, n - y + 1) density), and the Posterior density for the three priors (Beta(14, 1), Beta(5, 11), and Beta(1, 1)) crossed with the 1991, 2000, and 2013 cohorts of bechdel, faceted with priors on rows and cohorts on columns. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a grid of plots of the prior, scaled likelihood, and posterior densities, with the optimist, feminist, and clueless priors in rows and the 1991, 2000, and 2013 movies in columns. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -497,7 +518,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-10-answer
+#| label: balancing-the-prior-and-the-data-11-answer
 #| echo: true
 #| fig-alt: "A 3 by 3 grid of line charts showing Prior, Scaled Likelihood, and Posterior densities across proportion pi from 0 to 1, with rows for Beta(14, 1), Beta(5, 11), and Beta(1, 1) and columns for 1991 (n = 13), 2000 (n = 63), and 2013 (n = 99). Moving left to right, the Scaled Likelihood sharpens steeply around 0.46 and pulls all three rows' Posterior curves into close alignment by 2013."
 expand_grid(
@@ -533,19 +554,19 @@ expand_grid(
 
 ###
 
-In the bottom `Beta(1, 1)` row, the posterior curve completely overlaps the scaled likelihood at every sample size because a uniform prior contributes zero directional pull, whereas the top `Beta(14, 1)` row requires larger $n$ before its posterior detaches from `1.0` and migrates toward `0.46`.
+In the Beta(1, 1) row, the posterior lies right on the scaled likelihood, because a flat prior pulls in no direction. In the Beta(14, 1) row, the posterior needs a larger sample before it moves away from 1 toward 0.46.
 
-### Exercise 11
+### Exercise 12
 
-Improve the $3 \times 3$ prior-likelihood-posterior balance figure. Label the rows `"Optimist: Beta(14, 1)"`, `"Feminist: Beta(5, 11)"`, and `"Clueless: Beta(1, 1)"`, label the columns `"1991: Y = 6 of n = 13"`, `"2000: Y = 29 of n = 63"`, and `"2013: Y = 46 of n = 99"`, add light shaded fills under the three curves, add a vertical dashed reference line at `0.46`, format the x-axis as percentages, and include a clear title, subtitle, axis labels, legend title, and source caption with a minimal theme. Render.
+Improve the grid. Label the rows with each analyst's prior and the columns with each year's passes and sample size. Shade under the curves, add a dashed line at 0.46, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-11
+#| label: balancing-the-prior-and-the-data-12
 #| echo: false
 learnr2::question(
-  "Improve the 3 x 3 prior-likelihood-posterior balance figure. Label the rows \"Optimist: Beta(14, 1)\", \"Feminist: Beta(5, 11)\", and \"Clueless: Beta(1, 1)\", label the columns \"1991: Y = 6 of n = 13\", \"2000: Y = 29 of n = 63\", and \"2013: Y = 46 of n = 99\", add light shaded fills under the three curves, add a vertical dashed reference line at 0.46, format the x-axis as percentages, and include a clear title, subtitle, axis labels, legend title, and source caption with a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the grid. Label the rows with each analyst's prior and the columns with each year's passes and sample size. Shade under the curves, add a dashed line at 0.46, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -556,7 +577,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-11-answer
+#| label: balancing-the-prior-and-the-data-12-answer
 #| echo: true
 #| fig-alt: "Polished 3 by 3 grid of shaded Prior, Scaled Likelihood, and Posterior densities for Bechdel pass proportion pi (0% to 100%) with a dashed line at 46%. Across rows from Optimist Beta(14, 1) to Clueless Beta(1, 1) and columns from n = 13 (1991) to n = 99 (2013), posterior distributions narrow and converge from a 33.5-point mean spread down to an 8.3-point spread near 46%."
 expand_grid(
@@ -610,9 +631,34 @@ expand_grid(
 
 ###
 
-Visualizing prior Informativeness on the vertical axis and sample size on the horizontal axis captures Chapter 4's central relief: subjective differences in non-zero priors always yield to insistent data as $n$ grows.
+The rows show how informative the prior is, and the columns how large the sample is. As the sample grows, every prior that rules nothing out yields to the data.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: balancing-the-prior-and-the-data-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the prior, scaled likelihood, and posterior for three priors, in rows, and three years of movies, in columns. All three years pass near 46%, and as the sample grows, the gap between the analysts' posterior means narrows from 33.5 to 8.3 points.
+
+###
+
+The scaled likelihood is the same in every row of a column, because all three analysts see the same movies. Only the priors differ.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -623,7 +669,7 @@ Analyze prior-data balance on Bechdel test films
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: balancing-the-prior-and-the-data-12
+#| label: balancing-the-prior-and-the-data-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Analyze prior-data balance on Bechdel test films In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -641,15 +687,15 @@ a4c8d19 (HEAD -> main, origin/main) Analyze prior-data balance on Bechdel test f
 
 ###
 
-In real scientific work, those `99` or `1,794` observations rarely arrive in a single batch—instead, yesterday's posterior becomes today's prior in a sequential Bayesian analysis.
+Data rarely arrive in a single batch. In a sequential Bayesian analysis, yesterday's posterior becomes today's prior.
 
 ## Sequential analysis and stubborn priors
 
-In sequential Bayesian learning, each new batch of data updates the most recent posterior rather than resetting to the original prior. Because Bayes' Rule multiplies independent likelihood factors together, the final posterior is invariant both to the arrival order of the batches and to whether the data are analyzed incrementally or pooled all at once—provided the initial prior never assigns zero density to plausible parameter values.
+In a sequential analysis, each new batch of data updates the latest posterior. The final posterior does not depend on the order of the batches, or on whether they were analyzed one at a time or all at once.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` for Section 4.4's three-day sequential study of Milgram's obedience experiment, where a psychologist starts at Day `0` with a skeptical $\text{Beta}(1, 10)$ prior for the severe-shock obedience rate $\pi$ and observes $Y = 1$ of $n = 10$ on Day `1`, $Y = 17$ of $n = 20$ on Day `2`, and $Y = 8$ of $n = 10$ on Day `3`. Build a four-row table (`day` `0` through `3`) computing cumulative `alpha`, `beta`, `mean`, `mode`, and `sd` at each stage. Render.
+Section 4.4 follows a psychologist studying Milgram's obedience experiment, with a Beta(1, 10) prior. She sees 1 of 10 subjects deliver the severe shock on Day 1, 17 of 20 on Day 2, and 8 of 10 on Day 3. Start a new chunk with the posterior's parameters, mean, mode, and standard deviation from Day 0 to Day 3. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -657,7 +703,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd for Section 4.4's three-day sequential study of Milgram's obedience experiment, where a psychologist starts at Day 0 with a skeptical Beta(1, 10) prior for the severe-shock obedience rate pi and observes Y = 1 of n = 10 on Day 1, Y = 17 of n = 20 on Day 2, and Y = 8 of n = 10 on Day 3. Build a four-row table (day 0 through 3) computing cumulative alpha, beta, mean, mode, and sd at each stage. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Section 4.4 follows a psychologist studying Milgram's obedience experiment, with a Beta(1, 10) prior. She sees 1 of 10 subjects deliver the severe shock on Day 1, 17 of 20 on Day 2, and 8 of 10 on Day 3. Start a new chunk with the posterior's parameters, mean, mode, and standard deviation from Day 0 to Day 3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -684,11 +730,11 @@ tibble(
 
 ###
 
-After Day `1` ($1/10$), the posterior stays low at $\text{Beta}(2, 19)$ (`mean = 0.0952`), then jumps sharply on Day `2` ($17/20$) to $\text{Beta}(19, 22)$ (`mean = 0.463`), and finishes Day `3` ($8/10$) at $\text{Beta}(27, 24)$ (`mean = 0.529`, `sd = 0.0692`).
+After Day 1, the posterior mean stays low, at 0.0952. Day 2 pushes it up to 0.463, and Day 3 ends at a Beta(27, 24) posterior.
 
 ### Exercise 2
 
-Check Table 4.4's reverse-order experiment on Milgram's data, where the daily batches arrive as $Y = 8$ of $n = 10$ on Day `1`, $Y = 17$ of $n = 20$ on Day `2`, and $Y = 1$ of $n = 10$ on Day `3`. Replace the code in that chunk so that it computes `fwd_alpha`, `fwd_beta`, and `fwd_mean` alongside `rev_alpha`, `rev_beta`, and `rev_mean` across Days `0` through `3`. Render.
+Replace the code so that it also runs the days in reverse order, 8 of 10, then 17 of 20, then 1 of 10, and shows both orders' posterior parameters and means, from Day 0 to Day 3. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -696,7 +742,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-2
 #| echo: false
 learnr2::question(
-  "Check Table 4.4's reverse-order experiment on Milgram's data, where the daily batches arrive as Y = 8 of n = 10 on Day 1, Y = 17 of n = 20 on Day 2, and Y = 1 of n = 10 on Day 3. Replace the code in that chunk so that it computes fwd_alpha, fwd_beta, and fwd_mean alongside rev_alpha, rev_beta, and rev_mean across Days 0 through 3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it also runs the days in reverse order, 8 of 10, then 17 of 20, then 1 of 10, and shows both orders' posterior parameters and means, from Day 0 to Day 3. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -727,11 +773,11 @@ tibble(
 
 ###
 
-Reversing the daily arrival order takes a much higher intermediate trajectory—jumping to $\text{Beta}(9, 12)$ (`rev_mean = 0.429`) on Day `1` and $\text{Beta}(26, 15)$ (`rev_mean = 0.634`) on Day `2`—before landing on the exact same Day `3` $\text{Beta}(27, 24)$ posterior (`0.529`).
+In reverse order the posterior takes a higher path, with a mean of 0.634 after Day 2. It still lands on the same Beta(27, 24) posterior, with mean 0.529.
 
 ### Exercise 3
 
-Work through Practice Exercise 4.19's sequential Bechdel analysis for John, who starts with a flat $\text{Beta}(1, 1)$ prior and updates sequentially with `bechdel` movies from `1980` on Day `1`, `1990` on Day `2`, and `2000` on Day `3`. Replace the code in that chunk so that it filters `bechdel` to `year` in `1980`, `1990`, and `2000`, sorts chronologically, summarizes `n` and `y` (`"PASS"` count) per year, and computes John's sequential `post_alpha`, `post_beta`, `post_mean`, and `post_mode`. Render.
+In Practice Exercise 4.19, John starts from a flat Beta(1, 1) prior and updates with the `bechdel` movies from 1980, then 1990, then 2000. Replace the code so that it shows each year's movies and passes, and John's posterior parameters, mean, and mode after each. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -739,7 +785,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-3
 #| echo: false
 learnr2::question(
-  "Work through Practice Exercise 4.19's sequential Bechdel analysis for John, who starts with a flat Beta(1, 1) prior and updates sequentially with bechdel movies from 1980 on Day 1, 1990 on Day 2, and 2000 on Day 3. Replace the code in that chunk so that it filters bechdel to year in 1980, 1990, and 2000, sorts chronologically, summarizes n and y (\"PASS\" count) per year, and computes John's sequential post_alpha, post_beta, post_mean, and post_mode. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In Practice Exercise 4.19, John starts from a flat Beta(1, 1) prior and updates with the bechdel movies from 1980, then 1990, then 2000. Replace the code so that it shows each year's movies and passes, and John's posterior parameters, mean, and mode after each. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -768,11 +814,11 @@ bechdel |>
 
 ###
 
-John's posterior evolves from $\text{Beta}(5, 11)$ after `1980` (`4` passes in `14` films, `post_mean = 0.312`) to $\text{Beta}(11, 20)$ after `1990` (`6` of `15`, `post_mean = 0.355`) and finally $\text{Beta}(40, 54)$ after `2000` (`29` of `63`, `post_mean = 0.426`, `post_mode = 0.424`).
+John's posterior mean rises from 0.312 after 1980 to 0.426 after 2000. His final posterior is Beta(40, 54).
 
 ### Exercise 4
 
-Compare John's sequential three-step final result against both a reverse chronological analyst (`2000`, then `1990`, then `1980`) and Jenna, who pools all `bechdel` movies from `1980`, `1990`, and `2000` in a single update from $\text{Beta}(1, 1)$. Replace the code in that chunk so that it builds a three-row comparison table reporting `approach`, `alpha`, `beta`, `post_mean`, `lower_95`, and `upper_95`. Render.
+Compare John's final posterior with that of an analyst who uses the same years in reverse, and with Jenna's, who uses all three years at once. Show each approach's posterior parameters, mean, and 95% credible interval. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -780,7 +826,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-4
 #| echo: false
 learnr2::question(
-  "Compare John's sequential three-step final result against both a reverse chronological analyst (2000, then 1990, then 1980) and Jenna, who pools all bechdel movies from 1980, 1990, and 2000 in a single update from Beta(1, 1). Replace the code in that chunk so that it builds a three-row comparison table reporting approach, alpha, beta, post_mean, lower_95, and upper_95. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Compare John's final posterior with that of an analyst who uses the same years in reverse, and with Jenna's, who uses all three years at once. Show each approach's posterior parameters, mean, and 95% credible interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -823,11 +869,11 @@ bind_rows(
 
 ###
 
-All three workflows yield the identical $\text{Beta}(40, 54)$ posterior with mean `0.426` and 95% credible interval `(0.328, 0.526)`, confirming Section 4.5's proof that $f(\theta \mid y_1, y_2, y_3)$ is invariant to batching and permutation.
+All three approaches give the same Beta(40, 54) posterior, with mean 0.426. A posterior does not depend on how the data are split into batches, or on the order in which they arrive.
 
 ### Exercise 5
 
-Follow our original three analysts (`"Feminist"` $\text{Beta}(5, 11)$, `"Clueless"` $\text{Beta}(1, 1)$, and `"Optimist"` $\text{Beta}(14, 1)$) as they sequentially update across five consecutive multi-year eras of `bechdel` from `1990` through `2013`: `"1990-1994"`, `"1995-1999"`, `"2000-2004"`, `"2005-2009"`, and `"2010-2013"`. Replace the code in that chunk so that it groups `bechdel` (`year >= 1990`) into those five eras, computes cumulative `cum_n` and `cum_y`, and reshapes the three analysts' posterior means across columns alongside `max_gap` (`max - min` across the three means). Render.
+Follow the feminist, clueless, and optimist analysts as they update on `bechdel` movies from 1990 on, in five eras: 1990-1994, 1995-1999, 2000-2004, 2005-2009, and 2010-2013. Replace the code to show, era by era, the cumulative movies and passes, each analyst's posterior mean, and the largest gap between them. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -835,7 +881,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-5
 #| echo: false
 learnr2::question(
-  "Follow our original three analysts (\"Feminist\" Beta(5, 11), \"Clueless\" Beta(1, 1), and \"Optimist\" Beta(14, 1)) as they sequentially update across five consecutive multi-year eras of bechdel from 1990 through 2013: \"1990-1994\", \"1995-1999\", \"2000-2004\", \"2005-2009\", and \"2010-2013\". Replace the code in that chunk so that it groups bechdel (year >= 1990) into those five eras, computes cumulative cum_n and cum_y, and reshapes the three analysts' posterior means across columns alongside max_gap (max - min across the three means). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Follow the feminist, clueless, and optimist analysts as they update on bechdel movies from 1990 on, in five eras: 1990-1994, 1995-1999, 2000-2004, 2005-2009, and 2010-2013. Replace the code to show, era by era, the cumulative movies and passes, each analyst's posterior mean, and the largest gap between them. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -875,11 +921,11 @@ bechdel |>
 
 ###
 
-As cumulative movies grow from `90` in `1990-1994` to `1,615` through `2010-2013` (`753` cumulative passes, or `46.6%`), the spread among the three analysts' posterior means collapses from `8.91` percentage points (`0.358` to `0.448`) down to `0.58` percentage points (`0.465` to `0.471`).
+As the cumulative sample grows to 1,615 movies, the gap between the analysts shrinks from 8.91 to 0.58 percentage points.
 
 ### Exercise 6
 
-Compare standalone versus sequential updating on Practice Exercises 4.17–4.18, where employees share a $\text{Beta}(4, 3)$ prior for a sneaker ad's click-through rate $\pi$ and collect $Y = 0$ clicks in $n = 1$ trial on Day `1`, $Y = 3$ in $n = 10$ on Day `2`, and $Y = 20$ in $n = 100$ on Day `3`. Replace the code in that chunk so that it computes each day's standalone posterior parameters and mean (`standalone_alpha`, `standalone_beta`, `standalone_mean`) alongside the fourth employee's sequential parameters and mean (`seq_alpha`, `seq_beta`, `seq_mean`). Render.
+In Practice Exercises 4.17 and 4.18, employees share a Beta(4, 3) prior on an ad's click-through rate. Day 1 has 0 clicks from 1 user, Day 2 has 3 from 10, and Day 3 has 20 from 100. Replace the code to show each day's standalone posterior, and the posterior of an employee who updates on every day in turn. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -887,7 +933,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-6
 #| echo: false
 learnr2::question(
-  "Compare standalone versus sequential updating on Practice Exercises 4.17–4.18, where employees share a Beta(4, 3) prior for a sneaker ad's click-through rate pi and collect Y = 0 clicks in n = 1 trial on Day 1, Y = 3 in n = 10 on Day 2, and Y = 20 in n = 100 on Day 3. Replace the code in that chunk so that it computes each day's standalone posterior parameters and mean (standalone_alpha, standalone_beta, standalone_mean) alongside the fourth employee's sequential parameters and mean (seq_alpha, seq_beta, seq_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In Practice Exercises 4.17 and 4.18, employees share a Beta(4, 3) prior on an ad's click-through rate. Day 1 has 0 clicks from 1 user, Day 2 has 3 from 10, and Day 3 has 20 from 100. Replace the code to show each day's standalone posterior, and the posterior of an employee who updates on every day in turn. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -915,11 +961,11 @@ tibble(
 
 ###
 
-Whereas the first standalone employee barely moves from the `0.571` prior mean to `0.500` ($\text{Beta}(4, 4)$ on $n = 1$), the sequential employee accumulates all `23` clicks across `111` users into a tight $\text{Beta}(27, 91)$ posterior centered at `0.229`.
+The employee who sees only Day 1 barely moves from the prior. The sequential employee combines all 111 users into a tight posterior centered at 0.229.
 
 ### Exercise 7
 
-Explore Section 4.6's warning ("Don't be stubborn") using a grid of `1,000` values of $\pi$ from `0.0005` to `0.9995`. Compare a stubborn researcher whose $\text{Unif}(0, 0.25)$ prior assigns density `4` on $\pi \le 0.25$ and `0` above `0.25` against a skeptical $\text{Beta}(1, 10)$ researcher when $Y = 8$ of $n = 10$ Milgram subjects deliver the severe shock. Replace the code in that chunk so that it normalizes `prior * likelihood` over the grid for each researcher and reports `post_mean`, `post_mode`, and `prob_above_025` (posterior probability on $\pi > 0.25$). Render.
+Section 4.6 warns against stubborn priors. On a grid of 1,000 values from 0.0005 to 0.9995, compare a Uniform(0, 0.25) prior with a Beta(1, 10) prior after 8 of 10 subjects deliver the severe shock. Show each posterior's mean, mode, and probability above 0.25. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -927,7 +973,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-7
 #| echo: false
 learnr2::question(
-  "Explore Section 4.6's warning (\"Don't be stubborn\") using a grid of 1,000 values of pi from 0.0005 to 0.9995. Compare a stubborn researcher whose Unif(0, 0.25) prior assigns density 4 on pi <= 0.25 and 0 above 0.25 against a skeptical Beta(1, 10) researcher when Y = 8 of n = 10 Milgram subjects deliver the severe shock. Replace the code in that chunk so that it normalizes prior * likelihood over the grid for each researcher and reports post_mean, post_mode, and prob_above_025 (posterior probability on pi > 0.25). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Section 4.6 warns against stubborn priors. On a grid of 1,000 values from 0.0005 to 0.9995, compare a Uniform(0, 0.25) prior with a Beta(1, 10) prior after 8 of 10 subjects deliver the severe shock. Show each posterior's mean, mode, and probability above 0.25. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -961,11 +1007,11 @@ expand_grid(
 
 ###
 
-Because a posterior inherits its support from the prior, multiplying `0` prior density above `0.25` by any likelihood still produces `0`: the stubborn researcher's posterior piles against the wall (`post_mode = 0.250`, `post_mean = 0.224`, `prob_above_025 = 0`), whereas the skeptical $\text{Beta}(1, 10)$ researcher updates smoothly to `post_mean = 0.429` with `95.9%` probability above `0.25`.
+A prior of zero times any likelihood is still zero, so the stubborn posterior piles up against its wall at 0.25. The Beta(1, 10) posterior moves freely, putting 95.9% of its probability above 0.25.
 
 ### Exercise 8
 
-Test what happens if `100` times as much counterevidence arrives—$Y = 800$ severe shocks out of $n = 1,000$ participants (`80%`). Replace the code in that chunk so that it evaluates both `"Stubborn Unif(0, 0.25)"` and `"Skeptical Beta(1, 10)"` on the `1,000`-point $\pi$ grid under `"n = 10 (y = 8)"` and `"n = 1000 (y = 800)"` (using log-scale arithmetic before normalizing to prevent numerical underflow at $n = 1,000$), reporting `post_mean`, `post_mode`, and `prob_above_025`. Render.
+Add a second scenario with 100 times the evidence, 800 shocks in 1,000 trials, alongside 8 of 10. Show the same summaries for both priors in both scenarios. Work on the log scale before normalizing, so that the tiny likelihoods do not round to zero. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -973,7 +1019,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: sequential-analysis-and-stubborn-priors-8
 #| echo: false
 learnr2::question(
-  "Test what happens if 100 times as much counterevidence arrives—Y = 800 severe shocks out of n = 1,000 participants (80%). Replace the code in that chunk so that it evaluates both \"Stubborn Unif(0, 0.25)\" and \"Skeptical Beta(1, 10)\" on the 1,000-point pi grid under \"n = 10 (y = 8)\" and \"n = 1000 (y = 800)\" (using log-scale arithmetic before normalizing to prevent numerical underflow at n = 1,000), reporting post_mean, post_mode, and prob_above_025. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a second scenario with 100 times the evidence, 800 shocks in 1,000 trials, alongside 8 of 10. Show the same summaries for both priors in both scenarios. Work on the log scale before normalizing, so that the tiny likelihoods do not round to zero. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1015,11 +1061,11 @@ expand_grid(
 
 ###
 
-Even after `800` shocks in `1,000` trials, the stubborn $\text{Unif}(0, 0.25)$ model remains trapped below its `0.25` ceiling (`post_mean = 0.249`, `prob_above_025 = 0`), while the full-support $\text{Beta}(1, 10)$ prior moves all the way to `0.792`.
+Even with 100 times the evidence, the stubborn posterior stays trapped below 0.25. The Beta(1, 10) posterior moves all the way to 0.792.
 
 ### Exercise 9
 
-Plot the sequential Beta density curves from Figures 4.5 and 4.6 side by side. Across `400` values of $\pi$ from `0.002` to `0.998`, evaluate the `Day 0` through `Day 3` Beta densities for both `"Forward order (1/10, 17/20, 8/10)"` and `"Reverse order (8/10, 17/20, 1/10)"`, and draw a faceted line chart colored by `stage`. Render.
+Replace the code with a line plot of the psychologist's posterior density after each day, from Day 0 to Day 3, colored by day, with one panel for the forward order and one for the reverse. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1027,7 +1073,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: sequential-analysis-and-stubborn-priors-9
 #| echo: false
 learnr2::question(
-  "Plot the sequential Beta density curves from Figures 4.5 and 4.6 side by side. Across 400 values of pi from 0.002 to 0.998, evaluate the Day 0 through Day 3 Beta densities for both \"Forward order (1/10, 17/20, 8/10)\" and \"Reverse order (8/10, 17/20, 1/10)\", and draw a faceted line chart colored by stage. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a line plot of the psychologist's posterior density after each day, from Day 0 to Day 3, colored by day, with one panel for the forward order and one for the reverse. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1064,11 +1110,11 @@ bind_rows(
 
 ###
 
-In the forward panel, Day `1` ($1/10$) reinforces the skeptical prior near `0.10` before Day `2` ($17/20$) forces a dramatic rightward shift, whereas in the reverse panel, Days `1` and `2` overshoot past `0.63` before Day `3` ($1/10$) pulls the posterior back to the exact same $\text{Beta}(27, 24)$ destination.
+In the forward panel, Day 1 keeps the posterior near 0.10 before Day 2 shifts it sharply right. In the reverse panel, the posterior overshoots past 0.63 before Day 3 pulls it back to the same place.
 
 ### Exercise 10
 
-Improve the Milgram sequential updating plot. Order the stage labels clearly from `"Day 0: Prior Beta(1, 10)"` through `"Day 1"`, `"Day 2"`, and `"Day 3: Final Beta(27, 24)"`, add translucent shaded fills beneath each density curve, mark the cumulative sample rate $26 / 40 = 65\%$ with a vertical dashed reference line, format the x-axis as percentages, and add an informative title, subtitle, axis labels, legend title, and source caption with a minimal theme. Render.
+Improve the plot. Label the stages from the Day 0 prior to the Day 3 final posterior, shade under the curves, add a dashed line at the overall rate of 26 of 40, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1076,7 +1122,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: sequential-analysis-and-stubborn-priors-10
 #| echo: false
 learnr2::question(
-  "Improve the Milgram sequential updating plot. Order the stage labels clearly from \"Day 0: Prior Beta(1, 10)\" through \"Day 1\", \"Day 2\", and \"Day 3: Final Beta(27, 24)\", add translucent shaded fills beneath each density curve, mark the cumulative sample rate 26 / 40 = 65% with a vertical dashed reference line, format the x-axis as percentages, and add an informative title, subtitle, axis labels, legend title, and source caption with a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Label the stages from the Day 0 prior to the Day 3 final posterior, shade under the curves, add a dashed line at the overall rate of 26 of 40, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1143,9 +1189,34 @@ bind_rows(
 
 ###
 
-Even after `40` subjects with a `65%` observed rate, the initial $\text{Beta}(1, 10)$ skepticism (`11` prior pseudo-trials) still pulls the final `52.9%` posterior mean modestly below the dashed `65%` line—illustrating both data-order invariance and balanced prior shrinkage in one figure.
+The subjects delivered the shock 65% of the time, but the final posterior mean is 52.9%. The skeptical Beta(1, 10) prior still pulls it below the dashed line.
 
 ### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: sequential-analysis-and-stubborn-priors-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the psychologist's posterior after each day, for the forward and the reverse order of the data. The two orders take different paths but end at the same Beta(27, 24) posterior, with a mean of 52.9%.
+
+###
+
+The order of the data changes only the path, never the destination. Multiplying the same likelihoods in a different order gives the same product.
+
+### Exercise 12
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1156,7 +1227,7 @@ Complete sequential Bayesian updating and stubborn prior checks
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: sequential-analysis-and-stubborn-priors-11
+#| label: sequential-analysis-and-stubborn-priors-12
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Complete sequential Bayesian updating and stubborn prior checks In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1175,13 +1246,13 @@ a4c8d19 Analyze prior-data balance on Bechdel test films
 
 ###
 
-Subjectivity enters both frequentist and Bayesian work through study design and modeling assumptions, and the Bayesian framework makes prior assumptions explicit, transparent, and self-correcting whenever full parameter support is preserved.
+Subjectivity enters both frequentist and Bayesian work, through study design and modeling choices. A Bayesian analysis makes its prior explicit, and the data correct it, as long as the prior rules out no plausible value.
 
 ## Summary
 
-This tutorial covered [Chapter 4: Balance and Sequentiality in Bayesian Analyses](https://www.bayesrulesbook.com/chapter-4.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how prior variance and sample size $n$ determine the weighted average between prior and data in the Beta-Binomial posterior, how sequential Bayesian analyses update incrementally with data-order and batching invariance, and how full-support priors avoid the permanent blind spots of zero-probability bounds.
+This tutorial covered [Chapter 4: Balance and Sequentiality in Bayesian Analyses](https://www.bayesrulesbook.com/chapter-4.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You learned how prior certainty and sample size balance in a Beta-Binomial posterior, how sequential updating reaches the same answer in any order, and why a prior should never rule out a plausible value.
 
-For the original journalism behind `bechdel`, read Walt Hickey's FiveThirtyEight investigation "[The Dollar-And-Cents Case Against Hollywood's Exclusion of Women](https://fivethirtyeight.com/features/the-dollar-and-cents-case-against-hollywoods-exclusion-of-women/)". For deeper mathematical treatment of asymptotic posterior concentration and prior sensitivity, consult Chapter 4 of Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/).
+For the journalism behind `bechdel`, read Walt Hickey's FiveThirtyEight article "[The Dollar-And-Cents Case Against Hollywood's Exclusion of Women](https://fivethirtyeight.com/features/the-dollar-and-cents-case-against-hollywoods-exclusion-of-women/)." For more on how posteriors concentrate as data grow, see Chapter 4 of Andrew Gelman and colleagues' [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1207,7 +1278,7 @@ Your answer should look like `https://github.com/your-github-username/balance-an
 
 ###
 
-Your repository now documents both the $3 \times 3$ Bechdel prior-data convergence grid and sequential Bayesian updating across forward, reverse, and pooled data streams.
+Analysts who start with different priors end up close together once they share enough data, unless a prior rules out the truth.
 
 ### Exercise 2
 
@@ -1235,7 +1306,7 @@ Your answer should look like `https://your-github-username.github.io/balance-and
 
 ###
 
-In Chapter 5, you will extend conjugate Bayesian updating beyond binary proportions to count and continuous outcomes through the Gamma-Poisson and Normal-Normal families.
+The Beta-Binomial model is *conjugate*: a Beta prior and Binomial data always give a Beta posterior. That is why each update here only adds the passes to alpha and the fails to beta.
 
 ## Your Answers
 

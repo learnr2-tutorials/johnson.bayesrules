@@ -34,7 +34,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 17: Normal Hierarchical Models with Predictors](https://www.bayesrulesbook.com/chapter-17.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to build three-layer normal hierarchical regression models with varying intercepts and varying slopes, decompose within-group and between-group variance, compare competing multilevel specifications with leave-one-out expected log-predictive density, and generate posterior predictions for both observed and unseen groups.
+This tutorial covers [Chapter 17: Normal Hierarchical Models with Predictors](https://www.bayesrulesbook.com/chapter-17.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will build Normal hierarchical regression models whose intercepts, and sometimes slopes, vary by group, and use them to predict for both observed and new groups. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -72,7 +72,7 @@ analysis_files
 
 ###
 
-When observations are nested inside groups—such as repeated race times for the same runner or multiple tracks by the same musician—complete pooling ignores within-group correlation while no pooling forfeits the ability to share information across groups or generalize to new groups.
+When observations are nested inside groups, such as repeated race times for the same runner, complete pooling ignores the correlation within each group. No pooling cannot share information across groups or predict for a new one.
 
 ### Exercise 2
 
@@ -105,15 +105,15 @@ library(scales)
 
 ###
 
-**bayesrules** provides `cherry_blossom_sample`, `spotify`, and `voices`, **rstanarm** estimates precompiled Stan multilevel models, and **tidybayes** plus **broom.mixed** extract global and group-level posterior summaries.
+**bayesrules** provides `cherry_blossom_sample`, `spotify`, and `voices`. **rstanarm** fits multilevel models with precompiled Stan code, and **tidybayes** and **broom.mixed** pull out global and group-level summaries.
 
-## Varying Intercepts and Slopes for Race Times
+## Varying intercepts and slopes for race times
 
-Let $Y_{ij}$ denote the 10-mile net running time (in minutes) and $X_{ij}$ the age (in years) for runner $j$ in race $i$ from the Cherry Blossom Ten Mile Run. Combining regression predictors with partial pooling across runners lets us separate persistent baseline speed differences between runners from how individual runners slow down as they age.
+This section models each runner's 10-mile `net` time, in minutes, as a function of `age`. Partial pooling across runners separates lasting differences in baseline speed from how each runner slows with age.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that builds `running` from `cherry_blossom_sample` by selecting `runner`, `age`, and `net` and dropping rows with missing values, then summarizes total race entries `races`, distinct `runners`, minimum and maximum races per runner (`min_races` and `max_races`), `mean_age`, `mean_net`, and `sd_net`. Render.
+Add a chunk that saves the `runner`, `age`, and `net` columns of `cherry_blossom_sample`, without missing rows, as `running`. Summarize it: the number of races and of runners, the fewest and most races per runner, mean `age`, and the mean and standard deviation of `net`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -121,7 +121,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: varying-intercepts-and-slopes-for-race-times-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that builds running from cherry_blossom_sample by selecting runner, age, and net and dropping rows with missing values, then summarizes total race entries races, distinct runners, minimum and maximum races per runner (min_races and max_races), mean_age, mean_net, and sd_net. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that saves the runner, age, and net columns of cherry_blossom_sample, without missing rows, as running. Summarize it: the number of races and of runners, the fewest and most races per runner, mean age, and the mean and standard deviation of net. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -150,11 +150,11 @@ running |>
 
 ###
 
-Selecting `runner`, `age`, and `net` before removing missing values retains `185` complete 10-mile finishes across `36` runners (`4` to `7` races each), with an average age of `55.0` years and a mean net time of `89.9` minutes (`SD = 14.0`).
+`running` holds 185 complete finishes from 36 runners, with 4 to 7 races each. With so few races per runner, each runner's own trend is noisy.
 
 ### Exercise 2
 
-Start with the complete-pooled benchmark from Section 17.1, which ignores `runner` grouping and assumes $Y_{ij} \mid \beta_0, \beta_1, \sigma \sim N(\beta_0 + \beta_1 X_{ij}, \sigma^2)$. Replace the code in that chunk so that it creates `running` and fits a Bayesian normal linear regression `complete_pooled_model` of `net` on `age` with an unscaled centered-intercept prior $N(0, 35^2)$, an unscaled slope prior $N(0, 15^2)$, and an autoscaled rate-1 exponential auxiliary prior (`2` chains, `1,000` iterations, `refresh = 0`, random seed `84735`), tidying fixed and auxiliary parameters with 80% credible intervals. Render.
+Keep `running`, and replace the summary with `complete_pooled_model`, a Bayesian Normal regression of `net` on `age` that ignores `runner`. Use a Normal(0, 35²) prior on the centered intercept and Normal(0, 15²) on the slope, 2 chains of 1000 iterations, and seed 84735. Show the parameters with 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -162,7 +162,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: varying-intercepts-and-slopes-for-race-times-2
 #| echo: false
 learnr2::question(
-  "Start with the complete-pooled benchmark from Section 17.1, which ignores runner grouping. Replace the code in that chunk so that it creates running and fits a Bayesian normal linear regression complete_pooled_model of net on age with an unscaled centered-intercept prior N(0, 35^2), an unscaled slope prior N(0, 15^2), and an autoscaled rate-1 exponential auxiliary prior (2 chains, 1,000 iterations, refresh = 0, random seed 84735), tidying fixed and auxiliary parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep running, and replace the summary with complete_pooled_model, a Bayesian Normal regression of net on age that ignores runner. Use a Normal(0, 35^2) prior on the centered intercept and Normal(0, 15^2) on the slope, 2 chains of 1000 iterations, and seed 84735. Show the parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -191,11 +191,11 @@ tidy(complete_pooled_model, effects = c("fixed", "aux"), conf.int = TRUE, conf.l
 
 ###
 
-Lumping all `185` races together yields a tiny posterior median `age` slope of `0.250` minutes per year whose 80% credible interval `(-0.351, 0.829)` straddles zero, because fast older runners and slower younger runners obscure individual aging trajectories (`sigma = 14.0` minutes).
+Pooling all 185 races gives an `age` slope of only 0.250 minutes per year, with an 80% credible interval from -0.351 to 0.829. Fast older runners and slower younger runners hide each runner's own slowdown.
 
 ### Exercise 3
 
-Inspect why pooling misleads by plotting observed race trajectories for four individual runners from Figure 17.9. Replace the code in that chunk so that it filters `running` to runners `"4"`, `"5"`, `"20"`, and `"29"` and plots `net` against `age` with points and unpooled linear trend lines without standard-error ribbons, faceted across `runner` in a single row. Render.
+Replace the code with a plot of `net` against `age` for runners 4, 5, 20, and 29, one panel each in a single row, with points and a straight trend line for each runner. Add `#| message: false` to the chunk. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -203,7 +203,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: varying-intercepts-and-slopes-for-race-times-3
 #| echo: false
 learnr2::question(
-  "Inspect why pooling misleads by plotting observed race trajectories for four individual runners from Figure 17.9. Replace the code in that chunk so that it filters running to runners \"4\", \"5\", \"20\", and \"29\" and plots net against age with points and unpooled linear trend lines without standard-error ribbons, faceted across runner in a single row. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of net against age for runners 4, 5, 20, and 29, one panel each in a single row, with points and a straight trend line for each runner. Add #| message: false to the chunk. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -228,11 +228,11 @@ running |>
 
 ###
 
-Runners `"4"` and `"5"` slow down at comparable rates yet differ by roughly 25 minutes in baseline finishing time, while runner `"20"` slows more steeply and runner `"29"` stays nearly flat—motivating runner-specific intercepts $\beta_{0j}$ first and runner-specific slopes $\beta_{1j}$ second.
+Runners 4 and 5 slow at similar rates but differ by about 25 minutes in baseline time. Runner 20 slows steeply and runner 29 hardly at all, so runners differ in slopes as well as intercepts.
 
 ### Exercise 4
 
-Check the tuned priors of Section 17.2.3's random-intercepts model—where each runner $j$ has expected race time $\beta_{0j} + \beta_1\,\text{age}_{ij}$ and baseline $\beta_{0j}$ centered at $\beta_0$ with spread $\sigma_0$—before conditioning on race outcomes. Replace the code in that chunk so that it simulates `running_model_1_prior` for `net` on `age` with random `runner` intercepts from the prior (`prior_PD = TRUE`), using centered intercept prior $N(100, 10^2)$, slope prior $N(2.5, 1^2)$, autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (`2` chains, `1,000` iterations, `refresh = 0`, random seed `84735`), and with random seed `84735` draws `100` prior predictive datasets across `running` to report the median, 10th percentile, 90th percentile, and negative share of `.prediction`. Render.
+Replace the code with `running_model_1_prior`, a model of `net` on `age` with its own intercept for each `runner`, sampled from its priors only. Use Normal(100, 10²) and Normal(2.5, 1²) priors for the centered intercept and slope, and the same settings. With seed 84735, summarize 100 prior predicted datasets. Add `#| warning: false` to the chunk. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -240,7 +240,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: varying-intercepts-and-slopes-for-race-times-4
 #| echo: false
 learnr2::question(
-  "Check the tuned priors of Section 17.2.3's random-intercepts model before conditioning on race outcomes. Replace the code in that chunk so that it simulates running_model_1_prior for net on age with random runner intercepts from the prior (prior_PD = TRUE), using centered intercept prior N(100, 10^2), slope prior N(2.5, 1^2), autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (2 chains, 1,000 iterations, refresh = 0, random seed 84735), and with random seed 84735 draws 100 prior predictive datasets across running to report the median, 10th percentile, 90th percentile, and negative share of .prediction. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with running_model_1_prior, a model of net on age with its own intercept for each runner, sampled from its priors only. Use Normal(100, 10^2) and Normal(2.5, 1^2) priors for the centered intercept and slope, and the same settings. With seed 84735, summarize 100 prior predicted datasets. Add #| warning: false to the chunk. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -281,11 +281,11 @@ running |>
 
 ###
 
-Centering $\beta_{0c} \sim N(100, 10^2)$ around a 10-minute-mile pace and placing a normal prior with mean `2.5` and SD `1` on $\beta_1$ produces prior predictive race times centered at `99.8` minutes (`10th` to `90th` percentiles `68.7` to `133` minutes), with only `1.06%` spilling below zero.
+The priors center race times at 99.8 minutes, about a 10-minute-mile pace. Only 1.06% of prior predictions fall below zero, so the priors are sensible before any data arrive.
 
 ### Exercise 5
 
-Update `running_model_1_prior` to condition on the observed `running` data (`prior_PD = FALSE`), storing the posterior fit as `running_model_1`, and tidy the global fixed effects `(Intercept)` and `age` with 80% credible intervals. Render.
+Update `running_model_1_prior` so that it conditions on the data, and save the result as `running_model_1`. Show its global intercept and slope with 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -293,7 +293,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: varying-intercepts-and-slopes-for-race-times-5
 #| echo: false
 learnr2::question(
-  "Update running_model_1_prior to condition on the observed running data (prior_PD = FALSE), storing the posterior fit as running_model_1, and tidy the global fixed effects (Intercept) and age with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Update running_model_1_prior so that it conditions on the data, and save the result as running_model_1. Show its global intercept and slope with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -312,11 +312,11 @@ tidy(running_model_1, effects = "fixed", conf.int = TRUE, conf.level = 0.80)
 
 ###
 
-Accounting for repeated races per runner shifts the global posterior median model to $19.7 + 1.28\,\text{age}$, and the 80% credible interval for $\beta_1$ (`1.01` to `1.57` minutes per year) sits comfortably above zero—revealing a clear slowdown of roughly 1.3 minutes per year that complete pooling missed.
+Accounting for repeated races by each runner, the global slope becomes 1.28 minutes per year. Its 80% credible interval, 1.01 to 1.57, sits well above zero, a slowdown that complete pooling missed.
 
 ### Exercise 6
 
-Decompose the variability in race times around the age trend into between-runner and within-runner components (summing $\sigma_0^2$ and $\sigma_y^2$). Replace the code in that chunk so that it tidies the random-effects parameters (`effects = "ran_pars"`) of `running_model_1` and computes `sigma_0`, `sigma_y`, `total_var`, `prop_between = sigma_0^2 / total_var`, and `prop_within = sigma_y^2 / total_var`. Render.
+Replace the table with the variance parameters of `running_model_1`, and compute the shares of the variance that lie between runners and within runners. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -324,7 +324,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: varying-intercepts-and-slopes-for-race-times-6
 #| echo: false
 learnr2::question(
-  "Decompose the variability in race times around the age trend into between-runner and within-runner components. Replace the code in that chunk so that it tidies the random-effects parameters (effects = \"ran_pars\") of running_model_1 and computes sigma_0, sigma_y, total_var, prop_between = sigma_0^2 / total_var, and prop_within = sigma_y^2 / total_var. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the table with the variance parameters of running_model_1, and compute the shares of the variance that lie between runners and within runners. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -348,19 +348,44 @@ tidy(running_model_1, effects = "ran_pars") |>
 
 ###
 
-Baseline speeds vary substantially across runners ($\sigma_0 = 13.5$ minutes) compared with race-to-race fluctuations around an individual runner's trend ($\sigma_y = 5.26$ minutes), so differences between runners explain `86.9%` of the variance around the age trend and within-runner fluctuations explain `13.1%`.
+$\sigma_0$, 13.5 minutes, measures how much baseline speeds vary between runners, and $\sigma_y$, 5.26 minutes, measures how much one runner's times vary from race to race. Differences between runners explain 86.9% of the variance around the age trend.
 
 ### Exercise 7
 
-Examine each runner's baseline parameter $\beta_0 + b_{0j}$ from `running_model_1`. Replace the code in that chunk so that it extracts posterior draws of `(Intercept)` and group offsets `b[, runner]` into `runner_summaries_1`, computes `runner_intercept = (Intercept) + b`, summarizes each runner's posterior median and 80% quantile interval, and filters to `"runner:4"` and `"runner:5"`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what do the between-runner and within-runner standard deviations measure?
 
 ```{r}
 #| label: varying-intercepts-and-slopes-for-race-times-7
 #| echo: false
 learnr2::question(
-  "Examine the runner-specific intercepts from running_model_1. Replace the code in that chunk so that it extracts posterior draws of (Intercept) and group offsets b[, runner] into runner_summaries_1, computes runner_intercept = (Intercept) + b, summarizes each runner's posterior median and 80% quantile interval, and filters to \"runner:4\" and \"runner:5\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what do the between-runner and within-runner standard deviations measure?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The between-runner standard deviation, 13.5 minutes, measures how much runners' baseline speeds differ. The within-runner standard deviation, 5.26 minutes, measures how much one runner's times vary from race to race.
+
+###
+
+Because $\sigma_0$ is much larger than $\sigma_y$, knowing who is running tells us a lot about the time. Races by the same runner are strongly correlated.
+
+### Exercise 8
+
+Replace the code so that it saves each runner's intercept, the global intercept plus that runner's offset, with its posterior median and 80% interval, as `runner_summaries_1`. Show runners 4 and 5. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: varying-intercepts-and-slopes-for-race-times-8
+#| echo: false
+learnr2::question(
+  "Replace the code so that it saves each runner's intercept, the global intercept plus that runner's offset, with its posterior median and 80% interval, as runner_summaries_1. Show runners 4 and 5. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -369,7 +394,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-7-answer
+#| label: varying-intercepts-and-slopes-for-race-times-8-answer
 #| echo: true
 runner_summaries_1 <- running_model_1 |>
   spread_draws(`(Intercept)`, b[, runner]) |>
@@ -383,19 +408,19 @@ runner_summaries_1 |>
 
 ###
 
-With parallel slope $\beta_1 = 1.28$ minutes per year, `"runner:4"` has a posterior median intercept of `32.0` minutes (`80% CI: 15.4 to 47.7`) versus `7.58` minutes (`80% CI: -8.37 to 22.9`) for `"runner:5"`, implying that at any equal age runner 4 finishes roughly `24.4` minutes slower than runner 5.
+In this model every runner shares one slope, so the intercepts alone separate them. Runner 4's median intercept is 24.4 minutes higher than runner 5's, so runner 4 is that much slower at every age.
 
-### Exercise 8
+### Exercise 9
 
-Extend the model to Section 17.3's random intercepts and slopes specification $\beta_{0j} + \beta_{1j}\,\text{age}_{ij}$, where $(\beta_{0j}, \beta_{1j})$ follow a bivariate normal distribution with standard deviations $(\sigma_0, \sigma_1)$ and correlation $\rho$. Replace the code in that chunk so that it fits `running_model_2` on `running` with both random intercepts and random `age` slopes by `runner` using the same priors (`2` chains, `600` iterations, `refresh = 0`, random seed `84735`), printing both the 80% fixed-effect summary and the `ran_pars` variance-correlation table. Render.
+Replace the code with `running_model_2`, which gives each runner its own intercept and its own `age` slope, with the same priors and seed but 600 iterations. Show the fixed effects with 80% credible intervals, and the variance parameters. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-8
+#| label: varying-intercepts-and-slopes-for-race-times-9
 #| echo: false
 learnr2::question(
-  "Extend the model to Section 17.3's random intercepts and slopes specification, where runner intercepts and age slopes follow a bivariate normal distribution. Replace the code in that chunk so that it fits running_model_2 on running with both random intercepts and random age slopes by runner using the same priors (2 chains, 600 iterations, refresh = 0, random seed 84735), printing both the 80% fixed-effect summary and the ran_pars variance-correlation table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with running_model_2, which gives each runner its own intercept and its own age slope, with the same priors and seed but 600 iterations. Show the fixed effects with 80% credible intervals, and the variance parameters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -404,7 +429,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-8-answer
+#| label: varying-intercepts-and-slopes-for-race-times-9-answer
 #| echo: true
 #| warning: false
 running_model_2 <- stan_glmer(
@@ -427,19 +452,19 @@ tidy(running_model_2, effects = "ran_pars")
 
 ###
 
-Adding 38 extra parameters leaves the global median line virtually unchanged at $18.1 + 1.33\,\text{age}$ (`80% CI for age: 1.07 to 1.59`), while between-runner slope variation is modest ($\sigma_1 = 0.250$ minutes per year) with weak negative intercept-slope correlation ($\rho = -0.0921$) and residual spread $\sigma_y = 5.17$ minutes.
+The global line barely changes, to a slope of 1.33 minutes per year. Runners' own slopes vary only modestly around it, with $\sigma_1 = 0.250$ minutes per year.
 
-### Exercise 9
+### Exercise 10
 
-Verify how partial pooling shrinks noisy single-runner slopes toward the global aging trend (`1.33` minutes per year). Replace the code in that chunk so that it computes posterior median `hier_intercept` ($\beta_0 + b_{0j}$) and `hier_slope` ($\beta_1 + b_{1j}$) per runner from `running_model_2` and joins them to the unpooled ordinary least-squares `ols_intercept` and `ols_slope` for runners `"1"` and `"10"`. Render.
+Replace the code so that, for runners 1 and 10, it compares each runner's own least-squares intercept and slope with the posterior medians from `running_model_2`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-9
+#| label: varying-intercepts-and-slopes-for-race-times-10
 #| echo: false
 learnr2::question(
-  "Verify how partial pooling shrinks noisy single-runner slopes toward the global aging trend (1.33 minutes per year). Replace the code in that chunk so that it computes posterior median hier_intercept and hier_slope per runner from running_model_2 and joins them to the unpooled ordinary least-squares ols_intercept and ols_slope for runners \"1\" and \"10\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for runners 1 and 10, it compares each runner's own least-squares intercept and slope with the posterior medians from running_model_2. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -448,7 +473,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-9-answer
+#| label: varying-intercepts-and-slopes-for-race-times-10-answer
 #| echo: true
 runner_summaries_2 <- running_model_2 |>
   spread_draws(`(Intercept)`, b[term, runner], age) |>
@@ -479,19 +504,19 @@ running |>
 
 ###
 
-With only `5` observed races apiece, runner `"1"`'s unpooled slope of `-1.95` minutes per year reverses sign under shrinkage to `+1.06` minutes per year, while runner `"10"` pulls inward from `+2.98` to `+1.76` minutes per year because borrowing strength from the other 35 runners tempers small-sample noise.
+Partial pooling pulls both runners' slopes toward the global trend. Runner 1's own slope of -1.95 minutes per year even changes sign, to +1.06.
 
-### Exercise 10
+### Exercise 11
 
-Compare predictive performance across `running_model_1` and `running_model_2`, then generate posterior predictions at `age = 61` from the preferred model. Replace the code in that chunk so that with random seed `84735` it stacks posterior prediction summaries for both models, compares their leave-one-out expected log-predictive densities, and simulates posterior predictive race times at `age = 61` from `running_model_1` for `"1"`, `"Miles"` (an unseen runner), and `"10"`, summarizing `median_net`, `sd_net`, `lower_80`, and `upper_80`. Render.
+Replace the code so that, with seed 84735, it compares the prediction errors and ELPD of `running_model_1` and `running_model_2`. Then use `running_model_1` to predict race times at age 61 for runner 1, runner 10, and a new runner, Miles, with medians and 80% intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-10
+#| label: varying-intercepts-and-slopes-for-race-times-11
 #| echo: false
 learnr2::question(
-  "Compare predictive performance across running_model_1 and running_model_2, then generate posterior predictions at age = 61 from the preferred model. Replace the code in that chunk so that with random seed 84735 it stacks posterior prediction summaries for both models, compares their leave-one-out expected log-predictive densities, and simulates posterior predictive race times at age = 61 from running_model_1 for \"1\", \"Miles\" (an unseen runner), and \"10\", summarizing median_net, sd_net, lower_80, and upper_80. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 84735, it compares the prediction errors and ELPD of running_model_1 and running_model_2. Then use running_model_1 to predict race times at age 61 for runner 1, runner 10, and a new runner, Miles, with medians and 80% intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -500,7 +525,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-10-answer
+#| label: varying-intercepts-and-slopes-for-race-times-11-answer
 #| echo: true
 #| warning: false
 set.seed(84735)
@@ -531,19 +556,19 @@ as_tibble(predict_next_race) |>
 
 ###
 
-Both models achieve nearly identical MAE (`2.65` vs `2.73` minutes), 95% coverage (`97.3%`), and ELPD (`elpd_diff = -0.6`, `se_diff = 1.8`), so parsimony favors `running_model_1`—which predicts `84.5` minutes (`80% PI: 77.2 to 92.3`) for runner 1 and `124` minutes (`80% PI: 116 to 131`) for runner 10 at age 61, versus `98.2` minutes (`SD = 15.0`, `80% PI: 79.7 to 116`) for unseen runner Miles because between-runner uncertainty $\sigma_0$ widens Miles's interval nearly threefold.
+The two models predict almost equally well, with an ELPD difference of -0.6 and a standard error of 1.8, so the simpler `running_model_1` wins. Its interval for the new runner, Miles, is far wider than for runners 1 and 10, because it includes the variation between runners.
 
-### Exercise 11
+### Exercise 12
 
-Create a polished visualization of the random-intercepts hierarchy from `running_model_1` and `runner_summaries_1`. Replace the code in that chunk so that it plots all `185` observed race times in light gray, overlays the `36` runner-specific posterior median lines in muted steel blue alongside the bold dark-red global posterior median line, highlights observed points for runners `"4"` and `"5"` in distinct labeled colors, and includes a descriptive title, subtitle citing the `1.28` min/year slowdown and `86.9%` between-runner variance share, axis labels, minimal theme, and source caption. Render.
+Replace the code with a plot of all 185 race times in light gray, each runner's posterior median line from `runner_summaries_1`, and a bold global line. Highlight runners 4 and 5. Add a title, axis labels, a legend title, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-11
+#| label: varying-intercepts-and-slopes-for-race-times-12
 #| echo: false
 learnr2::question(
-  "Create a polished visualization of the random-intercepts hierarchy from running_model_1 and runner_summaries_1. Replace the code in that chunk so that it plots all 185 observed race times in light gray, overlays the 36 runner-specific posterior median lines in muted steel blue alongside the bold dark-red global posterior median line, highlights observed points for runners \"4\" and \"5\" in distinct labeled colors, and includes a descriptive title, subtitle citing the 1.28 min/year slowdown and 86.9% between-runner variance share, axis labels, minimal theme, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of all 185 race times in light gray, each runner's posterior median line from runner_summaries_1, and a bold global line. Highlight runners 4 and 5. Add a title, axis labels, a legend title, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -554,7 +579,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-11-answer
+#| label: varying-intercepts-and-slopes-for-race-times-12-answer
 #| echo: true
 #| fig-alt: "Scatterplot and regression-line chart of 10-mile net running time in minutes from 60 to 135 versus runner age from 50 to 61 across 36 Cherry Blossom runners. Thirty-six parallel steel-blue runner lines rise at 1.28 minutes per year around a bold dark-red global median line, with highlighted points for Runner 4 near 98 to 108 minutes and Runner 5 near 74 to 86 minutes illustrating the 24.4-minute baseline speed gap."
 global_fix <- tidy(running_model_1, effects = "fixed")
@@ -600,9 +625,34 @@ ggplot(running, aes(x = age, y = net)) +
 
 ###
 
-Separating persistent baseline differences ($\sigma_0 = 13.5$ minutes) from individual aging trajectories uncovers the `1.28`-minute annual slowdown that cross-sectional pooling obscured.
+Separating lasting differences in baseline speed ($\sigma_0 = 13.5$ minutes) from each runner's own aging uncovers the 1.28-minute yearly slowdown that complete pooling hid.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: varying-intercepts-and-slopes-for-race-times-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows 185 race times against age, with 36 parallel runner lines around a bold global line that rises 1.28 minutes per year. Runner 4's races sit well above runner 5's, a gap of about 24.4 minutes at every age.
+
+###
+
+The lines are parallel because `running_model_1` gives each runner its own intercept but one shared slope. `running_model_2` relaxed that, and it predicted no better.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -613,7 +663,7 @@ Model Cherry Blossom race times with hierarchical predictors
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: varying-intercepts-and-slopes-for-race-times-12
+#| label: varying-intercepts-and-slopes-for-race-times-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Model Cherry Blossom race times with hierarchical predictors In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -633,13 +683,13 @@ learnr2::question(
 
 Hierarchical regression extends naturally to multiple quantitative and categorical predictors, allowing some effects to stay global while baselines or selected slopes vary across groups.
 
-## Multivariable Hierarchical Models for Song Danceability
+## Multivariable hierarchical models for song danceability
 
-Section 17.7 models track `danceability` (`0` to `100`) in `spotify` using quantitative mood `valence` (`0` sad to `100` euphoric) and categorical `genre` (`edm` reference plus `latin`, `pop`, `r&b`, `rap`, and `rock`) across `44` recording artists, and Chapter 17's applied exercises apply the same framework to voice `pitch` across `polite` and `informal` dialogs in `voices`.
+This section models song `danceability`, on a 0 to 100 scale, in `spotify` from `valence` and `genre`, with a baseline for each of 44 artists. It then applies the same idea to voice `pitch` in `voices`.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that creates `spotify_sub` with `artist`, `title`, `danceability`, `valence`, and `genre` from `spotify`, then summarizes `songs`, distinct `artists`, `mean_danceability`, and `mean_valence` by `genre` sorted from highest to lowest `mean_danceability`. Render.
+Start a new chunk that saves `artist`, `title`, `danceability`, `valence`, and `genre` from `spotify` as `spotify_sub`. For each `genre`, show the number of songs and of artists and the mean `danceability` and `valence`, from most danceable to least. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -647,7 +697,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that creates spotify_sub with artist, title, danceability, valence, and genre from spotify, then summarizes songs, distinct artists, mean_danceability, and mean_valence by genre sorted from highest to lowest mean_danceability. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that saves artist, title, danceability, valence, and genre from spotify as spotify_sub. For each genre, show the number of songs and of artists and the mean danceability and valence, from most danceable to least. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -674,11 +724,11 @@ spotify_sub |>
 
 ###
 
-Across `350` tracks from `44` artists, pooled `mean_danceability` is highest in `rap` (`71.5` across `62` songs), `latin` (`69.9`, which also has the highest `mean_valence` at `66.0`), and `edm` (`69.3`), and lowest in `rock` (`53.8` across `26` songs).
+The data hold 350 songs from 44 artists. Rap is the most danceable genre on average, at 71.5, and rock the least, at 53.8.
 
 ### Exercise 2
 
-Explore how `danceability` co-varies with `valence` within individual artists as in Figure 17.21. Replace the code in that chunk so that it plots `danceability` against `valence` in `spotify_sub` with artist-specific linear trend lines (`group = artist`, without standard-error ribbons, line width `0.5`) colored by `genre`. Render.
+Replace the code with a plot of `danceability` against `valence`, with a thin straight trend line for each artist, colored by `genre`. Add `#| message: false` to the chunk. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -686,7 +736,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multivariable-hierarchical-models-for-song-danceability-2
 #| echo: false
 learnr2::question(
-  "Explore how danceability co-varies with valence within individual artists as in Figure 17.21. Replace the code in that chunk so that it plots danceability against valence in spotify_sub with artist-specific linear trend lines (group = artist, without standard-error ribbons, line width 0.5) colored by genre. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of danceability against valence, with a thin straight trend line for each artist, colored by genre. Add #| message: false to the chunk. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -707,11 +757,11 @@ ggplot(spotify_sub, aes(x = valence, y = danceability, group = artist, color = g
 
 ###
 
-Most artists' trend lines slope upward—happier, higher-valence tracks tend to be more danceable—while vertical heights differ substantially from artist to artist even within the same genre.
+Most artists' lines slope upward, so happier songs tend to be more danceable. The lines' heights differ a lot from artist to artist, even within one genre.
 
 ### Exercise 3
 
-Fit Section 17.7's multivariable random-intercepts model—combining artist-specific baselines $\beta_{0j}$ around $\beta_0$ with global terms for `valence` and the five non-`edm` genre indicators. Replace the code in that chunk so that it fits `spotify_model_1` on `spotify_sub` for `danceability` on `valence`, `genre`, and random `artist` intercepts using autoscaled centered-intercept prior $N(50, 2.5^2)$, autoscaled $N(0, 2.5^2)$ slope priors, autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (`2` chains, `1,000` iterations, `refresh = 0`, random seed `84735`), tidying the fixed effects with 80% credible intervals. Render.
+Replace the code with `spotify_model_1`, a model of `danceability` on `valence` and `genre` with its own intercept for each `artist`. Use an autoscaled Normal(50, 2.5²) prior on the centered intercept, the default priors otherwise, 2 chains of 1000 iterations, and seed 84735. Show the fixed effects with 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -719,7 +769,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-3
 #| echo: false
 learnr2::question(
-  "Fit Section 17.7's multivariable random-intercepts model, where artist baselines vary around a global intercept while valence and genre effects are shared globally. Replace the code in that chunk so that it fits spotify_model_1 on spotify_sub for danceability on valence, genre, and random artist intercepts using autoscaled centered-intercept prior N(50, 2.5^2), autoscaled N(0, 2.5^2) slope priors, autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (2 chains, 1,000 iterations, refresh = 0, random seed 84735), tidying the fixed effects with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with spotify_model_1, a model of danceability on valence and genre with its own intercept for each artist. Use an autoscaled Normal(50, 2.5^2) prior on the centered intercept, the default priors otherwise, 2 chains of 1000 iterations, and seed 84735. Show the fixed effects with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -749,11 +799,11 @@ tidy(spotify_model_1, effects = "fixed", conf.int = TRUE, conf.level = 0.80)
 
 ###
 
-Holding artist and genre fixed, every 10-point rise in `valence` lifts expected `danceability` by `2.11` to `3.01` points (posterior median `0.257` per point), while among genres only `rock` has an 80% credible interval strictly below the `edm` baseline (`-12.1` to `-1.61`, median `-6.94`).
+Holding artist and genre fixed, each point of `valence` adds about 0.257 points of `danceability`. Among genres, only rock has an 80% credible interval entirely below the baseline genre, edm.
 
 ### Exercise 4
 
-Quantify how much residual `danceability` variation comes from persistent artist styles versus song-to-song differences within an artist. Replace the code in that chunk so that it tidies the `ran_pars` variance parameters of `spotify_model_1` and computes `sigma_0`, `sigma_y`, and `prop_artist = sigma_0^2 / (sigma_0^2 + sigma_y^2)`. Render.
+Replace the table with the variance parameters of `spotify_model_1`, and compute the share of the variance that lies between artists. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -761,7 +811,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-4
 #| echo: false
 learnr2::question(
-  "Quantify how much residual danceability variation comes from persistent artist styles versus song-to-song differences within an artist. Replace the code in that chunk so that it tidies the ran_pars variance parameters of spotify_model_1 and computes sigma_0, sigma_y, and prop_artist = sigma_0^2 / (sigma_0^2 + sigma_y^2). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the table with the variance parameters of spotify_model_1, and compute the share of the variance that lies between artists. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -781,11 +831,11 @@ tidy(spotify_model_1, effects = "ran_pars") |>
 
 ###
 
-After controlling for `valence` and `genre`, between-artist baseline variation ($\sigma_0 = 8.34$ points) is somewhat smaller than song-to-song spread within an artist ($\sigma_y = 11.4$ points), accounting for `34.9%` of residual danceability variance.
+After accounting for `valence` and `genre`, artists' baselines vary less ($\sigma_0 = 8.34$) than songs within an artist ($\sigma_y = 11.4$). Differences between artists account for 34.9% of the remaining variance.
 
 ### Exercise 5
 
-Test whether allowing the `valence` slope to vary by artist ($\beta_{1j}$ in `spotify_model_2`) meaningfully improves out-of-sample predictive density over `spotify_model_1`. Replace the code in that chunk so that it fits `spotify_model_2` on `spotify_sub` with both random intercepts and random `valence` slopes by `artist` using the same priors (`2` chains, `600` iterations, `refresh = 0`, random seed `84735`), prints its `ran_pars` summary, and compares `spotify_model_1` and `spotify_model_2` via leave-one-out ELPD. Render.
+Replace the code with `spotify_model_2`, which also gives each artist its own `valence` slope, with the same priors and seed but 600 iterations. Show its variance parameters, and compare the two models by ELPD. Add `#| warning: false` to the chunk. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -793,7 +843,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-5
 #| echo: false
 learnr2::question(
-  "Test whether allowing the valence slope to vary by artist (spotify_model_2) meaningfully improves out-of-sample predictive density over spotify_model_1. Replace the code in that chunk so that it fits spotify_model_2 on spotify_sub with both random intercepts and random valence slopes by artist using the same priors (2 chains, 600 iterations, refresh = 0, random seed 84735), prints its ran_pars summary, and compares spotify_model_1 and spotify_model_2 via leave-one-out ELPD. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with spotify_model_2, which also gives each artist its own valence slope, with the same priors and seed but 600 iterations. Show its variance parameters, and compare the two models by ELPD. Add #| warning: false to the chunk. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -825,11 +875,11 @@ loo_compare(loo(spotify_model_1), loo(spotify_model_2))
 
 ###
 
-Artist-level `valence` slopes vary by only $\sigma_1 = 0.136$ danceability points per valence unit, and `spotify_model_1`'s ELPD trails `spotify_model_2` by `-5.0` with a standard error of `3.0` (well within two standard errors), justifying the simpler `spotify_model_1`.
+Artists' `valence` slopes vary very little, with $\sigma_1 = 0.136$. `spotify_model_1` trails by 5.0 ELPD units with a standard error of 3.0, within two standard errors, so the simpler model is the better choice.
 
 ### Exercise 6
 
-Compare artist-specific baseline adjustments $b_{0j} = \beta_{0j} - \beta_0$ from `spotify_model_1`. Replace the code in that chunk so that it tidies `ran_vals` with 80% credible intervals, sorts from lowest to highest `estimate`, and keeps `"Camilo"`, `"Missy_Elliott"`, and the lowest and highest artists overall. Render.
+Replace the code with each artist's offset from the typical baseline in `spotify_model_1`, with 80% credible intervals, sorted from lowest to highest. Show Camilo, Missy Elliott, and the lowest and highest artists. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -837,7 +887,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-6
 #| echo: false
 learnr2::question(
-  "Compare artist-specific baseline adjustments from spotify_model_1. Replace the code in that chunk so that it tidies ran_vals with 80% credible intervals, sorts from lowest to highest estimate, and keeps \"Camilo\", \"Missy_Elliott\", and the lowest and highest artists overall. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with each artist's offset from the typical baseline in spotify_model_1, with 80% credible intervals, sorted from lowest to highest. Show Camilo, Missy Elliott, and the lowest and highest artists. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -856,11 +906,11 @@ tidy(spotify_model_1, effects = "ran_vals", conf.int = TRUE, conf.level = 0.80) 
 
 ###
 
-At equal `valence` and `genre`, `"Missy_Elliott"` averages `+8.62` danceability points above the typical artist (`80% CI: 2.90 to 14.4`) whereas `"Camilo"` sits near average at `-2.33` (`80% CI: -7.28 to 3.02`), bracketed by `"Black_Stone_Cherry"` (`-19.1`) and `"TV_Noise"` (`+12.9`).
+At equal `valence` and `genre`, Missy Elliott's songs average 8.62 points more danceable than the typical artist's. Camilo is close to average, at -2.33.
 
 ### Exercise 7
 
-Simulate posterior predictive `danceability` distributions from `spotify_model_1` for three upbeat tracks (`valence = 80`) from Section 17.7: `"Missy_Elliott"` (`"rap"`), `"Camilo"` (`"latin"`), and unseen artist `"Mohsen Beats"` (`"rock"`). Replace the code in that chunk so that with random seed `84735` it stores posterior predictive draws in `predict_next_song` and summarizes `median_dance`, `sd_dance`, `lower_80`, `upper_80`, and `prob_over_100` (the fraction of draws exceeding the scale ceiling of `100`). Render.
+Replace the code so that, with seed 84735, it saves posterior predictions from `spotify_model_1` as `predict_next_song` for three songs with `valence` 80: by Missy Elliott (rap), Camilo (latin), and a new rock artist, Mohsen Beats. Summarize each prediction, including the share above 100. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -868,7 +918,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-7
 #| echo: false
 learnr2::question(
-  "Simulate posterior predictive danceability distributions from spotify_model_1 for three upbeat tracks (valence = 80) from Section 17.7: \"Missy_Elliott\" (\"rap\"), \"Camilo\" (\"latin\"), and unseen artist \"Mohsen Beats\" (\"rock\"). Replace the code in that chunk so that with random seed 84735 it stores posterior predictive draws in predict_next_song and summarizes median_dance, sd_dance, lower_80, upper_80, and prob_over_100 (the fraction of draws exceeding the scale ceiling of 100). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 84735, it saves posterior predictions from spotify_model_1 as predict_next_song for three songs with valence 80: by Missy Elliott (rap), Camilo (latin), and a new rock artist, Mohsen Beats. Summarize each prediction, including the share above 100. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -904,11 +954,11 @@ as_tibble(predict_next_song) |>
 
 ###
 
-Combining Missy Elliott's `+8.62` artist offset with `rap` and `valence = 80` yields a posterior predictive median of `84.4` (`80% PI: 68.7 to 100.0`) versus `72.0` for Camilo and `67.5` (`SD = 14.4`) for unseen rock artist Mohsen Beats, though `10.4%` of Missy Elliott's Normal draws spill above the `100`-point scale maximum.
+Missy Elliott's predicted median is 84.4, and 10.4% of her draws exceed 100, the top of the scale. A Normal model does not know that `danceability` cannot pass 100.
 
 ### Exercise 8
 
-Turn to `voices` from Exercises 17.10–17.13, which records average voice `pitch` (in Hz) for Korean speakers across role-playing dialogs approached with an `"informal"` or `"polite"` `attitude`. Replace the code in that chunk so that it drops missing rows from `voices` into `voices_clean` and summarizes dialog count `dialogs`, distinct `subjects`, `mean_pitch`, and `sd_pitch` for each `attitude`. Render.
+Switch to `voices`. Replace the code so that it saves `voices` without missing rows as `voices_clean`, and for each `attitude` shows the number of dialogs and of subjects and the mean and standard deviation of `pitch`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -916,7 +966,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-8
 #| echo: false
 learnr2::question(
-  "Turn to voices from Exercises 17.10-17.13, which records average voice pitch (in Hz) for Korean speakers across role-playing dialogs approached with an \"informal\" or \"polite\" attitude. Replace the code in that chunk so that it drops missing rows from voices into voices_clean and summarizes dialog count dialogs, distinct subjects, mean_pitch, and sd_pitch for each attitude. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Switch to voices. Replace the code so that it saves voices without missing rows as voices_clean, and for each attitude shows the number of dialogs and of subjects and the mean and standard deviation of pitch. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -942,11 +992,11 @@ voices_clean |>
 
 ###
 
-Across `83` complete dialogs from `6` speakers (`41` polite and `42` informal), polite speech averages `184` Hz compared with `203` Hz in informal speech, yet the huge pooled standard deviations (`63.6` and `66.9` Hz) reflect vast baseline pitch differences across speakers.
+`voices` records the average voice `pitch`, in Hz, of Korean speakers in role-played dialogs, each either polite or informal. Polite speech averages 184 Hz and informal speech 203 Hz, across only 6 speakers.
 
 ### Exercise 9
 
-Fit Exercise 17.12's random-intercepts model `voices_model` of `pitch` on `attitude` with `subject`-specific intercepts on `voices_clean`, using autoscaled centered-intercept prior $N(200, 2.5^2)$, autoscaled $N(0, 2.5^2)$ slope prior, autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (`2` chains, `1,000` iterations, `refresh = 0`, random seed `84735`), printing 95% fixed-effect credible intervals and `ran_pars`. Render.
+Replace the code with `voices_model`, a model of `pitch` on `attitude` with its own intercept for each `subject`. Use an autoscaled Normal(200, 2.5²) prior on the centered intercept, the default priors otherwise, and the same settings. Show the fixed effects with 95% credible intervals, and the variance parameters. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -954,7 +1004,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-9
 #| echo: false
 learnr2::question(
-  "Fit Exercise 17.12's random-intercepts model voices_model of pitch on attitude with subject-specific intercepts on voices_clean, using autoscaled centered-intercept prior N(200, 2.5^2), autoscaled N(0, 2.5^2) slope prior, autoscaled rate-1 exponential auxiliary prior, and unit decomposition-of-covariance settings (2 chains, 1,000 iterations, refresh = 0, random seed 84735), printing 95% fixed-effect credible intervals and ran_pars. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with voices_model, a model of pitch on attitude with its own intercept for each subject. Use an autoscaled Normal(200, 2.5^2) prior on the centered intercept, the default priors otherwise, and the same settings. Show the fixed effects with 95% credible intervals, and the variance parameters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -985,11 +1035,11 @@ tidy(voices_model, effects = "ran_pars")
 
 ###
 
-Separating huge speaker-to-speaker pitch differences ($\sigma_0 = 65.1$ Hz vs within-speaker $\sigma_y = 29.8$ Hz) isolates a convincing polite-register pitch drop of `-19.2` Hz (`95% CI: -33.2 to -6.34` Hz) from the `204` Hz informal baseline.
+Speakers differ hugely in baseline pitch ($\sigma_0 = 65.1$ Hz), more than twice the variation within one speaker. Separating out those differences reveals that polite speech lowers pitch by 19.2 Hz.
 
 ### Exercise 10
 
-Answer Exercise 17.13c by simulating posterior predictive `pitch` values from `voices_model` (with random seed `84735`) for a new `"polite"` dialog by observed speakers `"A"` and `"F"` plus an unseen speaker `"You"`, summarizing `median_pitch`, `sd_pitch`, `lower_80`, and `upper_80`. Render.
+Replace the code so that, with seed 84735, it predicts the `pitch` of a new polite dialog by speakers A and F and by a new speaker named You. Show each prediction's median, standard deviation, and 80% interval. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -997,7 +1047,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: multivariable-hierarchical-models-for-song-danceability-10
 #| echo: false
 learnr2::question(
-  "Answer Exercise 17.13c by simulating posterior predictive pitch values from voices_model (with random seed 84735) for a new \"polite\" dialog by observed speakers \"A\" and \"F\" plus an unseen speaker \"You\", summarizing median_pitch, sd_pitch, lower_80, and upper_80. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, with seed 84735, it predicts the pitch of a new polite dialog by speakers A and F and by a new speaker named You. Show each prediction's median, standard deviation, and 80% interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1031,11 +1081,11 @@ as_tibble(pred_voices) |>
 
 ###
 
-Speaker `"A"` (`239` Hz, `80% PI: 202 to 281`) and speaker `"F"` (`160` Hz, `80% PI: 119 to 201`) have tight predictive spreads (`SD = 30.3` and `31.8` Hz), whereas unseen speaker `"You"` centers near the global polite average at `186` Hz with more than double the uncertainty (`SD = 72.8` Hz, `80% PI: 93.6 to 274`) because $\sigma_0 = 65.1$ Hz enters the prediction.
+Speakers A and F have predictive standard deviations of 30.3 and 31.8 Hz. The new speaker's is 72.8 Hz, more than double, because the variation between speakers enters the prediction.
 
 ### Exercise 11
 
-Return to `predict_next_song` from Exercise 7 and build a publication-quality posterior predictive plot for the three `valence = 80` tracks. Replace the code in that chunk so that it reshapes `predict_next_song` with readable artist-and-genre labels ordered from lowest to highest median danceability, plots horizontal half-eye densities with 50% and 80% quantile intervals, adds a dashed vertical reference line at the `100`-point scale ceiling, and includes a clear title, subtitle citing the `84.4`, `72.0`, and `67.5` medians and `10.4%` ceiling overflow, axis labels, minimal theme, and source caption. Render.
+Return to `predict_next_song`. Replace the code with a plot of the three songs' predictive distributions, as horizontal densities with 50% and 80% intervals, and a dashed line at 100. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1043,7 +1093,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: multivariable-hierarchical-models-for-song-danceability-11
 #| echo: false
 learnr2::question(
-  "Return to predict_next_song from Exercise 7 and build a publication-quality posterior predictive plot for the three valence = 80 tracks. Replace the code in that chunk so that it reshapes predict_next_song with readable artist-and-genre labels ordered from lowest to highest median danceability, plots horizontal half-eye densities with 50% and 80% quantile intervals, adds a dashed vertical reference line at the 100-point scale ceiling, and includes a clear title, subtitle citing the 84.4, 72.0, and 67.5 medians and 10.4% ceiling overflow, axis labels, minimal theme, and source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Return to predict_next_song. Replace the code with a plot of the three songs' predictive distributions, as horizontal densities with 50% and 80% intervals, and a dashed line at 100. Add a title, axis labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1086,9 +1136,34 @@ as_tibble(predict_next_song) |>
 
 ###
 
-Visualizing full predictive densities highlights both sources of multilevel behavior at once: an unseen artist carries extra between-artist uncertainty ($\sigma_0 = 8.34$), while bounded outcomes near `100` expose where a Normal likelihood approximates a Beta-like bounded response.
+An unseen artist carries extra uncertainty from the variation between artists, $\sigma_0 = 8.34$. Draws past the dashed line at 100 show where the Normal model strays outside the scale.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: multivariable-hierarchical-models-for-song-danceability-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows predicted danceability for songs with valence 80 by Mohsen Beats, a new rock artist, by Camilo, and by Missy Elliott. Their medians are 67.5, 72.0, and 84.4, and 10.4% of Missy Elliott's draws pass the ceiling of 100.
+
+###
+
+Mohsen Beats has the widest distribution because the model has no songs by this artist. The prediction uses only the genre, the `valence`, and the spread of artist baselines.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -1099,7 +1174,7 @@ Analyze Spotify danceability and voice pitch hierarchical models
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: multivariable-hierarchical-models-for-song-danceability-12
+#| label: multivariable-hierarchical-models-for-song-danceability-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Analyze Spotify danceability and voice pitch hierarchical models In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1118,13 +1193,13 @@ f39a7d2 (HEAD -> main, origin/main) Analyze Spotify danceability and voice pitch
 
 ###
 
-Next, Chapter 18 replaces the Normal first-layer likelihood with Generalized Linear Model links—extending hierarchical predictors to binary, count, and bounded outcomes.
+The `voices` model shows why grouping matters: without an intercept for each subject, the speakers' large differences in baseline pitch would swamp the effect of attitude.
 
 ## Summary
 
-This tutorial covered [Chapter 17: Normal Hierarchical Models with Predictors](https://www.bayesrulesbook.com/chapter-17.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to specify and fit Bayesian normal hierarchical regression models with group-specific intercepts and group-specific slopes, partition variance within and between groups, observe partial-pooling shrinkage on sparse group trajectories, compare competing multilevel models via posterior predictive summaries and ELPD, and construct posterior predictions for sampled and unsampled groups.
+This tutorial covered [Chapter 17: Normal Hierarchical Models with Predictors](https://www.bayesrulesbook.com/chapter-17.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You built Normal hierarchical regression models with intercepts and slopes that vary by group, split the variance between and within groups, compared models by ELPD, and predicted for observed and new groups.
 
-For the mathematical details of the LKJ-Dirichlet-Gamma decomposition-of-covariance prior used for correlated random intercepts and slopes, read Jonah Gabry and Ben Goodrich's **rstanarm** vignette "[Estimating Generalized Linear Models for Group-Specific Terms with rstanarm](https://mc-stan.org/rstanarm/articles/glmer.html)". For cross-validation strategies tailored to grouped and longitudinal hierarchies, explore Aki Vehtari's case study "[Cross-Validation for Hierarchical Models](https://avehtari.github.io/modelselection/rats_kcv.html)".
+For the prior used with varying intercepts and slopes, read Gabry and Goodrich's **rstanarm** vignette "[Estimating Generalized Linear Models for Group-Specific Terms with rstanarm](https://mc-stan.org/rstanarm/articles/glmer.html)." For cross-validation with grouped data, see Vehtari's case study "[Cross-Validation for Hierarchical Models](https://avehtari.github.io/modelselection/rats_kcv.html).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1150,7 +1225,7 @@ Your answer should look like `https://github.com/your-github-username/hierarchic
 
 ###
 
-Your finished Quarto analysis traces multilevel regression from Cherry Blossom 10-mile aging curves to Spotify track danceability and Korean polite-speech acoustics.
+A prediction for a new group is always less certain than one for an observed group, because it adds the variation between groups.
 
 ### Exercise 2
 

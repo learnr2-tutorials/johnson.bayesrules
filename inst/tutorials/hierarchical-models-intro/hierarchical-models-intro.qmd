@@ -32,7 +32,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 15: Hierarchical Models are Exciting](https://www.bayesrulesbook.com/chapter-15.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn why grouped and repeated-measures data violate the independence assumptions of complete pooling, why separate no-pooled models overfit small group samples and cannot predict for new groups, and how hierarchical partial pooling balances individual trajectories with population-level trends.
+This tutorial covers [Chapter 15: Hierarchical Models are Exciting](https://www.bayesrulesbook.com/chapter-15.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn why grouped data need hierarchical models: complete pooling ignores the groups, no pooling ignores what the groups share, and partial pooling balances the two. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -70,7 +70,7 @@ analysis_files
 
 ###
 
-Grouped data arise whenever multiple observations belong to sampled clusters—such as students nested inside schools, assays nested inside laboratories, or repeated measurements recorded on the same person over time. Across statistics, models built for this nested structure go by several interchangeable names: *hierarchical*, *multilevel*, *mixed-effects*, or *random-effects* models.
+Grouped data arise when several observations belong to the same cluster, such as repeated measurements on the same person. Models for such data go by several names: *hierarchical*, *multilevel*, *mixed-effects*, or *random-effects* models.
 
 ### Exercise 2
 
@@ -101,15 +101,15 @@ library(lme4)
 
 ###
 
-We will explore two longitudinal datasets from Chapter 15: `cherry_blossom_sample` in **bayesrules**, which tracks multi-year 10-mile race times in Washington, D.C. for older runners, and `sleepstudy` in **lme4**, which tracks daily reaction times across 10 days of sleep restriction.
+**bayesrules** supplies `cherry_blossom_sample`, race times of older runners in a yearly 10-mile race in Washington, D.C. **lme4** supplies `sleepstudy`, daily reaction times over 10 days of sleep restriction.
 
 ## Complete and no pooling on Cherry Blossom runners
 
-Standard regression models assume every row is independent of every other row, an assumption that breaks down when the same runner enters an annual 10-mile race year after year. Using `cherry_blossom_sample`, we will examine two opposite extremes—*complete pooling* (one universal line for everybody) and *no pooling* (an isolated line per runner)—to see why both fall short on grouped data.
+Standard regression assumes that every row is independent, which fails when the same runner enters a race year after year. This section uses `cherry_blossom_sample` to try two extremes: *complete pooling*, one line for everybody, and *no pooling*, a separate line for each runner.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that filters `cherry_blossom_sample` to `runner == "1"` and selects `runner`, `year`, `age`, `net` (start-line-to-finish chip time in minutes), and `gun` (gun-to-finish time in minutes). Render.
+Add a chunk that shows the rows of `cherry_blossom_sample` for runner 1, keeping `runner`, `year`, `age`, `net`, and `gun`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -117,7 +117,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that filters cherry_blossom_sample to runner == \"1\" and selects runner, year, age, net (start-line-to-finish chip time in minutes), and gun (gun-to-finish time in minutes). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that shows the rows of cherry_blossom_sample for runner 1, keeping runner, year, age, net, and gun. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -135,11 +135,11 @@ cherry_blossom_sample |>
 
 ###
 
-Runner `"1"` entered the 10-mile Cherry Blossom race seven consecutive years from `2002` (`age = 53`, `net = 84.0` minutes) through `2008` (`age = 59`), improving sharply to `74.3` minutes in `2003` before recording three steady `74.2`–`75.2` minute finishes and two `NA` chip times in `2007` and `2008`.
+Runner 1 entered the race seven years in a row, from age 53 to 59. The `net` time, in minutes from the start line to the finish, is missing for the last two years.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it selects `runner`, `age`, and `net` from `cherry_blossom_sample`, drops rows with missing values, and summarizes total complete race results `n_races`, distinct runners `n_runners`, minimum and maximum `age` (`min_age` and `max_age`), overall mean net time `mean_net`, and overall standard deviation `sd_net`. Render.
+Replace the code so that it keeps `runner`, `age`, and `net`, drops rows with missing values, and summarizes the result: the number of races and of runners, the range of `age`, and the mean and standard deviation of `net`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -147,7 +147,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it selects runner, age, and net from cherry_blossom_sample, drops rows with missing values, and summarizes total complete race results n_races, distinct runners n_runners, minimum and maximum age (min_age and max_age), overall mean net time mean_net, and overall standard deviation sd_net. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it keeps runner, age, and net, drops rows with missing values, and summarizes the result: the number of races and of runners, the range of age, and the mean and standard deviation of net. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -173,11 +173,11 @@ cherry_blossom_sample |>
 
 ###
 
-Dropping the `67` missing chip times from the `252` raw entries leaves `185` complete race results across `36` runners aged `50` to `61`, with an overall mean 10-mile time of `89.9` minutes and an overall standard deviation of `14.0` minutes.
+Dropping missing times leaves 185 complete race results from 36 runners. These rows are not independent, because each runner contributes several of them.
 
 ### Exercise 3
 
-Replace the code in that chunk so that it drops missing `net` values from `cherry_blossom_sample`, computes each `runner`'s race count `races`, mean net time `mean_net`, and standard deviation `sd_net`, and filters the summary to runners `"1"`, `"17"`, `"20"`, `"22"`, and `"29"`. Render.
+Replace the code so that, after dropping missing `net` times, it shows each runner's number of races and the mean and standard deviation of `net`, for runners 1, 17, 20, 22, and 29. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -185,7 +185,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it drops missing net values from cherry_blossom_sample, computes each runner's race count races, mean net time mean_net, and standard deviation sd_net, and filters the summary to runners \"1\", \"17\", \"20\", \"22\", and \"29\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, after dropping missing net times, it shows each runner's number of races and the mean and standard deviation of net, for runners 1, 17, 20, 22, and 29. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -210,11 +210,11 @@ cherry_blossom_sample |>
 
 ###
 
-Runner `"29"` is the fastest and steadiest participant in the sample (`mean_net = 63.1` minutes, `sd_net = 1.05` minutes across `6` races), whereas runner `"17"` averages `100.` minutes with huge year-to-year variability (`sd_net = 17.5` minutes) and runner `"20"` averages `108.` minutes (`sd_net = 8.84` minutes).
+Runner 29 is fast and steady, averaging 63.1 minutes with a standard deviation of 1.05. Runner 20 is much slower, averaging 108 minutes.
 
 ### Exercise 4
 
-Replace the code in that chunk so that it plots side-by-side boxplots of `net` running time (y-axis) for all `36` `runner` IDs ordered from fastest to slowest median `net` time (x-axis) across the `185` complete rows, with informative axis labels and a title. Render.
+Replace the code with boxplots of `net` for each of the 36 runners, ordered from fastest to slowest median time, with axis labels and a title. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -222,7 +222,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots side-by-side boxplots of net running time (y-axis) for all 36 runner IDs ordered from fastest to slowest median net time (x-axis) across the 185 complete rows, with informative axis labels and a title. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with boxplots of net for each of the 36 runners, ordered from fastest to slowest median time, with axis labels and a title. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -253,11 +253,11 @@ cherry_blossom_sample |>
 
 ###
 
-Knowing how fast a runner finished last year tells us a great deal about how fast they will finish next year: observations within the same runner are strongly correlated rather than independent.
+Knowing how fast a runner finished last year tells us a great deal about how fast they will finish next year. Observations from the same runner are correlated, not independent.
 
 ### Exercise 5
 
-Replace the code in that chunk so that it computes each `runner`'s `mean_net` and `sd_net` across the `185` complete rows and then summarizes the between-runner standard deviation `between_runner_sd` (the SD of runner means), the mean within-runner standard deviation `mean_within_runner_sd`, and their ratio `between_to_within`. Render.
+Replace the code so that it compares the variation between runners with the variation within runners: the standard deviation of the runners' mean times, the average of each runner's own standard deviation, and their ratio. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -265,7 +265,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-5
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it computes each runner's mean_net and sd_net across the 185 complete rows and then summarizes the between-runner standard deviation between_runner_sd (the SD of runner means), the mean within-runner standard deviation mean_within_runner_sd, and their ratio between_to_within. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it compares the variation between runners with the variation within runners: the standard deviation of the runners' mean times, the average of each runner's own standard deviation, and their ratio. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -293,11 +293,11 @@ cherry_blossom_sample |>
 
 ###
 
-Between-runner variability (`between_runner_sd = 13.1` minutes) is `2.59` times as large as typical year-to-year variability within the same runner (`mean_within_runner_sd = 5.03` minutes), which explains why ignoring runner identity obscures subtle aging trends.
+Runners' mean times vary by 13.1 minutes, 2.59 times the typical variation of 5.03 minutes within one runner. Ignoring which runner ran each race lets that large variation hide the smaller trend with age.
 
 ### Exercise 6
 
-Under *complete pooling*, we lump all `185` race results into one Normal regression $Y_i \mid \beta_0, \beta_1, \sigma \stackrel{\text{ind}}{\sim} \text{Normal}(\beta_0 + \beta_1 X_i, \sigma^2)$ and ignore `runner` completely. Replace the code in that chunk so that it fits this Bayesian Normal regression of `net` on `age` on the `185` complete rows using weakly informative autoscaled priors (`chains = 2`, `iter = 1000`, `refresh = 0`, and random seed `84735`) and tidies the posterior median estimates, standard errors, and 80% credible intervals. Render.
+Replace the code with `complete_pooled_model`, a Bayesian Normal regression of `net` on `age` that ignores `runner`, fit to the 185 complete rows. Use the default priors, 2 chains of 1000 iterations, and seed 84735, and show the parameters with 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -305,7 +305,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-6
 #| echo: false
 learnr2::question(
-  "Under complete pooling, we lump all 185 race results into one Normal regression and ignore runner completely. Replace the code in that chunk so that it fits this Bayesian Normal regression of net on age on the 185 complete rows using weakly informative autoscaled priors (chains = 2, iter = 1000, refresh = 0, and random seed 84735) and tidies the posterior median estimates, standard errors, and 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with complete_pooled_model, a Bayesian Normal regression of net on age that ignores runner, fit to the 185 complete rows. Use the default priors, 2 chains of 1000 iterations, and seed 84735, and show the parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -338,11 +338,11 @@ tidy(complete_pooled_model, conf.int = TRUE, conf.level = 0.80)
 
 ###
 
-Complete pooling estimates a posterior median intercept of `75.5` minutes and a tiny slope of `0.265` minutes per year of age, with an 80% credible interval of `(-0.291, 0.825)` that straddles zero—falsely suggesting runners in their 50s and early 60s barely slow down at all.
+Complete pooling puts all 185 races into one regression, with a slope of 0.265 minutes per year of age. Its 80% credible interval, -0.291 to 0.825, includes zero, as if these runners barely slow down.
 
 ### Exercise 7
 
-Replace the code in that chunk so that it extracts the posterior draws from `complete_pooled_model` (fit with `chains = 2`, `iter = 1000`, `refresh = 0`, and random seed `84735`) and summarizes the posterior median slope `median_slope`, the posterior probability `prob_slowing` that the `age` slope exceeds `0`, and the posterior median residual standard deviation `median_sigma`. Render.
+Keep `complete_pooled_model`, and replace the table with a summary of its posterior draws: the median slope, the probability that the slope is positive, and the median of `sigma`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -350,7 +350,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-7
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it extracts the posterior draws from complete_pooled_model (fit with chains = 2, iter = 1000, refresh = 0, and random seed 84735) and summarizes the posterior median slope median_slope, the posterior probability prob_slowing that the age slope exceeds 0, and the posterior median residual standard deviation median_sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keep complete_pooled_model, and replace the table with a summary of its posterior draws: the median slope, the probability that the slope is positive, and the median of sigma. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -388,11 +388,11 @@ as_tibble(complete_pooled_model) |>
 
 ###
 
-Because complete pooling treats fast runner `"29"` (`63.1` minutes, aged `55`–`60`) and slower runner `"20"` (`108.` minutes, aged `52`–`56`) as independent draws around one line, `median_sigma` balloons to `14.0` minutes and leaves `prob_slowing` at an inconclusive `0.735`.
+The model treats fast runner 29 and slow runner 20 as independent draws around one line, so `sigma` balloons to 14.0 minutes. The posterior probability that runners slow with age is only 0.735.
 
 ### Exercise 8
 
-Replace the code in that chunk so that it plots `net` against `age` on the `185` complete rows with separate gray linear trend lines for each of the `36` runners (without confidence ribbons) overlaid with a thick blue line for the complete-pooled posterior median model (`intercept = 75.5`, `slope = 0.265`). Render.
+Replace the code with a plot of `net` against `age` that shows a gray straight-line trend for each runner and a thick blue line for the complete-pooled model, with intercept 75.5 and slope 0.265. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -400,7 +400,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots net against age on the 185 complete rows with separate gray linear trend lines for each of the 36 runners (without confidence ribbons) overlaid with a thick blue line for the complete-pooled posterior median model (intercept = 75.5, slope = 0.265). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of net against age that shows a gray straight-line trend for each runner and a thick blue line for the complete-pooled model, with intercept 75.5 and slope 0.265. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -430,11 +430,11 @@ cherry_blossom_sample |>
 
 ###
 
-Almost every gray runner-specific line slopes noticeably upward, revealing a classic confounding artifact: faster runners in this sample happened to compete at slightly older ages (such as runner `"29"` at ages `55`–`60`), flattening the pooled cross-sectional slope.
+Almost every gray line slopes upward, so most runners do slow with age. The pooled line is nearly flat because the faster runners in this sample happened to be a little older, such as runner 29 at ages 55 to 60.
 
 ### Exercise 9
 
-Now swing to the opposite extreme—*no pooling*—which fits an isolated regression $Y_{ij} \mid \beta_{0j}, \beta_{1j}, \sigma \sim \text{Normal}(\beta_{0j} + \beta_{1j} X_{ij}, \sigma^2)$ for each runner $j$. Replace the code in that chunk so that it fits a separate linear regression of `net` on `age` per `runner` across the `185` complete rows and summarizes total runners `n_runners`, count with a positive slope `n_positive`, proportion slowing down `prop_positive`, `median_slope`, `min_slope`, and `max_slope`. Render.
+Replace the code so that it fits *no pooling*: a separate line of `net` on `age` for each runner. Summarize the slopes: the number of runners, the number and share of positive slopes, and the median, smallest, and largest slope. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -442,7 +442,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-9
 #| echo: false
 learnr2::question(
-  "Now swing to the opposite extreme—no pooling—which fits an isolated regression for each runner. Replace the code in that chunk so that it fits a separate linear regression of net on age per runner across the 185 complete rows and summarizes total runners n_runners, count with a positive slope n_positive, proportion slowing down prop_positive, median_slope, min_slope, and max_slope. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it fits *no pooling*: a separate line of net on age for each runner. Summarize the slopes: the number of runners, the number and share of positive slopes, and the median, smallest, and largest slope. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -470,11 +470,11 @@ cherry_blossom_sample |>
 
 ###
 
-Fully `31` of the `36` runners (`86.1%`) slowed down over time, with a median individual slope of `1.48` minutes per year—more than five times the `0.265` minutes-per-year complete-pooled estimate—though individual slopes swing wildly from `-1.95` to `5.23` minutes per year on just 4 to 7 races per person.
+No pooling shows that 31 of the 36 runners slowed down, at a median of 1.48 minutes per year. With only a few races per runner, though, the individual slopes are noisy.
 
 ### Exercise 10
 
-Replace the code in that chunk so that it extracts the no-pooled `intercept` and `slope` for example runners `"1"`, `"20"`, and `"22"` and computes each runner's predicted 10-mile time at age `62` under no pooling (`no_pool_age62`) alongside the complete-pooled posterior median prediction at age `62` (`complete_pool_age62`, using `75.5 + 0.265 * 62`). Render.
+Replace the code so that, for runners 1, 20, and 22, it shows each no-pooled intercept and slope and the predicted time at age 62. For comparison, add the complete-pooled prediction at age 62, from intercept 75.5 and slope 0.265. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -482,7 +482,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it extracts the no-pooled intercept and slope for example runners \"1\", \"20\", and \"22\" and computes each runner's predicted 10-mile time at age 62 under no pooling (no_pool_age62) alongside the complete-pooled posterior median prediction at age 62 (complete_pool_age62, using 75.5 + 0.265 * 62). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that, for runners 1, 20, and 22, it shows each no-pooled intercept and slope and the predicted time at age 62. For comparison, add the complete-pooled prediction at age 62, from intercept 75.5 and slope 0.265. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -509,11 +509,11 @@ cherry_blossom_sample |>
 
 ###
 
-Driven by a single slow `84.0`-minute debut at age `53`, runner `"1"`'s no-pooled slope (`-1.95` minutes per year) extrapolates to an implausible `62.7` minutes at age `62`—over 11 minutes faster than their personal best—because no pooling ignores the `31` other runners showing that pace slows with age.
+Runner 1's no-pooled slope of -1.95 minutes per year predicts 62.7 minutes at age 62, faster than any race this runner ever ran. No pooling ignores the other runners, who show that pace slows with age.
 
 ### Exercise 11
 
-Replace the code in that chunk so that it creates a polished faceted plot for example runners `"1"`, `"20"`, and `"22"` spanning ages `52` to `62` on the x-axis, showing each runner's observed race times as points, their full-range dashed red no-pooled linear trend, and the solid blue complete-pooled posterior median line (`intercept = 75.5`, `slope = 0.265`), with a clear title, subtitle, legend, axis labels, and caption crediting `bayesrules::cherry_blossom_sample`. Render.
+Replace the code with a plot of runners 1, 20, and 22, one panel each, for ages 52 to 62. Show each runner's races as points, a dashed no-pooled line, and the solid complete-pooled line. Add a title, subtitle, axis labels, a legend below the plot, and a caption naming the data source. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -521,7 +521,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it creates a polished faceted plot for example runners \"1\", \"20\", and \"22\" spanning ages 52 to 62 on the x-axis, showing each runner's observed race times as points, their full-range dashed red no-pooled linear trend, and the solid blue complete-pooled posterior median line (intercept = 75.5, slope = 0.265), with a clear title, subtitle, legend, axis labels, and caption crediting bayesrules::cherry_blossom_sample. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of runners 1, 20, and 22, one panel each, for ages 52 to 62. Show each runner's races as points, a dashed no-pooled line, and the solid complete-pooled line. Add a title, subtitle, axis labels, a legend below the plot, and a caption naming the data source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -585,23 +585,48 @@ ggplot(examples, aes(x = age, y = net)) +
 
 ###
 
-These three panels summarize the twin pitfalls of non-hierarchical modeling: complete pooling enforces a "no room for individuality" line that misses runner `"1"` and runner `"20"` entirely, whereas no pooling adopts an "every runner for themselves" line that overfits 5 noisy points and cannot predict at all for a new entrant.
+Complete pooling leaves no room for individuality, so its line misses runners 1 and 20. No pooling treats every runner on their own, so it overfits a few noisy points and cannot predict for a new runner.
 
 ### Exercise 12
 
-Stage and commit your updated `analysis.qmd` in git with a descriptive commit message such as:
-
-```default
-Compare complete and no pooling on Cherry Blossom runners
-```
-
-Push your commit to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+Describe what this graphic shows.
 
 ```{r}
 #| label: complete-and-no-pooling-on-cherry-blossom-runners-12
 #| echo: false
 learnr2::question(
-  "Stage and commit your updated analysis.qmd in git with a descriptive commit message such as: Compare complete and no pooling on Cherry Blossom runners Push your commit to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the race times of runners 1, 20, and 22 against age, with a no-pooled line for each runner and one complete-pooled line. The complete-pooled line misses runner 1's fast times and runner 20's slow ones, and runner 1's no-pooled line drops steeply toward age 62.
+
+###
+
+Neither extreme works for grouped data. Complete pooling ignores the differences between runners, and no pooling ignores what runners have in common.
+
+### Exercise 13
+
+Commit `analysis.qmd` with the message below, and push.
+
+```default
+Compare complete and no pooling on Cherry Blossom runners
+```
+
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
+
+```{r}
+#| label: complete-and-no-pooling-on-cherry-blossom-runners-13
+#| echo: false
+learnr2::question(
+  "Commit analysis.qmd with the message below, and push. Compare complete and no pooling on Cherry Blossom runners In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -616,15 +641,15 @@ a4c81f2 Compare complete and no pooling on Cherry Blossom runners
 
 ###
 
-Next we will see how *partial pooling* bridges both extremes—and test all three pooling approaches on Belenky et al.'s (2003) sleep-deprivation reaction-time study from Section 15.6.
+Repeated measurements on the same runners over time are *longitudinal* data. Each runner is a group, and each race is an observation within that group.
 
 ## Partial pooling and longitudinal sleep deprivation
 
-Hierarchical models introduce a two-level population structure: groups are distinct, yet because all groups are drawn from a shared population, every group carries useful information about the others. Through *partial pooling*, extreme group estimates based on sparse data are pulled (*shrunk*) toward the overall population trend, yielding both sensible individual trajectories and realistic predictions for unseen groups.
+Hierarchical models treat groups as distinct but drawn from a shared population, so each group carries information about the others. With *partial pooling*, estimates from groups with little data are pulled, or *shrunk*, toward the overall trend.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that fits a partial-pooled linear mixed model of `net` on centered age (`age - 55`) with runner-specific intercepts and slopes across the `185` complete `cherry_blossom_sample` rows, and builds a four-row comparison table for `"Runner 1"`, `"Runner 20"`, `"Runner 22"`, and an unobserved `"New runner"` showing `np_slope`, `pp_slope`, `cp_age62` (using `75.5 + 0.265 * 62`), `np_age62`, and `pp_age62`. Render.
+Start a new chunk that fits a partial-pooled model of `net` on `age` centered at 55, with its own intercept and slope for each runner. Compare runners 1, 20, 22, and a new runner: their slopes and their predicted times at age 62 under each kind of pooling. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -632,7 +657,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that fits a partial-pooled linear mixed model of net on centered age (age - 55) with runner-specific intercepts and slopes across the 185 complete cherry_blossom_sample rows, and builds a four-row comparison table for \"Runner 1\", \"Runner 20\", \"Runner 22\", and an unobserved \"New runner\" showing np_slope, pp_slope, cp_age62 (using 75.5 + 0.265 * 62), np_age62, and pp_age62. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that fits a partial-pooled model of net on age centered at 55, with its own intercept and slope for each runner. Compare runners 1, 20, 22, and a new runner: their slopes and their predicted times at age 62 under each kind of pooling. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -686,11 +711,11 @@ coef(pp_run)$runner |>
 
 ###
 
-Partial pooling pulls runner `"1"`'s slope from `-1.95` up to `+0.319` minutes per year—predicting `78.9` minutes at age `62`, squarely inside Chapter 15's `75`–`85` minute benchmark—while predicting a `+1.28` minutes-per-year pace loss (`99.3` minutes at age `62`) for `"New runner"`, where no pooling returns `NA`.
+Partial pooling pulls runner 1's slope from -1.95 up to 0.319 minutes per year, which predicts 78.9 minutes at age 62. It also makes a prediction for a new runner, where no pooling has none.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it plots a four-panel trajectory comparison across ages `52` to `62` for `"Runner 1"`, `"Runner 20"`, `"Runner 22"`, and `"New runner"` (mirroring Figure 15.9), showing observed points for the three sampled runners and comparing the complete-pooled, no-pooled, and partial-pooled prediction lines. Render.
+Replace the code with a plot of runners 1, 20, 22, and a new runner, one panel each, for ages 52 to 62. Show the three runners' races as points and the complete-, no-, and partial-pooled lines. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -698,7 +723,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots a four-panel trajectory comparison across ages 52 to 62 for \"Runner 1\", \"Runner 20\", \"Runner 22\", and \"New runner\" (mirroring Figure 15.9), showing observed points for the three sampled runners and comparing the complete-pooled, no-pooled, and partial-pooled prediction lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of runners 1, 20, 22, and a new runner, one panel each, for ages 52 to 62. Show the three runners' races as points and the complete-, no-, and partial-pooled lines. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -788,11 +813,11 @@ ggplot(line_grid, aes(x = age, y = net, color = model, linetype = model)) +
 
 ###
 
-Notice the `"New runner"` panel: there is no dotted blue no-pooled line because an unseen individual has zero prior races, whereas partial pooling predicts a realistic upward slope drawn from the 36 observed runners.
+The new runner's panel has no no-pooled line, because that runner has no races. Partial pooling predicts an upward slope for them, drawn from the 36 observed runners.
 
 ### Exercise 3
 
-Turn now to Chapter 15's applied study in `sleepstudy` (Belenky et al., 2003), where `18` subjects got a normal night's sleep on `Days = 0` and were then restricted to 3 hours of sleep per night through `Days = 9`, with average daily reaction times (`Reaction`, in milliseconds) recorded each day. Replace the code in that chunk so that it computes per-`Subject` mean and SD of `Reaction` and then summarizes `n_obs`, `n_subjects`, `overall_mean`, `overall_sd`, `between_subject_sd`, and `mean_within_subject_sd`. Render.
+Switch to `sleepstudy`. Replace the code so that it summarizes `Reaction`: the number of observations and of subjects, the overall mean and standard deviation, the standard deviation of the subjects' means, and the average of each subject's own standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -800,7 +825,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-3
 #| echo: false
 learnr2::question(
-  "Turn now to Chapter 15's applied study in sleepstudy (Belenky et al., 2003), where 18 subjects got a normal night's sleep on Days = 0 and were then restricted to 3 hours of sleep per night through Days = 9, with average daily reaction times (Reaction, in milliseconds) recorded each day. Replace the code in that chunk so that it computes per-Subject mean and SD of Reaction and then summarizes n_obs, n_subjects, overall_mean, overall_sd, between_subject_sd, and mean_within_subject_sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Switch to sleepstudy. Replace the code so that it summarizes Reaction: the number of observations and of subjects, the overall mean and standard deviation, the standard deviation of the subjects' means, and the average of each subject's own standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -831,11 +856,11 @@ sleep_tbl |>
 
 ###
 
-Across `180` measurements (`10` days on each of `18` subjects), reaction times average `299.` ms (`overall_sd = 56.3` ms), with nearly equal variation across people (`between_subject_sd = 38.4` ms) and across days within the same person (`mean_within_subject_sd = 40.2` ms).
+In `sleepstudy`, 18 subjects had a normal night's sleep on day 0 and were then limited to 3 hours a night through day 9. Reaction times vary about as much between people, 38.4 ms, as within one person across days, 40.2 ms.
 
 ### Exercise 4
 
-Replace the code in that chunk so that it computes each `Subject`'s baseline reaction time `day0_ms` (`Days == 0`), final reaction time `day9_ms` (`Days == 9`), 9-day change `change_ms = day9_ms - day0_ms`, and 10-day average `mean_ms`, sorts by `change_ms`, and stacks the 3 least-affected subjects with the 3 most-affected subjects. Render.
+Replace the code so that it finds each subject's reaction time on day 0 and on day 9, the change between them, and the 10-day average. Show the 3 subjects with the smallest change and the 3 with the largest. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -843,7 +868,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it computes each Subject's baseline reaction time day0_ms (Days == 0), final reaction time day9_ms (Days == 9), 9-day change change_ms = day9_ms - day0_ms, and 10-day average mean_ms, sorts by change_ms, and stacks the 3 least-affected subjects with the 3 most-affected subjects. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it finds each subject's reaction time on day 0 and on day 9, the change between them, and the 10-day average. Show the 3 subjects with the smallest change and the 3 with the largest. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -869,11 +894,11 @@ bind_rows(head(subj_change, 3), tail(subj_change, 3))
 
 ###
 
-Vulnerability to sleep loss differs dramatically across participants: Subject `"335"` actually finished `4.36` ms faster on Day `9` than Day `0` (`237.` vs `242.` ms) and Subject `"309"` slowed by just `14.6` ms, whereas Subject `"308"` slowed by `217.` ms (`250.` to `466.` ms).
+Sleep loss affects people very differently. Subject 335 was 4.36 ms faster on day 9 than on day 0, while Subject 308 slowed by 217 ms.
 
 ### Exercise 5
 
-Replace the code in that chunk so that it fits the complete-pooled Bayesian Normal regression of `Reaction` on `Days` in `sleepstudy` using weakly informative autoscaled priors (`chains = 2`, `iter = 1000`, `refresh = 0`, and random seed `84735`) and tidies the posterior median estimates, standard errors, and 80% credible intervals. Render.
+Replace the code with a complete-pooled Bayesian Normal regression of `Reaction` on `Days`, with the default priors, 2 chains of 1000 iterations, and seed 84735. Show its parameters with 80% credible intervals. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -881,7 +906,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-5
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits the complete-pooled Bayesian Normal regression of Reaction on Days in sleepstudy using weakly informative autoscaled priors (chains = 2, iter = 1000, refresh = 0, and random seed 84735) and tidies the posterior median estimates, standard errors, and 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a complete-pooled Bayesian Normal regression of Reaction on Days, with the default priors, 2 chains of 1000 iterations, and seed 84735. Show its parameters with 80% credible intervals. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -910,11 +935,11 @@ tidy(sleep_cp, conf.int = TRUE, conf.level = 0.80)
 
 ###
 
-Complete pooling estimates a baseline reaction time of `251.` ms and a slowdown of `10.5` ms per day of sleep restriction (80% credible interval `8.78` to `12.1` ms/day), yet it still violates independence by treating 10 correlated daily measurements per person as 180 unrelated individuals.
+Complete pooling estimates a baseline of 251 ms and a slowdown of 10.5 ms per day. But it treats the 180 measurements as independent, when each subject contributed 10 of them.
 
 ### Exercise 6
 
-Replace the code in that chunk so that it plots `Reaction` against `Days` across all `180` observations in `sleepstudy`, connecting each `Subject`'s 10 daily measurements with faint gray lines and overlaying a thick blue line for the complete-pooled posterior median model (`intercept = 251.3`, `slope = 10.5`). Render.
+Replace the code with a plot of `Reaction` against `Days` that connects each subject's measurements with a faint gray line and adds a thick blue line for the complete-pooled model, with intercept 251.3 and slope 10.5. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -922,7 +947,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-6
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots Reaction against Days across all 180 observations in sleepstudy, connecting each Subject's 10 daily measurements with faint gray lines and overlaying a thick blue line for the complete-pooled posterior median model (intercept = 251.3, slope = 10.5). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of Reaction against Days that connects each subject's measurements with a faint gray line and adds a thick blue line for the complete-pooled model, with intercept 251.3 and slope 10.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -952,11 +977,11 @@ as_tibble(sleepstudy) |>
 
 ###
 
-Notice how the gray fan widens from Day `0` (`199`–`312` ms) to Day `9` (`237`–`466` ms): subjects differ both in baseline alertness (intercepts) and in how steeply sleep debt degrades their performance (slopes).
+The gray lines fan out from day 0 to day 9. Subjects differ both in their starting reaction time, the intercept, and in how fast they slow down, the slope.
 
 ### Exercise 7
 
-Replace the code in that chunk so that it fits separate no-pooled linear regressions of `Reaction` on `Days` for each of the `18` `Subject`s in `sleepstudy` and summarizes `n_subjects`, count with a negative slope `n_negative`, `min_slope`, `median_slope`, `max_slope`, and between-subject slope standard deviation `sd_slope`. Render.
+Replace the code so that it fits a separate line of `Reaction` on `Days` for each subject and summarizes the slopes: the number of subjects, the number of negative slopes, the smallest, median, and largest slope, and their standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -964,7 +989,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-7
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits separate no-pooled linear regressions of Reaction on Days for each of the 18 Subjects in sleepstudy and summarizes n_subjects, count with a negative slope n_negative, min_slope, median_slope, max_slope, and between-subject slope standard deviation sd_slope. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it fits a separate line of Reaction on Days for each subject and summarizes the slopes: the number of subjects, the number of negative slopes, the smallest, median, and largest slope, and their standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -990,11 +1015,11 @@ as_tibble(sleepstudy) |>
 
 ###
 
-No-pooled individual slopes center at `median_slope = 10.4` ms/day (`sd_slope = 6.56` ms/day), ranging from `-2.88` ms/day for the lone negative-slope participant (`Subject == "335"`) up to `21.8` ms/day (`Subject == "308"`).
+The no-pooled slopes have a median of 10.4 ms per day. They range from -2.88 for Subject 335, the only negative slope, to 21.8 for Subject 308.
 
 ### Exercise 8
 
-Replace the code in that chunk so that it fits a partial-pooled hierarchical linear model of `Reaction` on `Days` with subject-specific intercepts and slopes in `sleepstudy`, joins those partial-pooled coefficients with the no-pooled subject regressions, and filters to subjects `"308"`, `"309"`, `"335"`, and `"337"` with `slope_shift = pp_slope - np_slope`. Render.
+Replace the code so that it fits a partial-pooled model of `Reaction` on `Days` with an intercept and slope for each subject. For subjects 308, 309, 335, and 337, show the no-pooled and partial-pooled coefficients and how far each slope moved. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -1002,7 +1027,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it fits a partial-pooled hierarchical linear model of Reaction on Days with subject-specific intercepts and slopes in sleepstudy, joins those partial-pooled coefficients with the no-pooled subject regressions, and filters to subjects \"308\", \"309\", \"335\", and \"337\" with slope_shift = pp_slope - np_slope. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code so that it fits a partial-pooled model of Reaction on Days with an intercept and slope for each subject. For subjects 308, 309, 335, and 337, show the no-pooled and partial-pooled coefficients and how far each slope moved. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1036,19 +1061,44 @@ sleep_np |>
 
 ###
 
-Shrinkage pulls outliers toward the `10.5` ms/day population average: Subject `"335"`'s implausible `-2.88` ms/day slope shifts upward by `+2.60` ms/day to a nearly flat `-0.285` ms/day, while Subject `"308"`'s steep `21.8` ms/day slope shifts downward by `-2.10` ms/day to `19.7` ms/day.
+Partial pooling shrinks each subject's slope toward the population average, about 10.5 ms per day. Subject 335's slope of -2.88 ms per day, for example, rises to -0.285.
 
 ### Exercise 9
 
-Replace the code in that chunk so that it compares observed Day-`9` reaction times (`actual_day9`) against Day-`9` predictions from complete pooling (`complete_day9`, using `251.3 + 10.47 * 9`), no pooling (`no_pool_day9`), and partial pooling (`partial_day9`) for subjects `"308"`, `"309"`, `"335"`, `"337"`, and an unobserved `"New subject"`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, what does partial pooling do?
 
 ```{r}
 #| label: partial-pooling-and-longitudinal-sleep-deprivation-9
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it compares observed Day-9 reaction times (actual_day9) against Day-9 predictions from complete pooling (complete_day9, using 251.3 + 10.47 * 9), no pooling (no_pool_day9), and partial pooling (partial_day9) for subjects \"308\", \"309\", \"335\", \"337\", and an unobserved \"New subject\". Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, what does partial pooling do?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Partial pooling gives each subject its own line but pulls, or shrinks, each one toward the population trend. Subject 335's negative slope, for example, moves up toward the average of about 10.5 ms per day.
+
+###
+
+Shrinkage is strongest for groups with little data, whose own estimates are the least reliable. This is how a hierarchical model borrows strength across groups.
+
+### Exercise 10
+
+Replace the code so that it compares observed day 9 reaction times with the day 9 predictions of all three models, for subjects 308, 309, 335, 337, and a new subject. For complete pooling, use intercept 251.3 and slope 10.47. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-10
+#| echo: false
+learnr2::question(
+  "Replace the code so that it compares observed day 9 reaction times with the day 9 predictions of all three models, for subjects 308, 309, 335, 337, and a new subject. For complete pooling, use intercept 251.3 and slope 10.47. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1057,7 +1107,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-9-answer
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-10-answer
 #| echo: true
 sleep_tbl <- as_tibble(sleepstudy)
 
@@ -1100,19 +1150,19 @@ sleep_tbl |>
 
 ###
 
-Complete pooling assigns `346.` ms to every person on Day `9`—missing resilient Subject `"309"` (`237.` ms) by `109` ms and exhausted Subject `"308"` (`466.` ms) by `120` ms—whereas partial pooling tracks each individual closely (`228.` and `431.` ms) while still predicting `346.` ms for `"New subject"`.
+Complete pooling predicts 346 ms for everyone on day 9, missing Subject 309 by 109 ms and Subject 308 by 120 ms. Partial pooling tracks each subject closely and still predicts 346 ms for a new subject.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in that chunk so that it summarizes `"Complete pooling"`, `"No pooling"`, and `"Partial pooling"` across all `180` `sleepstudy` observations by computing in-sample root-mean-squared error `rmse_ms`, the standard deviation of subject slopes `slope_sd` (`0` for complete pooling), and logical flag `can_predict_new_subject`. Render.
+Replace the code with a table that compares complete, no, and partial pooling across all 180 observations: each model's root-mean-squared error, the standard deviation of its subject slopes, and whether it can predict for a new subject. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-10
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it summarizes \"Complete pooling\", \"No pooling\", and \"Partial pooling\" across all 180 sleepstudy observations by computing in-sample root-mean-squared error rmse_ms, the standard deviation of subject slopes slope_sd (0 for complete pooling), and logical flag can_predict_new_subject. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Replace the code with a table that compares complete, no, and partial pooling across all 180 observations: each model's root-mean-squared error, the standard deviation of its subject slopes, and whether it can predict for a new subject. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1121,7 +1171,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-10-answer
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-11-answer
 #| echo: true
 sleep_tbl <- as_tibble(sleepstudy)
 
@@ -1163,19 +1213,19 @@ tibble(
 
 ###
 
-Partial pooling cuts residual error in half relative to complete pooling (`rmse_ms = 23.4` ms vs `47.5` ms), tempers raw slope dispersion (`slope_sd = 5.46` vs `6.56` ms/day under no pooling), and preserves out-of-sample generalization to new subjects (`TRUE`).
+Partial pooling halves the error of complete pooling, 23.4 ms against 47.5 ms. Unlike no pooling, it can still predict for a new subject.
 
-### Exercise 11
+### Exercise 12
 
-Replace the code in that chunk so that it creates a polished, publication-ready 18-panel faceted plot of `Reaction` against `Days` across all `18` `Subject`s in `sleepstudy` (ordered from fastest to slowest mean reaction time), overlaying observed daily points with complete-pooled, no-pooled, and partial-pooled lines, informative title, subtitle, axis labels, legend, and caption citing Belenky et al. (2003). Render.
+Replace the code with a plot of all 18 subjects, one panel each, ordered by mean reaction time. Show each day's points and the complete-, no-, and partial-pooled lines. Add a title, subtitle, axis labels, a legend below the plot, and a caption citing Belenky et al. (2003). Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-11
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-12
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it creates a polished, publication-ready 18-panel faceted plot of Reaction against Days across all 18 Subjects in sleepstudy (ordered from fastest to slowest mean reaction time), overlaying observed daily points with complete-pooled, no-pooled, and partial-pooled lines, informative title, subtitle, axis labels, legend, and caption citing Belenky et al. (2003). Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Replace the code with a plot of all 18 subjects, one panel each, ordered by mean reaction time. Show each day's points and the complete-, no-, and partial-pooled lines. Add a title, subtitle, axis labels, a legend below the plot, and a caption citing Belenky et al. (2003). Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1186,7 +1236,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-11-answer
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-12-answer
 #| echo: true
 #| fig-alt: "Eighteen-panel faceted plot of reaction time in milliseconds across Days 0 to 9 for each subject in sleepstudy ordered from fastest mean (Subject 309) to slowest mean (Subject 337), showing observed daily points alongside complete-pooled, no-pooled, and partial-pooled lines. Across extreme panels such as Subject 335 and Subject 308, the dashed green partial-pooled line pulls the dotted blue no-pooled line gently toward the solid gray complete-pooled population trend."
 sleep_tbl <- as_tibble(sleepstudy) |>
@@ -1245,23 +1295,48 @@ ggplot(sleep_tbl, aes(x = Days, y = Reaction)) +
 
 ###
 
-Across all 18 panels, partial pooling embodies the guiding motto of hierarchical Bayesian modeling: celebrate group individuality where the data support it, while borrowing strength across groups to tame small-sample noise.
+Partial pooling respects each subject's own data, while borrowing strength across subjects to tame small-sample noise.
 
-### Exercise 12
+### Exercise 13
 
-Stage and commit your updated `analysis.qmd` in git with a descriptive commit message such as:
+Describe what this graphic shows.
+
+```{r}
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows reaction time over 10 days for each of the 18 subjects, with complete-, no-, and partial-pooled lines. Nearly every subject slows down, and in extreme panels such as Subjects 335 and 308 the partial-pooled line sits between the no-pooled line and the population trend.
+
+###
+
+Each subject's partial-pooled line is a compromise, a weighted blend of that subject's own no-pooled line and the population trend.
+
+### Exercise 14
+
+Commit `analysis.qmd` with the message below, and push.
 
 ```default
 Compare complete, no, and partial pooling on sleepstudy
 ```
 
-Push your commit to GitHub. In the bash Terminal, run `git log --oneline -3`. CP/CR.
+In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: partial-pooling-and-longitudinal-sleep-deprivation-12
+#| label: partial-pooling-and-longitudinal-sleep-deprivation-14
 #| echo: false
 learnr2::question(
-  "Stage and commit your updated analysis.qmd in git with a descriptive commit message such as: Compare complete, no, and partial pooling on sleepstudy Push your commit to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
+  "Commit analysis.qmd with the message below, and push. Compare complete, no, and partial pooling on sleepstudy In the bash Terminal, run git log --oneline -3. CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -1277,13 +1352,13 @@ a4c81f2 Compare complete and no pooling on Cherry Blossom runners
 
 ###
 
-With the conceptual motivation for partial pooling established, Chapters 16 through 19 will specify full Bayesian priors, variance components, and MCMC posteriors for Normal and non-Normal hierarchical models.
+A partial-pooled model has two levels. One describes each group's line, and the other describes how those lines vary across the population.
 
 ## Summary
 
-This tutorial covered [Chapter 15: Hierarchical Models are Exciting](https://www.bayesrulesbook.com/chapter-15.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to separate within-group and between-group variability in longitudinal datasets (`cherry_blossom_sample` and `sleepstudy`), diagnose why complete pooling violates independence and masks within-person trends, show why no pooling overfits sparse group data and fails on unseen groups, and verify how partial pooling shrinks noisy group slopes toward the population trend.
+This tutorial covered [Chapter 15: Hierarchical Models are Exciting](https://www.bayesrulesbook.com/chapter-15.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You learned why complete pooling hides the trends within runners and subjects, why no pooling overfits small groups and cannot predict for new ones, and how partial pooling shrinks group estimates toward the population trend.
 
-For deeper treatments of partial pooling, shrinkage, and multilevel regression, see Andrew Gelman and Jennifer Hill's [*Data Analysis Using Regression and Multilevel/Hierarchical Models*](https://sites.stat.columbia.edu/gelman/arm/) and Richard McElreath's [*Statistical Rethinking*](https://xcelab.net/rm/), along with the [**rstanarm** multilevel modeling vignette](https://mc-stan.org/rstanarm/articles/glmer.html).
+For more on partial pooling and multilevel regression, see Andrew Gelman and Jennifer Hill's [*Data Analysis Using Regression and Multilevel/Hierarchical Models*](https://sites.stat.columbia.edu/gelman/arm/) and Richard McElreath's [*Statistical Rethinking*](https://xcelab.net/rm/), along with the [**rstanarm** multilevel modeling vignette](https://mc-stan.org/rstanarm/articles/glmer.html).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1309,7 +1384,7 @@ Your answer should look like `https://github.com/your-github-username/hierarchic
 
 ###
 
-Keeping reproducible code and version history in GitHub makes every modeling assumption—from complete pooling to partial pooling—auditable from raw data to final figure.
+Complete, no, and partial pooling differ in how much information they share across groups: all of it, none of it, or some of it.
 
 ### Exercise 2
 
@@ -1337,7 +1412,7 @@ Your answer should look like `https://your-github-username.github.io/hierarchica
 
 ###
 
-In Chapter 16, you will build your first full Bayesian Normal hierarchical model from the ground up, placing explicit hyperpriors on group-level means and variance components.
+In a Bayesian hierarchical model, the amount of shrinkage is not set by hand. The data decide it, through how much the groups vary compared with the noise within each group.
 
 ## Your Answers
 

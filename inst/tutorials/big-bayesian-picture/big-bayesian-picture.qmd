@@ -30,7 +30,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 1: The Big (Bayesian) Picture](https://www.bayesrulesbook.com/chapter-1.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how Bayesian analysis balances incoming prior knowledge with observed data to form updated posterior conclusions, how Bayesian and frequentist frameworks differ when interpreting probabilities and testing hypotheses, and how outcome types and data structures guide the Bayesian modeling roadmap.
+This tutorial covers [Chapter 1: The Big (Bayesian) Picture](https://www.bayesrulesbook.com/chapter-1.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will see how a Bayesian analysis balances prior knowledge against new data, how Bayesian and frequentist reasoning differ, and how the type of outcome guides the choice of model. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -68,7 +68,7 @@ analysis_files
 
 ###
 
-Bayesian statistics formalizes a natural knowledge-building cycle: you start with incoming *prior* information, weigh new *data* against that context, and arrive at updated *posterior* knowledge that serves as the prior for the next round of evidence.
+Bayesian analysis starts with *prior* information, weighs new *data* against it, and arrives at updated *posterior* knowledge. That posterior then serves as the prior for the next round of evidence.
 
 ### Exercise 2
 
@@ -97,7 +97,7 @@ library(scales)
 
 ###
 
-The **bayesrules** package supplies datasets and helper tools used across all four units of the book, including Australian meteorology records in `weather_perth` and `weather_australia` and Ontario bird-count surveys in `bald_eagles`.
+**bayesrules** supplies the datasets and helper tools used across the book's four units, including `weather_perth`, `weather_australia`, and `bald_eagles`.
 
 ### Exercise 3
 
@@ -134,15 +134,15 @@ Source:
 
 ###
 
-`weather_perth` tracks 1,000 sampled days and 21 meteorological variables from Australia's Bureau of Meteorology, including morning and afternoon humidity, temperature, atmospheric pressure, and binary indicators `raintoday` and `raintomorrow`.
+`weather_perth` holds 1,000 sampled days of Perth weather from Australia's Bureau of Meteorology, with 21 variables. They include morning and afternoon humidity and whether it rained today and tomorrow.
 
 ## Thinking Like a Bayesian
 
-Bayesian and frequentist analyses share the goal of learning from data, yet they differ on three foundational questions: what a probability means, how prior context balances against new observations, and which conditional probability answers a scientific or medical hypothesis. This section quantifies those differences using Chapter 1's rare-disease screening table, the Zuofu and Kavya 10-for-10 experiments, and two-analyst posterior convergence.
+Bayesian and frequentist analyses differ on what a probability means, how prior context is weighed against new data, and which conditional probability answers a question. This section works through those differences with Chapter 1's examples.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that builds a tibble for Chapter 1's rare-disease screening study of 100 patients, with columns `status` (`"Disease"`, `"Disease"`, `"No disease"`, `"No disease"`), `test_result` (`"Positive"`, `"Negative"`, `"Positive"`, `"Negative"`), and `patients` (`3`, `1`, `9`, `87`), and prints it. Render.
+Add a chunk that prints a table of Chapter 1's screening study, with columns `status`, `test_result`, and `patients`. Of 100 patients, 3 have the disease and test positive, 1 has it and tests negative, 9 are healthy and test positive, and 87 are healthy and test negative. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -150,7 +150,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: thinking-like-a-bayesian-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that builds a tibble for Chapter 1's rare-disease screening study of 100 patients, with columns status (\"Disease\", \"Disease\", \"No disease\", \"No disease\"), test_result (\"Positive\", \"Negative\", \"Positive\", \"Negative\"), and patients (3, 1, 9, 87), and prints it. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that prints a table of Chapter 1's screening study, with columns status, test_result, and patients. Of 100 patients, 3 have the disease and test positive, 1 has it and tests negative, 9 are healthy and test positive, and 87 are healthy and test negative. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -170,11 +170,11 @@ tibble(
 
 ###
 
-In this cohort of 100 patients, only 4 (`4%`) actually carry the disease while 96 (`96%`) do not. Even before running a test, that `0.04` baseline prevalence supplies crucial prior context about how rare the condition is.
+Only 4 of the 100 patients have the disease. That 4% base rate is prior context about how rare the condition is, before anyone is tested.
 
 ### Exercise 2
 
-Replace the code in that chunk so that it groups those screening counts by `status` and calculates `total` (total patients in that group), `positive_cases` (patients testing `"Positive"`), and `positive_rate` (`positive_cases / total`). Render.
+Change the code so that, for each `status`, it shows the number of patients, the number who test positive, and the positive rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -182,7 +182,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: thinking-like-a-bayesian-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it groups those screening counts by status and calculates total (total patients in that group), positive_cases (patients testing \"Positive\"), and positive_rate (positive_cases / total). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, for each status, it shows the number of patients, the number who test positive, and the positive rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -208,11 +208,11 @@ tibble(
 
 ###
 
-Among the 4 patients with the disease, 3 test positive (`0.75` sensitivity), while among the 96 disease-free patients, 9 receive a false-positive result (`0.0938`, or `9/96`). That `9/96` conditional probability answers the frequentist question—how often repeatable testing produces a positive result when the patient is actually healthy—which mirrors the logic of a *p*-value.
+Among the 96 healthy patients, 9 test positive, a false-positive rate of 0.0938. That answers the frequentist question, how often a healthy patient tests positive, which mirrors the logic of a *p*-value.
 
 ### Exercise 3
 
-Replace the code in that chunk so that it groups the screening counts by `test_result` instead, calculating `total` (patients with that test outcome), `disease_cases` (patients whose `status` is `"Disease"`), and `disease_prob` (`disease_cases / total`). Render.
+Change the code so that, for each `test_result` instead, it shows the number of patients, the number with the disease, and the share with the disease. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -220,7 +220,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: thinking-like-a-bayesian-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it groups the screening counts by test_result instead, calculating total (patients with that test outcome), disease_cases (patients whose status is \"Disease\"), and disease_prob (disease_cases / total). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, for each test_result instead, it shows the number of patients, the number with the disease, and the share with the disease. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -246,19 +246,44 @@ tibble(
 
 ###
 
-Conditioning on a positive test reverses the conclusion: only 3 of the 12 positive results come from truly ill patients, so the Bayesian posterior probability of having the disease given a positive result is just `0.25` (`25%`), while a negative result drops disease probability to `0.0114` (`1/88`). Bayesian hypothesis testing evaluates the uncertainty of the unproven hypothesis given observed data rather than the probability of extreme data under a null hypothesis.
+Only 3 of the 12 positive results come from patients with the disease, so the Bayesian posterior probability of disease after a positive test is just 0.25. Bayesian testing asks how plausible a hypothesis is, given the data.
 
 ### Exercise 4
 
-Replace the code in that chunk to examine how incoming prior prevalence changes that posterior diagnosis: create a tibble with `prior_prev` values `0.01`, `0.04`, `0.10`, `0.25`, and `0.50`, fix `sensitivity` at `3 / 4` and `false_pos_rate` at `9 / 96`, and compute `prob_positive` and `posterior_disease` (`(prior_prev * sensitivity) / prob_positive`) for each row. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, how does the Bayesian question about a positive test differ from the frequentist one?
 
 ```{r}
 #| label: thinking-like-a-bayesian-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to examine how incoming prior prevalence changes that posterior diagnosis: create a tibble with prior_prev values 0.01, 0.04, 0.10, 0.25, and 0.50, fix sensitivity at 3 / 4 and false_pos_rate at 9 / 96, and compute prob_positive and posterior_disease ((prior_prev * sensitivity) / prob_positive) for each row. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, how does the Bayesian question about a positive test differ from the frequentist one?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The frequentist question asks how often a healthy patient tests positive, which is 9 of 96. The Bayesian question asks how likely a patient who tests positive is to have the disease, which is 3 of 12, or 0.25.
+
+###
+
+The two questions condition on different things, so they have different answers. A small false-positive rate does not mean that a positive result is probably right.
+
+### Exercise 5
+
+Change the code so that it shows the chance of disease after a positive test for base rates of 0.01, 0.04, 0.10, 0.25, and 0.50, keeping the test's accuracy from the screening study. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: thinking-like-a-bayesian-5
+#| echo: false
+learnr2::question(
+  "Change the code so that it shows the chance of disease after a positive test for base rates of 0.01, 0.04, 0.10, 0.25, and 0.50, keeping the test's accuracy from the screening study. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -267,7 +292,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-4-answer
+#| label: thinking-like-a-bayesian-5-answer
 #| echo: true
 tibble(prior_prev = c(0.01, 0.04, 0.10, 0.25, 0.50)) |>
   mutate(
@@ -280,19 +305,19 @@ tibble(prior_prev = c(0.01, 0.04, 0.10, 0.25, 0.50)) |>
 
 ###
 
-With the exact same test accuracy, a positive result implies only a `7.5%` (`0.0748`) chance of disease when prevalence is `1%`, `25.0%` at `4%` prevalence, and `88.9%` (`0.889`) when half of screened clinic patients carry the condition. Ignoring the prior base rate treats rare population screening and high-risk clinical testing as identical when their true risk differs more than tenfold.
+With the same test, a positive result means a 7.5% chance of disease when 1% of patients have it, and an 88.9% chance when half do. Ignoring the base rate treats these very different cases as the same.
 
-### Exercise 5
+### Exercise 6
 
-Chapter 1 contrasts two `10`-out-of-`10` experiments: Zuofu claiming he can predict fair coin flips and Kavya claiming she can tell natural from artificial sweeteners. Replace the code in that chunk to compare a skeptical Beta prior (`alpha_prior = 50`, `beta_prior = 50`) for `"Zuofu coin flips"` against an open-minded Beta prior (`alpha_prior = 2`, `beta_prior = 2`) for `"Kavya sweeteners"` after observing `10` successes in `10` trials: compute `post_alpha` (`alpha_prior + 10`), `post_beta` (`beta_prior + 0`), and `post_mean` (`post_alpha / (post_alpha + post_beta)`). Render.
+Zuofu claims he can predict coin flips, and Kavya that she can tell sweeteners apart. Both go 10 for 10. Change the code so that it updates a Beta(50, 50) prior for Zuofu and a Beta(2, 2) prior for Kavya, and shows each posterior mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: thinking-like-a-bayesian-5
+#| label: thinking-like-a-bayesian-6
 #| echo: false
 learnr2::question(
-  "Chapter 1 contrasts two 10-out-of-10 experiments: Zuofu claiming he can predict fair coin flips and Kavya claiming she can tell natural from artificial sweeteners. Replace the code in that chunk to compare a skeptical Beta prior (alpha_prior = 50, beta_prior = 50) for \"Zuofu coin flips\" against an open-minded Beta prior (alpha_prior = 2, beta_prior = 2) for \"Kavya sweeteners\" after observing 10 successes in 10 trials: compute post_alpha (alpha_prior + 10), post_beta (beta_prior + 0), and post_mean (post_alpha / (post_alpha + post_beta)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Zuofu claims he can predict coin flips, and Kavya that she can tell sweeteners apart. Both go 10 for 10. Change the code so that it updates a Beta(50, 50) prior for Zuofu and a Beta(2, 2) prior for Kavya, and shows each posterior mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -301,7 +326,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-5-answer
+#| label: thinking-like-a-bayesian-6-answer
 #| echo: true
 tibble(
   claim = c("Zuofu coin flips", "Kavya sweeteners"),
@@ -317,19 +342,19 @@ tibble(
 
 ###
 
-A frequentist test treats `"10 out of 10"` identically in both settings (`p` near `0.001` against a 50% null), whereas Bayesian updating balances the same data against distinct prior plausibility: Kavya's posterior mean jumps to `0.857` (`85.7%`), while Zuofu's strong skeptical prior holds his posterior mean near chance at `0.545` (`54.5%`).
+A frequentist test treats 10 out of 10 the same in both settings. Bayesian updating weighs it against each prior, so Kavya's posterior mean jumps to 0.857 while Zuofu's stays near chance, at 0.545.
 
-### Exercise 6
+### Exercise 7
 
-Bayesian skepticism is not stubbornness when massive evidence arrives. Replace the code in that chunk to track Zuofu's skeptical prior (`alpha = 50`, `beta = 50`, total prior weight `100`) across sample sizes `n` equal to `10`, `50`, `200`, `1000`, and `10000` assuming he sustains an 80% accuracy rate (`y = 0.8 * n`): compute `prior_weight` (`100 / (100 + n)`), `data_weight` (`n / (100 + n)`), and `post_mean` (`(50 + y) / (100 + n)`). Render.
+Suppose Zuofu keeps going and is right 80% of the time. Change the code so that, for `n` of 10, 50, 200, 1,000, and 10,000 flips, it shows the weight on his Beta(50, 50) prior, the weight on the data, and the posterior mean. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: thinking-like-a-bayesian-6
+#| label: thinking-like-a-bayesian-7
 #| echo: false
 learnr2::question(
-  "Bayesian skepticism is not stubbornness when massive evidence arrives. Replace the code in that chunk to track Zuofu's skeptical prior (alpha = 50, beta = 50, total prior weight 100) across sample sizes n equal to 10, 50, 200, 1000, and 10000 assuming he sustains an 80% accuracy rate (y = 0.8 * n): compute prior_weight (100 / (100 + n)), data_weight (n / (100 + n)), and post_mean ((50 + y) / (100 + n)). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Suppose Zuofu keeps going and is right 80% of the time. Change the code so that, for n of 10, 50, 200, 1,000, and 10,000 flips, it shows the weight on his Beta(50, 50) prior, the weight on the data, and the posterior mean. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -338,7 +363,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-6-answer
+#| label: thinking-like-a-bayesian-7-answer
 #| echo: true
 tibble(n = c(10, 50, 200, 1000, 10000)) |>
   mutate(
@@ -351,19 +376,19 @@ tibble(n = c(10, 50, 200, 1000, 10000)) |>
 
 ###
 
-At `n = 10`, the prior carries `90.9%` of the weight and holds `post_mean` at `0.527`, whereas by `n = 200` the data carry two-thirds of the weight (`post_mean = 0.700`), and by `n = 10000` the data carry `99.0%` of the weight so `post_mean` reaches `0.797`.
+At 10 flips the prior carries 90.9% of the weight. At 10,000 the data carry 99.0%, so Bayesian skepticism gives way when the evidence is large.
 
-### Exercise 7
+### Exercise 8
 
-Replace the code in that chunk to compare two researchers starting from opposite priors—a skeptic (`alpha = 4, beta = 16`, prior mean `0.20`) and an optimist (`alpha = 16, beta = 4`, prior mean `0.80`)—as they observe cumulative trials `n` equal to `0`, `10`, `50`, `200`, and `1000` with a 60% success rate (`y = 0.6 * n`): calculate `skeptic_mean`, `optimist_mean`, and `mean_gap` (`optimist_mean - skeptic_mean`). Render.
+A skeptic starts with a Beta(4, 16) prior and an optimist with a Beta(16, 4). Change the code so that it shows each one's posterior mean, and the gap between them, after `n` of 0, 10, 50, 200, and 1,000 trials with a 60% success rate. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: thinking-like-a-bayesian-7
+#| label: thinking-like-a-bayesian-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to compare two researchers starting from opposite priors—a skeptic (alpha = 4, beta = 16, prior mean 0.20) and an optimist (alpha = 16, beta = 4, prior mean 0.80)—as they observe cumulative trials n equal to 0, 10, 50, 200, and 1000 with a 60% success rate (y = 0.6 * n): calculate skeptic_mean, optimist_mean, and mean_gap (optimist_mean - skeptic_mean). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A skeptic starts with a Beta(4, 16) prior and an optimist with a Beta(16, 4). Change the code so that it shows each one's posterior mean, and the gap between them, after n of 0, 10, 50, 200, and 1,000 trials with a 60% success rate. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -372,7 +397,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-7-answer
+#| label: thinking-like-a-bayesian-8-answer
 #| echo: true
 tibble(n = c(0, 10, 50, 200, 1000)) |>
   mutate(
@@ -385,19 +410,19 @@ tibble(n = c(0, 10, 50, 200, 1000)) |>
 
 ###
 
-The two researchers begin `0.600` apart (`0.200` versus `0.800`) before seeing data, narrow to `0.171` apart after 50 observations (`0.486` versus `0.657`), and agree within `0.012` (`0.592` versus `0.604`) after 1,000 observations. As long as neither researcher assigns strictly zero prior weight to the truth, shared evidence drives opposing priors to consensus.
+The two researchers start 0.600 apart and agree within 0.012 after 1,000 observations. As long as neither prior rules out the truth entirely, shared evidence drives opposing priors to agreement.
 
-### Exercise 8
+### Exercise 9
 
-To illustrate the frequentist definition of probability as long-run relative frequency, replace the code in that chunk so that with random seed `84735` it simulates `2000` fair coin flips (`"Heads"` or `"Tails"` with equal probability), computes the cumulative proportion of `"Heads"` in `running_heads` across `flip_id` from `1` to `2000`, and keeps rows where `flip_id` is `5`, `10`, `50`, `200`, `500`, or `2000`. Render.
+The frequentist view treats probability as a long-run frequency. With seed 84735, change the code so that it simulates 2,000 fair coin flips and shows the running share of heads after 5, 10, 50, 200, 500, and 2,000 flips. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: thinking-like-a-bayesian-8
+#| label: thinking-like-a-bayesian-9
 #| echo: false
 learnr2::question(
-  "To illustrate the frequentist definition of probability as long-run relative frequency, replace the code in that chunk so that with random seed 84735 it simulates 2000 fair coin flips (\"Heads\" or \"Tails\" with equal probability), computes the cumulative proportion of \"Heads\" in running_heads across flip_id from 1 to 2000, and keeps rows where flip_id is 5, 10, 50, 200, 500, or 2000. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "The frequentist view treats probability as a long-run frequency. With seed 84735, change the code so that it simulates 2,000 fair coin flips and shows the running share of heads after 5, 10, 50, 200, 500, and 2,000 flips. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -406,7 +431,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-8-answer
+#| label: thinking-like-a-bayesian-9-answer
 #| echo: true
 set.seed(84735)
 tibble(
@@ -419,19 +444,19 @@ tibble(
 
 ###
 
-In repeatable trials, `running_heads` wanders from `0.600` at 5 flips and `0.570` at 200 flips before settling to `0.508` by flip 2,000. For unrepeatable one-time events—such as whether a candidate wins an upcoming election or whether humans establish a settlement on Mars—long-run frequency is awkward, whereas Bayesian relative plausibility applies directly.
+The running share of heads settles to 0.508 by flip 2,000. Long-run frequency makes less sense for a one-time event, such as an upcoming election, where Bayesian relative plausibility applies directly.
 
-### Exercise 9
+### Exercise 10
 
-Replace the code in that chunk with a line chart of `running_heads` on the y-axis against `flip_id` on the x-axis across all `2000` simulated fair coin flips with random seed `84735`, adding a dashed horizontal reference line at `0.5`. Render.
+Change the code so that it plots the running share of heads across all 2,000 flips, with a dashed line at 0.5. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: thinking-like-a-bayesian-9
+#| label: thinking-like-a-bayesian-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a line chart of running_heads on the y-axis against flip_id on the x-axis across all 2000 simulated fair coin flips with random seed 84735, adding a dashed horizontal reference line at 0.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the running share of heads across all 2,000 flips, with a dashed line at 0.5. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -442,7 +467,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-9-answer
+#| label: thinking-like-a-bayesian-10-answer
 #| echo: true
 #| fig-alt: "Line plot of cumulative Heads proportion across 2,000 simulated fair coin flips with a dashed horizontal line at 0.50. The running proportion swings widely between 0.33 and 0.67 in the first 30 flips, stays slightly above 0.55 around flip 200, and gradually flattens toward 0.508 by flip 2,000."
 set.seed(84735)
@@ -458,19 +483,19 @@ tibble(
 
 ###
 
-The law of large numbers pulls the empirical frequency steadily toward `0.50` over thousands of flips, grounding the frequentist view whenever identical trials can actually be repeated.
+The law of large numbers pulls the share of heads toward 0.50 as the flips pile up. That grounds the frequentist view whenever identical trials can be repeated.
 
-### Exercise 10
+### Exercise 11
 
-Replace the code in that chunk with a line-and-point plot of posterior means across sample sizes `n` from `0` to `500` in increments of `10` (with `y = 0.6 * n`) for `"Scientist A (prior 0.20)"` (`alpha = 4, beta = 16`) and `"Scientist B (prior 0.80)"` (`alpha = 16, beta = 4`), colored by `scientist` with a dashed horizontal reference line at `0.60`. Render.
+Change the code so that it plots the posterior means of the skeptic, Beta(4, 16), and the optimist, Beta(16, 4), for `n` from 0 to 500 in steps of 10, with a 60% success rate and a dashed line at 0.60. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: thinking-like-a-bayesian-10
+#| label: thinking-like-a-bayesian-11
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a line-and-point plot of posterior means across sample sizes n from 0 to 500 in increments of 10 (with y = 0.6 * n) for \"Scientist A (prior 0.20)\" (alpha = 4, beta = 16) and \"Scientist B (prior 0.80)\" (alpha = 16, beta = 4), colored by scientist with a dashed horizontal reference line at 0.60. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the posterior means of the skeptic, Beta(4, 16), and the optimist, Beta(16, 4), for n from 0 to 500 in steps of 10, with a 60% success rate and a dashed line at 0.60. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -481,7 +506,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-10-answer
+#| label: thinking-like-a-bayesian-11-answer
 #| echo: true
 #| fig-alt: "Line-and-point chart comparing posterior mean trajectories for Scientist A starting at 0.20 and Scientist B starting at 0.80 across sample sizes from 0 to 500 with a 0.60 observed success rate. Both curves bend rapidly toward the dashed 0.60 line within the first 100 trials and nearly meet at 0.585 and 0.608 by n = 500."
 expand_grid(
@@ -504,19 +529,19 @@ expand_grid(
 
 ###
 
-Most of the disagreement disappears inside the first 100 observations, where Scientist A rises from `0.200` to `0.533` and Scientist B drops from `0.800` to `0.633`.
+Most of the disagreement disappears within the first 100 observations. By then the skeptic's mean has risen to 0.533 and the optimist's has fallen to 0.633.
 
-### Exercise 11
+### Exercise 12
 
-Improve the convergence plot by comparing three prior stances—`"Skeptical (prior 20%)"` (`alpha = 4, beta = 16`), `"Neutral (prior 50%)"` (`alpha = 1, beta = 1`), and `"Optimistic (prior 80%)"` (`alpha = 16, beta = 4`)—across `n` from `0` to `500` by `10` with `y = 0.6 * n`. Add translucent 95% posterior Beta credible ribbons (from the 2.5th to 97.5th quantiles of each updated Beta distribution) behind the posterior mean lines, format the y-axis as percentages from `0%` to `100%`, and include a clear title, a subtitle stating the convergence finding, human-readable axis and legend labels, and a model caption, using a minimal theme. Render.
+Improve the plot. Add a neutral Beta(1, 1) prior and a shaded 95% credible band around each line. Show the y-axis as percentages from 0% to 100%. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
 ```{r}
-#| label: thinking-like-a-bayesian-11
+#| label: thinking-like-a-bayesian-12
 #| echo: false
 learnr2::question(
-  "Improve the convergence plot by comparing three prior stances—\"Skeptical (prior 20%)\" (alpha = 4, beta = 16), \"Neutral (prior 50%)\" (alpha = 1, beta = 1), and \"Optimistic (prior 80%)\" (alpha = 16, beta = 4)—across n from 0 to 500 by 10 with y = 0.6 * n. Add translucent 95% posterior Beta credible ribbons (from the 2.5th to 97.5th quantiles of each updated Beta distribution) behind the posterior mean lines, format the y-axis as percentages from 0% to 100%, and include a clear title, a subtitle stating the convergence finding, human-readable axis and legend labels, and a model caption, using a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a neutral Beta(1, 1) prior and a shaded 95% credible band around each line. Show the y-axis as percentages from 0% to 100%. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -527,7 +552,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: thinking-like-a-bayesian-11-answer
+#| label: thinking-like-a-bayesian-12-answer
 #| echo: true
 #| fig-alt: "Line chart with translucent 95% credible ribbons for Skeptical (prior 20%), Neutral (prior 50%), and Optimistic (prior 80%) Beta-Binomial models across sample sizes 0 to 500 at a 60% data success rate. At n = 0 the ribbons span wide, nearly disjoint intervals, whereas by n = 500 all three posterior means sit between 58.5% and 60.8% with tightly overlapping credible bands roughly 8.5 percentage points wide."
 expand_grid(
@@ -574,9 +599,34 @@ expand_grid(
 
 ###
 
-At `n = 0`, the skeptical 95% interval (`6.0%` to `39.6%`) and optimistic 95% interval (`60.4%` to `93.9%`) do not even overlap, yet by `n = 500` all three credible bands overlap tightly around `60%` (`54.2%–62.7%`, `55.6%–64.2%`, and `56.5%–64.9%`).
+At n = 0 the skeptical and optimistic 95% intervals do not even overlap. By n = 500 all three bands overlap tightly around 60%.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: thinking-like-a-bayesian-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic shows the posterior means and 95% credible bands for skeptical, neutral, and optimistic priors as the sample grows to 500. They start far apart, and all three converge to the 60% data rate.
+
+###
+
+The bands narrow as n grows, because more data leave less uncertainty about the success rate.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -587,7 +637,7 @@ Compare Bayesian and frequentist reasoning and prior convergence
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: thinking-like-a-bayesian-12
+#| label: thinking-like-a-bayesian-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Compare Bayesian and frequentist reasoning and prior convergence In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -605,15 +655,15 @@ a4c91e2 (HEAD -> main, origin/main) Compare Bayesian and frequentist reasoning a
 
 ###
 
-Although Reverend Thomas Bayes formulated his theorem in the 1740s, modern applied Bayesian work took off only after Arianna W. Rosenbluth implemented the first complete Markov chain Monte Carlo algorithm in 1953, David Blackwell published an accessible Bayesian textbook in 1969, and 1990s desktop computing made simulation routine.
+Thomas Bayes formulated his theorem in the 1740s, but applied Bayesian work took off only when computing made simulation routine. Arianna W. Rosenbluth implemented the first complete Markov chain Monte Carlo algorithm in 1953.
 
 ## Exploring the Bayesian Modeling Roadmap
 
-Section 1.3 maps the four units of *Bayes Rules!* onto three real datasets in **bayesrules**: `weather_perth`, `bald_eagles`, and `weather_australia`. Inspecting whether an outcome variable $Y$ is binary, a discrete count, or a continuous measurement—and whether observations are independent or grouped by location—determines which Bayesian model family fits the problem.
+Section 1.3 maps the book's four units onto three **bayesrules** datasets: `weather_perth`, `bald_eagles`, and `weather_australia`. Whether an outcome is binary, a count, or continuous, and whether observations are grouped, decides which model fits.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that counts `raintomorrow` in `weather_perth` and adds a `prop` column showing the proportion of days in each category. Render.
+Start a new chunk that shows how many `weather_perth` days are followed by rain, using `raintomorrow`, and the proportion in each category. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -621,7 +671,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that counts raintomorrow in weather_perth and adds a prop column showing the proportion of days in each category. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that shows how many weather_perth days are followed by rain, using raintomorrow, and the proportion in each category. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -639,11 +689,11 @@ weather_perth |>
 
 ###
 
-Out of 1,000 sampled days in Perth, `186` (`18.6%`) are followed by rain and `814` (`81.4%`) stay dry. Because `raintomorrow` is a binary `Yes`/`No` outcome, Unit 1 models its overall probability with the Beta-Binomial conjugate family.
+Of 1,000 days in Perth, 186 are followed by rain. Because `raintomorrow` is a binary outcome, Unit 1 models its probability with the Beta-Binomial model.
 
 ### Exercise 2
 
-Replace the code in that chunk to summarize `weather_perth` grouped by `raintomorrow`, reporting `days` (observation count), `mean_humidity` (mean `humidity9am`), `sd_humidity` (standard deviation of `humidity9am`), and `median_humidity` (median `humidity9am`). Render.
+Change the code so that, for each value of `raintomorrow`, it shows the number of days and the mean, standard deviation, and median of `humidity9am`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -651,7 +701,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-2
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to summarize weather_perth grouped by raintomorrow, reporting days (observation count), mean_humidity (mean humidity9am), sd_humidity (standard deviation of humidity9am), and median_humidity (median humidity9am). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that, for each value of raintomorrow, it shows the number of days and the mean, standard deviation, and median of humidity9am. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -674,11 +724,11 @@ weather_perth |>
 
 ###
 
-Days preceding rain average `71.6%` morning humidity (median `74%`), more than 13 percentage points higher than days preceding dry weather (`58.4%` mean, `57%` median). Predicting a categorical outcome like `raintomorrow` from predictors like `humidity9am` is a *classification* task, tackled in Unit 3 via Bayesian logistic regression and naive Bayes classification.
+Days before rain average 71.6% morning humidity, against 58.4% for days before dry weather. Predicting a categorical outcome like `raintomorrow` from a predictor like `humidity9am` is *classification*, the subject of Unit 3.
 
 ### Exercise 3
 
-Replace the code in that chunk to split `bald_eagles` into two time periods based on `year` (`"1981-1999"` when `year < 2000` and `"2000-2017"` otherwise) and calculate `years` (number of annual count weeks), `mean_count`, `max_count`, `mean_hours` (average observation effort), and `mean_per_week` (average `count_per_week`) for each period. Render.
+Change the code so that it splits `bald_eagles` into 1981 to 1999 and 2000 to 2017, and shows, for each period, the number of years, the mean and maximum `count`, the mean `hours`, and the mean `count_per_week`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -686,7 +736,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-3
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to split bald_eagles into two time periods based on year (\"1981-1999\" when year < 2000 and \"2000-2017\" otherwise) and calculate years (number of annual count weeks), mean_count, max_count, mean_hours (average observation effort), and mean_per_week (average count_per_week) for each period. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it splits bald_eagles into 1981 to 1999 and 2000 to 2017, and shows, for each period, the number of years, the mean and maximum count, the mean hours, and the mean count_per_week. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -711,11 +761,11 @@ bald_eagles |>
 
 ###
 
-Across 37 annual Bird Studies Canada Christmas counts in Ontario, sightings jumped more than sixfold from `0.789` eagles per week (max `3`) during `1981-1999` to `4.94` eagles per week (max `12`) during `2000-2017`, even after accounting for observer hours (`0.803` to `4.08` normalized eagles per week). Non-negative integer counts motivate Unit 1's Gamma-Poisson model and Unit 3's Poisson and negative binomial regression models.
+Eagle sightings per week rose more than sixfold, from 0.789 in the first period to 4.94 in the second. Counts like these are non-negative integers, which motivate Poisson models.
 
 ### Exercise 4
 
-Replace the code in that chunk to drop any rows missing `temp9am` or `temp3pm` in `weather_australia` and summarize by `location`, reporting `days`, `mean_9am` (mean `temp9am`), `mean_3pm` (mean `temp3pm`), and `sd_3pm` (standard deviation of `temp3pm`). Render.
+Change the code so that it drops `weather_australia` rows missing `temp9am` or `temp3pm`, and shows, for each `location`, the number of days, the mean of each temperature, and the standard deviation of `temp3pm`. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -723,7 +773,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-4
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to drop any rows missing temp9am or temp3pm in weather_australia and summarize by location, reporting days, mean_9am (mean temp9am), mean_3pm (mean temp3pm), and sd_3pm (standard deviation of temp3pm). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it drops weather_australia rows missing temp9am or temp3pm, and shows, for each location, the number of days, the mean of each temperature, and the standard deviation of temp3pm. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -747,11 +797,11 @@ weather_australia |>
 
 ###
 
-Each of the three Australian locations contributes 100 daily records with distinct afternoon climates: cool Tasmania (`Hobart`, mean `15.7°C`, SD `4.22°C`), coastal New South Wales (`Wollongong`, mean `19.4°C`, SD `3.66°C`), and arid central Australia (`Uluru`, mean `29.7°C`, SD `6.82°C`). Continuous bell-shaped outcomes like `temp3pm` anchor Unit 1's Normal-Normal model and Unit 3's Normal *regression* models.
+Afternoons average 15.7°C in Hobart and 29.7°C in Uluru, with Wollongong in between. Continuous outcomes like `temp3pm` call for Normal models, in Unit 1 and in Unit 3's Normal regression.
 
 ### Exercise 5
 
-Replace the code in that chunk to drop rows missing `temp9am`, `temp3pm`, or `raintomorrow` in `weather_australia` and calculate by `location`: `days`, `cor_temp` (correlation between `temp9am` and `temp3pm`), `mean_warming` (mean of `temp3pm - temp9am`), and `rain_rate` (proportion of days where `raintomorrow` equals `"Yes"`). Render.
+Change the code so that it shows, for each `location`, the correlation between `temp9am` and `temp3pm`, the mean warming from morning to afternoon, and the share of days followed by rain. Drop rows missing any of those three variables. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -759,7 +809,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-5
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk to drop rows missing temp9am, temp3pm, or raintomorrow in weather_australia and calculate by location: days, cor_temp (correlation between temp9am and temp3pm), mean_warming (mean of temp3pm - temp9am), and rain_rate (proportion of days where raintomorrow equals \"Yes\"). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it shows, for each location, the correlation between temp9am and temp3pm, the mean warming from morning to afternoon, and the share of days followed by rain. Drop rows missing any of those three variables. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -783,11 +833,11 @@ weather_australia |>
 
 ###
 
-Morning and afternoon temperatures correlate strongly in every city (`0.778` in Hobart, `0.847` in Wollongong, and `0.916` in Uluru), yet desert `Uluru` warms by `8.28°C` between 9 a.m. and 3 p.m. with only a `7.1%` rain rate compared with `1.76°C` warming and `19.2%` rain in maritime `Wollongong`. Repeated measurements clustered inside sampled locations violate simple independence and motivate Unit 4's *hierarchical* Bayesian models.
+Morning and afternoon temperatures correlate strongly in every city, from 0.778 in Hobart to 0.916 in Uluru. Repeated records grouped within locations are not independent, which motivates the *hierarchical* models of Unit 4.
 
 ### Exercise 6
 
-Replace the code in that chunk with overlapping translucent density curves (`alpha` equal to `0.5`) of `humidity9am` on the x-axis filled by `raintomorrow` for `weather_perth`. Render.
+Change the code so that it plots overlapping, see-through density curves of `humidity9am` in `weather_perth`, one for each value of `raintomorrow`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -795,7 +845,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: exploring-the-bayesian-modeling-roadmap-6
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with overlapping translucent density curves (alpha equal to 0.5) of humidity9am on the x-axis filled by raintomorrow for weather_perth. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots overlapping, see-through density curves of humidity9am in weather_perth, one for each value of raintomorrow. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -816,11 +866,11 @@ weather_perth |>
 
 ###
 
-Rainy tomorrows concentrate heavily above `70%` morning humidity while dry tomorrows peak near `58%`, though substantial overlap in the `50%–75%` range shows why classification models output calibrated probabilities rather than deterministic yes-or-no rules.
+Days before rain cluster above 70% morning humidity, while dry ones peak near 58%. The large overlap is why classification models give probabilities rather than yes-or-no rules.
 
 ### Exercise 7
 
-Replace the code in that chunk with a scatterplot of `count` on the y-axis against `year` on the x-axis for `bald_eagles`, adding a smooth local-regression curve without a confidence ribbon. Render.
+Change the code so that it plots `count` against `year` for `bald_eagles`, with a smooth curve and no confidence band. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -828,7 +878,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: exploring-the-bayesian-modeling-roadmap-7
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a scatterplot of count on the y-axis against year on the x-axis for bald_eagles, adding a smooth local-regression curve without a confidence ribbon. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots count against year for bald_eagles, with a smooth curve and no confidence band. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -850,11 +900,11 @@ bald_eagles |>
 
 ###
 
-Eagle counts remain bounded at zero in the early 1980s and curve upward with widening spread in the 2010s—a classic count-data pattern that Poisson and negative binomial log-link regressions capture naturally without ever predicting negative bird sightings.
+Eagle counts stay near zero in the early 1980s and curve upward, with more spread, in the 2010s. Poisson and negative binomial regressions capture this pattern without ever predicting a negative count.
 
 ### Exercise 8
 
-Replace the code in that chunk with a faceted histogram of `temp3pm` in `weather_australia` (dropping any missing `temp3pm` values), using a bin width of `2` degrees and white bar borders, with one panel per `location`. Render.
+Change the code so that it shows a histogram of `temp3pm` in `weather_australia`, with bins 2 degrees wide and one panel per `location`. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -862,7 +912,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: exploring-the-bayesian-modeling-roadmap-8
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a faceted histogram of temp3pm in weather_australia (dropping any missing temp3pm values), using a bin width of 2 degrees and white bar borders, with one panel per location. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it shows a histogram of temp3pm in weather_australia, with bins 2 degrees wide and one panel per location. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -885,11 +935,11 @@ weather_australia |>
 
 ###
 
-Pooling all 300 days into a single marginal histogram would blur three distinct regional distributions, illustrating why conditioning on group structure (`location`) increases precision in both regression and hierarchical models.
+Pooling all 300 days into one histogram would blur three distinct distributions. Accounting for group structure, here `location`, makes regression and hierarchical models more precise.
 
 ### Exercise 9
 
-Before building the final polished figure, check how morning humidity brackets sharpen rain forecasts in `weather_perth`: replace the code in that chunk to group `humidity9am` into four ordered brackets (`"Under 40%"`, `"40% to 59%"`, `"60% to 79%"`, and `"80% and above"`) and compute `days`, `rain_days` (count of `"Yes"` in `raintomorrow`), and `rain_prob` (proportion of `"Yes"` in `raintomorrow`) sorted from lowest to highest humidity bracket. Render.
+Change the code so that it sorts `weather_perth` days into four `humidity9am` groups, under 40%, 40% to 59%, 60% to 79%, and 80% and above, and shows each group's number of days, rain days, and chance of rain tomorrow. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -897,7 +947,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: exploring-the-bayesian-modeling-roadmap-9
 #| echo: false
 learnr2::question(
-  "Before building the final polished figure, check how morning humidity brackets sharpen rain forecasts in weather_perth: replace the code in that chunk to group humidity9am into four ordered brackets (\"Under 40%\", \"40% to 59%\", \"60% to 79%\", and \"80% and above\") and compute days, rain_days (count of \"Yes\" in raintomorrow), and rain_prob (proportion of \"Yes\" in raintomorrow) sorted from lowest to highest humidity bracket. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it sorts weather_perth days into four humidity9am groups, under 40%, 40% to 59%, 60% to 79%, and 80% and above, and shows each group's number of days, rain days, and chance of rain tomorrow. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -929,11 +979,11 @@ weather_perth |>
 
 ###
 
-Next-day rain occurs on barely `9.0%` (`37/413`) of days with `40% to 59%` morning humidity, doubles to `21.4%` (`70/327`) at `60% to 79%` humidity, and reaches `43.2%` (`70/162`) once morning humidity hits `80% and above`.
+Rain follows only 9.0% of days with 40% to 59% morning humidity, but 43.2% of days at 80% and above.
 
 ### Exercise 10
 
-Replace the code in that chunk with a polished scatterplot recreating Chapter 1's multi-city temperature preview on `weather_australia` (dropping missing `temp9am` or `temp3pm`): plot `temp3pm` on the y-axis against `temp9am` on the x-axis colored by `location`, overlay a linear trend line without a confidence ribbon for each city, format both axes with `"°C"` suffixes, and add a descriptive title, a subtitle stating the main finding, human-readable axis and legend labels, and a source caption, using a minimal theme. Render.
+Change the code so that it plots `temp3pm` against `temp9am` in `weather_australia`, colored by `location`, with a straight trend line for each city and no confidence band. Show both axes in °C. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -941,7 +991,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: exploring-the-bayesian-modeling-roadmap-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk with a polished scatterplot recreating Chapter 1's multi-city temperature preview on weather_australia (dropping missing temp9am or temp3pm): plot temp3pm on the y-axis against temp9am on the x-axis colored by location, overlay a linear trend line without a confidence ribbon for each city, format both axes with \"°C\" suffixes, and add a descriptive title, a subtitle stating the main finding, human-readable axis and legend labels, and a source caption, using a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots temp3pm against temp9am in weather_australia, colored by location, with a straight trend line for each city and no confidence band. Show both axes in °C. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -975,9 +1025,34 @@ weather_australia |>
 
 ###
 
-At an identical `20°C` morning reading, expected 3 p.m. temperatures sit just above `21°C` in coastal Wollongong and Hobart yet climb near `29°C` in desert Uluru, previewing how Unit 3's multivariable regression and Unit 4's hierarchical models combine continuous predictors with group-level shifts.
+At a 20°C morning, expected afternoon temperatures sit just above 21°C in Wollongong and Hobart but near 29°C in Uluru. Combining a continuous predictor with group-level shifts is what regression and hierarchical models do.
 
 ### Exercise 11
+
+Describe what this graphic shows.
+
+```{r}
+#| label: exploring-the-bayesian-modeling-roadmap-11
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic plots afternoon against morning temperature in three Australian cities, each with its own trend line. Warmer mornings mean warmer afternoons in every city, and Uluru is much warmer than Hobart and Wollongong at every morning temperature.
+
+###
+
+Each point is one day in one city, so the 300 points fall into three groups of 100. Models that respect that grouping are the subject of the book's Unit 4.
+
+### Exercise 12
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -988,7 +1063,7 @@ Explore weather and bald eagle datasets across the Bayes Rules roadmap
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: exploring-the-bayesian-modeling-roadmap-11
+#| label: exploring-the-bayesian-modeling-roadmap-12
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Explore weather and bald eagle datasets across the Bayes Rules roadmap In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -1007,13 +1082,13 @@ a4c91e2 Compare Bayesian and frequentist reasoning and prior convergence
 
 ###
 
-Matching model structure to data structure—Beta-Binomial and logistic models for binary events, Gamma-Poisson and Poisson models for counts, Normal models for symmetric continuous outcomes, and hierarchical layers for grouped records—anchors every chapter ahead.
+Binary outcomes call for Beta-Binomial and logistic models, counts for Poisson models, continuous outcomes for Normal models, and grouped records for hierarchical models.
 
 ## Summary
 
-This tutorial covered [Chapter 1: The Big (Bayesian) Picture](https://www.bayesrulesbook.com/chapter-1.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how Bayesian updating weighs incoming prior knowledge against new data to form posterior conclusions, how opposing priors converge as sample size increases, how Bayesian posterior probabilities differ from frequentist false-positive rates and *p*-values in diagnostic testing, and how binary, count, continuous, and grouped datasets map onto the four units of Bayesian modeling.
+This tutorial covered [Chapter 1: The Big (Bayesian) Picture](https://www.bayesrulesbook.com/chapter-1.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You saw how Bayesian updating weighs prior knowledge against data, how Bayesian and frequentist answers differ in diagnostic testing, and how the type of outcome maps onto the book's four units.
 
-For context on why statistical practice has moved away from mechanical *p*-value thresholds toward fuller uncertainty quantification, read Ronald L. Wasserstein and Nicole A. Lazar's 2016 [ASA Statement on *p*-Values: Context, Process, and Purpose](https://doi.org/10.1080/00031305.2016.1154108) in *The American Statistician*. To explore the history of Bayesian inference from Thomas Bayes and Alan Turing to modern Markov chain Monte Carlo, see Sharon Bertsch McGrayne's [*The Theory That Would Not Die*](https://yalebooks.yale.edu/book/9780300188226/the-theory-that-would-not-die/) and the [Stan User's Guide](https://mc-stan.org/docs/stan-users-guide/).
+For why statistical practice has moved away from fixed *p*-value thresholds, read Ronald L. Wasserstein and Nicole A. Lazar's 2016 [ASA Statement on *p*-Values: Context, Process, and Purpose](https://doi.org/10.1080/00031305.2016.1154108). For the history of Bayesian inference, see Sharon Bertsch McGrayne's [*The Theory That Would Not Die*](https://yalebooks.yale.edu/book/9780300188226/the-theory-that-would-not-die/), and for modern Markov chain Monte Carlo, the [Stan User's Guide](https://mc-stan.org/docs/stan-users-guide/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1039,7 +1114,7 @@ Your answer should look like `https://github.com/your-github-username/big-bayesi
 
 ###
 
-Your completed Quarto notebook pairs a Bayesian-versus-frequentist convergence study with an empirical tour of Perth rain, Ontario bald eagle counts, and multi-city Australian temperatures.
+Bayesian and frequentist analyses can reach different conclusions from the same data, because they answer different conditional-probability questions.
 
 ### Exercise 2
 
@@ -1067,7 +1142,7 @@ Your answer should look like `https://your-github-username.github.io/big-bayesia
 
 ###
 
-Next, Chapter 2 turns the qualitative prior-plus-data balance from this tutorial into exact probability calculations with Bayes' Rule for both discrete events and random variables.
+Every model in the book follows the same cycle: a prior, then data, then a posterior that combines them.
 
 ## Your Answers
 

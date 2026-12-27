@@ -29,7 +29,7 @@ learnr2::student_info()
 
 ## Introduction
 
-This tutorial covers [Chapter 3: The Beta-Binomial Bayesian Model](https://www.bayesrulesbook.com/chapter-3.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will learn how to tune continuous Beta prior models for an unknown proportion $\pi$, evaluate Binomial likelihood functions from observed count data, derive exact conjugate Beta posterior distributions, and approximate posteriors via Monte Carlo simulation.
+This tutorial covers [Chapter 3: The Beta-Binomial Bayesian Model](https://www.bayesrulesbook.com/chapter-3.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You will tune a Beta prior for an unknown proportion, combine it with Binomial data, and find the posterior both exactly and by simulation. Open this tutorial in Chrome or Edge, so that its voice questions work.
 
 ### Exercise 1
 
@@ -67,7 +67,7 @@ analysis_files
 
 ###
 
-In real applications—election polling, public transit ridership, or clinical response rates—an unknown proportion $\pi$ is not restricted to three discrete values like `0.2`, `0.5`, or `0.8`, because it can take any continuous value on the unit interval from `0` to `1`.
+In real applications, an unknown proportion $\pi$ is not limited to a few values like 0.2, 0.5, or 0.8. It can take any value between 0 and 1.
 
 ### Exercise 2
 
@@ -95,15 +95,15 @@ library(bayesrules)
 
 ###
 
-**bayesrules** provides helper functions for summarizing and plotting Beta priors and Beta-Binomial updates, which pair naturally with **tidyverse** tables and density curves to inspect exact formulas alongside simulations.
+**bayesrules** is the companion package to the book. It provides helper functions that summarize and plot Beta priors and Beta-Binomial updates.
 
 ## Tuning Beta Priors and Binomial Likelihoods
 
-A continuous probability density function on $[0, 1]$ specifies the relative plausibility of every possible proportion $\pi$ and integrates to `1` across its support. Modeling $\pi$ with a Beta distribution governed by positive shape hyperparameters $\alpha$ and $\beta$ lets us capture uniform, symmetric, right-skewed, or left-skewed prior beliefs and compare them directly against the Binomial likelihood of new poll data.
+A Beta distribution, with two positive shape hyperparameters $\alpha$ and $\beta$, can describe almost any prior belief about a proportion $\pi$ between 0 and 1. This section tunes a Beta prior for Michelle's election support and compares it with the likelihood of a new poll.
 
 ### Exercise 1
 
-Add a chunk to `analysis.qmd` that creates a five-row table of Beta shape pairs with `alpha` equal to `1`, `5`, `20`, `0.5`, and `6` and `beta` equal to `1`, `5`, `20`, `6`, and `2`, computing each model's exact `mean` $\alpha / (\alpha + \beta)$, `mode` $(\alpha - 1) / (\alpha + \beta - 2)$ when both shape hyperparameters exceed `1` (and `NA` otherwise), `variance` $\alpha \beta / [(\alpha + \beta)^2 (\alpha + \beta + 1)]$, and standard deviation `sd`. Render.
+Add a chunk that makes a table of five Beta models, with `alpha` of 1, 5, 20, 0.5, and 6 paired with `beta` of 1, 5, 20, 6, and 2. Show each model's mean, mode, variance, and standard deviation. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -111,7 +111,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-1
 #| echo: false
 learnr2::question(
-  "Add a chunk to analysis.qmd that creates a five-row table of Beta shape pairs with alpha equal to 1, 5, 20, 0.5, and 6 and beta equal to 1, 5, 20, 6, and 2, computing each model's exact mean alpha / (alpha + beta), mode (alpha - 1) / (alpha + beta - 2) when both shape hyperparameters exceed 1 (and NA otherwise), variance, and standard deviation sd. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Add a chunk that makes a table of five Beta models, with alpha of 1, 5, 20, 0.5, and 6 paired with beta of 1, 5, 20, 6, and 2. Show each model's mean, mode, variance, and standard deviation. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -136,11 +136,11 @@ tibble(
 
 ###
 
-Equal shape hyperparameters produce symmetric distributions centered at `0.50`, with standard deviation shrinking from `0.289` under the flat standard Uniform model (`alpha = 1`, `beta = 1`) to `0.151` at `(5, 5)` and `0.0781` at `(20, 20)`. Setting `alpha < beta` pulls the mean below `0.50` (`0.0769` for `0.5` and `6`), whereas `alpha > beta` pushes the mean (`0.750`) below the left-skewed mode (`0.833` for `6` and `2`).
+Equal shape hyperparameters give a symmetric model. The larger they are, the narrower it is: the standard deviation falls from 0.289 under Beta(1, 1) to 0.0781 under Beta(20, 20).
 
 ### Exercise 2
 
-Examine the six Beta models from Exercise 3.4 of the chapter: `(alpha, beta)` equal to `(0.5, 0.5)`, `(1, 1)`, `(2, 2)`, `(6, 6)`, `(6, 2)`, and `(0.5, 6)`. Replace the code in that chunk so that it summarizes all six Beta models using **bayesrules**'s Beta summary helper, converting `mode` to text so boundary modes combine cleanly into one six-row table. Render.
+Change the code so that it uses **bayesrules** to summarize, in one table, the six Beta models from the chapter's Exercise 3.4: (0.5, 0.5), (1, 1), (2, 2), (6, 6), (6, 2), and (0.5, 6). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -148,7 +148,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-2
 #| echo: false
 learnr2::question(
-  "Examine the six Beta models from Exercise 3.4 of the chapter: (alpha, beta) equal to (0.5, 0.5), (1, 1), (2, 2), (6, 6), (6, 2), and (0.5, 6). Replace the code in that chunk so that it summarizes all six Beta models using bayesrules's Beta summary helper, converting mode to text so boundary modes combine cleanly into one six-row table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it uses bayesrules to summarize, in one table, the six Beta models from the chapter's Exercise 3.4: (0.5, 0.5), (1, 1), (2, 2), (6, 6), (6, 2), and (0.5, 6). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -176,11 +176,11 @@ tibble(
 
 ###
 
-When both shape hyperparameters are `0.5`, the U-shaped Beta density spikes at both endpoints (`"0 and 1"`) and achieves the largest standard deviation of the six models (`0.354`), whereas `(0.5, 6)` concentrates near zero with mode `0`, mean `0.0769`, and the smallest standard deviation (`0.0973`).
+Beta(0.5, 0.5) is U-shaped, with modes at both 0 and 1 and the largest standard deviation of the six, 0.354. Beta(0.5, 6) piles up near 0, with the smallest, 0.0973.
 
 ### Exercise 3
 
-In Section 3.1.2, Michelle's Minnesota presidential campaign manager reviews 30 past polls that averaged around `0.45` and ranged roughly between `0.25` and `0.65`. Replace the code in that chunk so that it compares three candidate Beta priors matching the `9` to `11` ratio—`alpha` equal to `9`, `27`, and `45` paired with `beta` equal to `11`, `33`, and `55`—computing each candidate's `mean`, `mode`, `sd`, middle 95% prior interval (`q025` and `q975`), and prior probability `prob_25_to_65` of falling between `0.25` and `0.65`. Render.
+Change the code so that it compares three priors with mean 0.45: Beta(9, 11), Beta(27, 33), and Beta(45, 55). Show each one's center, spread, middle 95% interval, and chance of falling between 0.25 and 0.65, the range of Michelle's past polls. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -188,7 +188,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-3
 #| echo: false
 learnr2::question(
-  "In Section 3.1.2, Michelle's Minnesota presidential campaign manager reviews 30 past polls that averaged around 0.45 and ranged roughly between 0.25 and 0.65. Replace the code in that chunk so that it compares three candidate Beta priors matching the 9 to 11 ratio—alpha equal to 9, 27, and 45 paired with beta equal to 11, 33, and 55—computing each candidate's mean, mode, sd, middle 95% prior interval (q025 and q975), and prior probability prob_25_to_65 of falling between 0.25 and 0.65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Change the code so that it compares three priors with mean 0.45: Beta(9, 11), Beta(27, 33), and Beta(45, 55). Show each one's center, spread, middle 95% interval, and chance of falling between 0.25 and 0.65, the range of Michelle's past polls. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -215,11 +215,11 @@ tibble(
 
 ###
 
-All three candidates share the exact prior mean `0.45`, yet `(9, 11)` is too diffuse (`sd = 0.109`, middle 95% from `0.244` to `0.665`), whereas `(45, 55)` gives `sd = 0.0495` and a middle 95% interval of `(0.354, 0.548)` that matches Michelle's historical polling spread from the mid-30s to mid-50s.
+All three priors share a mean of 0.45, but they differ in spread. Beta(45, 55), with a middle 95% interval from 0.354 to 0.548, best matches the spread of Michelle's past polls.
 
 ### Exercise 4
 
-Notice that a continuous probability density function can exceed `1` even though probabilities never do. Replace the code in that chunk so that for Michelle's chosen prior (`alpha = 45`, `beta = 55`), it evaluates the Beta density `prior_pdf` and cumulative probability `cdf_at_pi` at `pi` equal to `0.30`, `0.40`, `0.45`, `0.50`, and `0.60`, along with a column `prob_above_50` reporting the prior probability of exceeding `0.50`. Render.
+For Michelle's Beta(45, 55) prior, change the code so that it shows the density and the cumulative probability at `pi` of 0.30, 0.40, 0.45, 0.50, and 0.60, plus the chance that `pi` exceeds 0.50. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -227,7 +227,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-4
 #| echo: false
 learnr2::question(
-  "Notice that a continuous probability density function can exceed 1 even though probabilities never do. Replace the code in that chunk so that for Michelle's chosen prior (alpha = 45, beta = 55), it evaluates the Beta density prior_pdf and cumulative probability cdf_at_pi at pi equal to 0.30, 0.40, 0.45, 0.50, and 0.60, along with a column prob_above_50 reporting the prior probability of exceeding 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "For Michelle's Beta(45, 55) prior, change the code so that it shows the density and the cumulative probability at pi of 0.30, 0.40, 0.45, 0.50, and 0.60, plus the chance that pi exceeds 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -248,11 +248,11 @@ tibble(pi = c(0.30, 0.40, 0.45, 0.50, 0.60)) |>
 
 ###
 
-At `pi = 0.45`, the Beta density reaches `8.00`—not a probability, because only areas under the curve represent probabilities—and `cdf_at_pi` shows `84.3%` prior mass at or below `0.50`, leaving just a `15.7%` prior chance that Michelle currently holds majority support.
+The density reaches 8 at 0.45, which is not a probability, because only areas under a density curve are probabilities. The prior gives Michelle just a 15.7% chance of majority support.
 
 ### Exercise 5
 
-Turn to Exercise 3.9 of the chapter, where two beverage salespeople hold contrasting regional priors for the proportion $\pi$ of U.S. residents who call a sweet carbonated drink `"pop"`: North Dakota (`alpha = 8`, `beta = 2`) versus Louisiana (`alpha = 1`, `beta = 20`). Replace the code in that chunk so that it summarizes both salespeople's prior `mean`, `mode`, `sd`, and middle 90% prior interval (`q05` and `q95`). Render.
+In the chapter's Exercise 3.9, two salespeople hold priors for the proportion of Americans who say "pop": North Dakota, Beta(8, 2), and Louisiana, Beta(1, 20). Change the code so that it summarizes both priors, with a middle 90% interval. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -260,7 +260,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-5
 #| echo: false
 learnr2::question(
-  "Turn to Exercise 3.9 of the chapter, where two beverage salespeople hold contrasting regional priors for the proportion pi of U.S. residents who call a sweet carbonated drink \"pop\": North Dakota (alpha = 8, beta = 2) versus Louisiana (alpha = 1, beta = 20). Replace the code in that chunk so that it summarizes both salespeople's prior mean, mode, sd, and middle 90% prior interval (q05 and q95). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the chapter's Exercise 3.9, two salespeople hold priors for the proportion of Americans who say \"pop\": North Dakota, Beta(8, 2), and Louisiana, Beta(1, 20). Change the code so that it summarizes both priors, with a middle 90% interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -291,11 +291,11 @@ tibble(
 
 ###
 
-The North Dakota salesperson expects most Americans to say `"pop"` (`mean = 0.800`, `mode = 0.875`, 90% prior range `0.571` to `0.959`), whereas the Louisiana salesperson places stronger certainty (`sd = 0.0454` vs `0.121`) near zero (`mean = 0.0476`, `mode = 0`, 90% prior range `0.00256` to `0.139`).
+The North Dakota salesperson expects most Americans to say "pop," with a prior mean of 0.800. The Louisiana salesperson expects almost none to, with a mean of 0.0476, and is more certain.
 
 ### Exercise 6
 
-In Section 3.2, Michelle's campaign conducts a new poll of `n = 50` Minnesotans and observes `y = 30` supporters (`60%`). Replace the code in that chunk so that across hypothetical support rates `pi` from `0.1` to `0.9` in steps of `0.1`, it computes the expected count `expected_y = 50 * pi`, Binomial standard deviation `sd_y`, and exact Binomial probability `prob_y_30` of observing `30` supporters out of `50`. Render.
+A new poll finds that 30 of 50 Minnesotans support Michelle. Change the code so that, for support rates `pi` from 0.1 to 0.9 in steps of 0.1, it shows the expected count, its standard deviation, and the chance of exactly 30 supporters. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -303,7 +303,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-6
 #| echo: false
 learnr2::question(
-  "In Section 3.2, Michelle's campaign conducts a new poll of n = 50 Minnesotans and observes y = 30 supporters (60%). Replace the code in that chunk so that across hypothetical support rates pi from 0.1 to 0.9 in steps of 0.1, it computes the expected count expected_y = 50 * pi, Binomial standard deviation sd_y, and exact Binomial probability prob_y_30 of observing 30 supporters out of 50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A new poll finds that 30 of 50 Minnesotans support Michelle. Change the code so that, for support rates pi from 0.1 to 0.9 in steps of 0.1, it shows the expected count, its standard deviation, and the chance of exactly 30 supporters. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -324,11 +324,11 @@ tibble(pi = seq(0.1, 0.9, by = 0.1)) |>
 
 ###
 
-Observing `30` of `50` supporters has probability `0.115` when true support is `pi = 0.60`, drops to `0.0419` when `pi = 0.50`, and becomes virtually impossible below `0.30` (`7.74e-6`) or above `0.90` (`2.00e-8`).
+Observing 30 supporters out of 50 has probability 0.115 when true support is 0.6, but only 0.0419 when it is 0.5. Seen as a function of $\pi$, this probability is the *likelihood*.
 
 ### Exercise 7
 
-View that Binomial probability formula as a continuous likelihood function of `pi` given fixed poll data `y = 30` and `n = 50`. Replace the code in that chunk so that across `1,001` evenly spaced values of `pi` from `0` to `1`, it summarizes the `mle_pi` that maximizes the likelihood, `max_likelihood`, the likelihood ratios comparing `pi = 0.60` against `0.50` and `0.45`, the Riemann-sum `grid_area` under the likelihood curve, and the exact theoretical area `1 / (50 + 1)`. Render.
+Treat the chance of 30 supporters out of 50 as a likelihood function of `pi`, at 1,001 evenly spaced values from 0 to 1. Change the code so that it finds the most likely value of `pi` and the area under the curve. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -336,7 +336,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-7
 #| echo: false
 learnr2::question(
-  "View that Binomial probability formula as a continuous likelihood function of pi given fixed poll data y = 30 and n = 50. Replace the code in that chunk so that across 1,001 evenly spaced values of pi from 0 to 1, it summarizes the mle_pi that maximizes the likelihood, max_likelihood, the likelihood ratios comparing pi = 0.60 against 0.50 and 0.45, the Riemann-sum grid_area under the likelihood curve, and the exact theoretical area 1 / (50 + 1). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Treat the chance of 30 supporters out of 50 as a likelihood function of pi, at 1,001 evenly spaced values from 0 to 1. Change the code so that it finds the most likely value of pi and the area under the curve. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -361,11 +361,11 @@ tibble(pi = seq(0, 1, length.out = 1001)) |>
 
 ###
 
-The observed `30`-of-`50` poll peaks at `mle_pi = 0.60` (`max_likelihood = 0.115`), making the poll `2.74` times as compatible with `pi = 0.60` as with `0.50` and `9.60` times as compatible as with the prior mean `0.45`, while the unscaled likelihood integrates to `0.0196` (`1 / 51`) rather than `1`.
+The likelihood peaks at 0.60, the poll's own support rate. A likelihood is not a probability density, and the area under this one is 1/51, not 1.
 
 ### Exercise 8
 
-Because the unscaled Binomial likelihood integrates to `1 / 51`, multiplying it by `51` puts it on the same unit-area density scale as Michelle's Beta prior for visual comparison. Replace the code in that chunk so that at `pi` equal to `0.35`, `0.45`, `0.50`, `0.55`, `0.60`, and `0.65`, it reports `prior_density` (`alpha = 45`, `beta = 55`), `unscaled_likelihood` (`y = 30`, `n = 50`), and `scaled_likelihood`. Render.
+Multiplying the likelihood by 51 gives it an area of 1, like the prior. Change the code so that, at `pi` of 0.35, 0.45, 0.50, 0.55, 0.60, and 0.65, it shows the prior density, the likelihood, and the scaled likelihood. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -373,7 +373,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: tuning-beta-priors-and-binomial-likelihoods-8
 #| echo: false
 learnr2::question(
-  "Because the unscaled Binomial likelihood integrates to 1 / 51, multiplying it by 51 puts it on the same unit-area density scale as Michelle's Beta prior for visual comparison. Replace the code in that chunk so that at pi equal to 0.35, 0.45, 0.50, 0.55, 0.60, and 0.65, it reports prior_density (alpha = 45, beta = 55), unscaled_likelihood (y = 30, n = 50), and scaled_likelihood. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Multiplying the likelihood by 51 gives it an area of 1, like the prior. Change the code so that, at pi of 0.35, 0.45, 0.50, 0.55, 0.60, and 0.65, it shows the prior density, the likelihood, and the scaled likelihood. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -394,11 +394,11 @@ tibble(pi = c(0.35, 0.45, 0.50, 0.55, 0.60, 0.65)) |>
 
 ###
 
-The two curves disagree sharply at their respective peaks (`prior_density = 8.00` vs `scaled_likelihood = 0.609` at `pi = 0.45`, and `0.0855` vs `5.84` at `pi = 0.60`), yet both retain substantial height around `pi = 0.50` (`4.80` and `2.13`).
+The prior peaks near 0.45 and the scaled likelihood near 0.60, and each is low where the other is high. Both still have real height at 0.50.
 
 ### Exercise 9
 
-Replace the code in that chunk so that it plots Michelle's tuned Beta prior density (`alpha = 45`, `beta = 55`) with its mean and mode lines displayed, matching Figure 3.3 of the chapter. Render.
+Change the code so that it plots Michelle's Beta(45, 55) prior with its mean and mode marked, as in Figure 3.3 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -406,7 +406,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: tuning-beta-priors-and-binomial-likelihoods-9
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots Michelle's tuned Beta prior density (alpha = 45, beta = 55) with its mean and mode lines displayed, matching Figure 3.3 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots Michelle's Beta(45, 55) prior with its mean and mode marked, as in Figure 3.3 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -425,11 +425,11 @@ plot_beta(alpha = 45, beta = 55, mean = TRUE, mode = TRUE)
 
 ###
 
-With large shape hyperparameters summing to `100`, the Beta prior is nearly symmetric around `0.450`, concentrating almost all plausible support values between `0.30` and `0.60`.
+The prior is nearly symmetric around 0.45, with almost all of its plausible support values between 0.30 and 0.60.
 
 ### Exercise 10
 
-Replace the code in that chunk so that it plots Michelle's Beta prior density (`alpha = 45`, `beta = 55`) alongside the scaled Binomial likelihood (`y = 30` supporters in `n = 50` voters) across `pi` from `0` to `1`, matching Figure 3.6 of the chapter. Render.
+Change the code so that it plots Michelle's Beta(45, 55) prior and the scaled likelihood of 30 supporters out of 50 on the same axes, as in Figure 3.6 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -437,7 +437,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: tuning-beta-priors-and-binomial-likelihoods-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that it plots Michelle's Beta prior density (alpha = 45, beta = 55) alongside the scaled Binomial likelihood (y = 30 supporters in n = 50 voters) across pi from 0 to 1, matching Figure 3.6 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots Michelle's Beta(45, 55) prior and the scaled likelihood of 30 supporters out of 50 on the same axes, as in Figure 3.6 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -463,11 +463,11 @@ tibble(pi = seq(0, 1, length.out = 501)) |>
 
 ###
 
-Scaling the likelihood to integrate to `1` reveals both the discrepancy in centers (`0.45` vs `0.60`) and why the prior (`alpha + beta = 100` pseudo-observations) is taller and narrower than the 50-voter poll likelihood.
+The prior is taller and narrower than the scaled likelihood because it carries the weight of 100 pseudo-observations, $\alpha + \beta$, while the poll has only 50 voters.
 
 ### Exercise 11
 
-Improve the prior-versus-scaled-likelihood comparison plot. Focus the horizontal axis on `0.20` to `0.85` formatted as percentages, shade under both curves with light transparency, add dashed vertical lines at the prior mean (`45%`) and observed poll support (`60%`), use a minimal theme, and include a clear title, a subtitle contrasting the pessimistic historical prior with the optimistic new poll, and a source caption. Render.
+Improve the plot. Show `pi` from 20% to 85% as percentages, shade under both curves, and mark the prior mean, 45%, and the poll's 60% with dashed lines. Add a title, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -475,7 +475,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: tuning-beta-priors-and-binomial-likelihoods-11
 #| echo: false
 learnr2::question(
-  "Improve the prior-versus-scaled-likelihood comparison plot. Focus the horizontal axis on 0.20 to 0.85 formatted as percentages, shade under both curves with light transparency, add dashed vertical lines at the prior mean (45%) and observed poll support (60%), use a minimal theme, and include a clear title, a subtitle contrasting the pessimistic historical prior with the optimistic new poll, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show pi from 20% to 85% as percentages, shade under both curves, and mark the prior mean, 45%, and the poll's 60% with dashed lines. Add a title, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -515,9 +515,34 @@ tibble(pi = seq(0.20, 0.85, length.out = 501)) |>
 
 ###
 
-Neither throwing out 30 historical polls nor ignoring a 60% surge among 50 new voters makes statistical sense—Bayes' Rule combines both curves into a posterior concentrated in their overlap zone near `50%`.
+Ignoring 30 past polls makes no more sense than ignoring a 60% result among 50 new voters. Bayes' Rule combines both curves into a posterior that sits in their overlap, near 50%.
 
 ### Exercise 12
+
+Describe what this graphic shows.
+
+```{r}
+#| label: tuning-beta-priors-and-binomial-likelihoods-12
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+The graphic compares Michelle's prior, centered near 45%, with the scaled likelihood from her new poll, which peaks at 60%. The prior is taller and narrower, and the two curves overlap between about 45% and 55%.
+
+###
+
+A prior and a likelihood are the two ingredients of every Bayesian model. The posterior is proportional to their product.
+
+### Exercise 13
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -528,7 +553,7 @@ Tune Beta priors and Binomial likelihoods
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: tuning-beta-priors-and-binomial-likelihoods-12
+#| label: tuning-beta-priors-and-binomial-likelihoods-13
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Tune Beta priors and Binomial likelihoods In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -546,15 +571,15 @@ learnr2::question(
 
 ###
 
-Multiplying the Beta prior kernel $\pi^{\alpha - 1}(1 - \pi)^{\beta - 1}$ by the Binomial likelihood kernel $\pi^y (1 - \pi)^{n - y}$ yields another Beta kernel $\pi^{(\alpha + y) - 1}(1 - \pi)^{(\beta + n - y) - 1}$, making the Beta family a *conjugate prior* for the Binomial data model.
+The Beta prior's kernel times the Binomial likelihood's kernel is another Beta kernel, $\pi^{(\alpha + y) - 1}(1 - \pi)^{(\beta + n - y) - 1}$. That makes the Beta a *conjugate prior* for Binomial data.
 
 ## Conjugate Posteriors and Simulation
 
-Under the general Beta-Binomial model, observing $Y = y$ successes in $n$ independent trials updates a Beta prior with shape hyperparameters $\alpha$ and $\beta$ directly to a Beta posterior with updated parameters $\alpha + y$ and $\beta + n - y$—no numerical integration required. This section applies exact conjugate updating and Monte Carlo simulation to Michelle's campaign, Milgram's obedience study, regional beverage priors, campus bike ridership, and sample-size comparisons.
+Observing $y$ successes in $n$ trials updates a Beta($\alpha$, $\beta$) prior to a Beta($\alpha + y$, $\beta + n - y$) posterior, with no integration required. This section applies that update to several studies and checks it by simulation.
 
 ### Exercise 1
 
-Start a new chunk in `analysis.qmd` that summarizes Michelle's Beta-Binomial model (`alpha = 45`, `beta = 55`, `y = 30`, `n = 50`) using **bayesrules**'s Beta-Binomial summary helper. Render.
+Start a new chunk that uses **bayesrules** to summarize Michelle's Beta-Binomial model, with a Beta(45, 55) prior and 30 supporters out of 50. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -562,7 +587,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conjugate-posteriors-and-simulation-1
 #| echo: false
 learnr2::question(
-  "Start a new chunk in analysis.qmd that summarizes Michelle's Beta-Binomial model (alpha = 45, beta = 55, y = 30, n = 50) using bayesrules's Beta-Binomial summary helper. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Start a new chunk that uses bayesrules to summarize Michelle's Beta-Binomial model, with a Beta(45, 55) prior and 30 supporters out of 50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -578,19 +603,44 @@ summarize_beta_binomial(alpha = 45, beta = 55, y = 30, n = 50)
 
 ###
 
-Adding `y = 30` supporters to `alpha = 45` and `n - y = 20` non-supporters to `beta = 55` produces a symmetric posterior with updated parameters `75` and `75`, shifting Michelle's expected support from `0.450` to `0.500` while shrinking the standard deviation from `0.0495` to `0.0407`.
+Adding the 30 supporters to $\alpha$ and the 20 non-supporters to $\beta$ gives a Beta(75, 75) posterior. Michelle's expected support moves from 0.450 to 0.500.
 
 ### Exercise 2
 
-Verify Section 3.3's proportionality derivation numerically without relying on the conjugate shortcut. Replace the code in that chunk so that it integrates the product of the Beta prior density (`alpha = 45`, `beta = 55`) and Binomial probability (`y = 30`, `n = 50`) over `[0, 1]` to obtain the normalizing constant `marg_y30`, and then compares `bayes_posterior = unnorm_posterior / marg_y30` against the exact Beta posterior density (`75`, `75`) at `pi` equal to `0.35`, `0.45`, `0.50`, `0.55`, and `0.65`. Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+In your own words, how does the Beta-Binomial model update the two parameters of the prior?
 
 ```{r}
 #| label: conjugate-posteriors-and-simulation-2
 #| echo: false
 learnr2::question(
-  "Verify Section 3.3's proportionality derivation numerically without relying on the conjugate shortcut. Replace the code in that chunk so that it integrates the product of the Beta prior density (alpha = 45, beta = 55) and Binomial probability (y = 30, n = 50) over [0, 1] to obtain the normalizing constant marg_y30, and then compares bayes_posterior = unnorm_posterior / marg_y30 against the exact Beta posterior density (75, 75) at pi equal to 0.35, 0.45, 0.50, 0.55, and 0.65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In your own words, how does the Beta-Binomial model update the two parameters of the prior?",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+It adds the number of successes, $y$, to $\alpha$ and the number of failures, $n - y$, to $\beta$. Michelle's Beta(45, 55) prior and 30 supporters out of 50 give a Beta(75, 75) posterior.
+
+###
+
+Because the update adds counts, a prior's $\alpha$ and $\beta$ act like earlier successes and failures. Michelle's Beta(45, 55) prior counts as much as a poll of 100 voters.
+
+### Exercise 3
+
+Check Section 3.3's result without the conjugate shortcut. Change the code so that it divides the prior times the likelihood by its integral, and compares the result with the Beta(75, 75) density at `pi` of 0.35, 0.45, 0.50, 0.55, and 0.65. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-3
+#| echo: false
+learnr2::question(
+  "Check Section 3.3's result without the conjugate shortcut. Change the code so that it divides the prior times the likelihood by its integral, and compares the result with the Beta(75, 75) density at pi of 0.35, 0.45, 0.50, 0.55, and 0.65. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -599,7 +649,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-2-answer
+#| label: conjugate-posteriors-and-simulation-3-answer
 #| echo: true
 marg_y30 <- integrate(\(p) dbeta(p, 45, 55) * dbinom(30, 50, p), lower = 0, upper = 1)$value
 
@@ -615,19 +665,19 @@ tibble(pi = c(0.35, 0.45, 0.50, 0.55, 0.65)) |>
 
 ###
 
-Dividing the unnormalized product by the marginal probability of observing 30 supporters (`marg_y30 = 0.0206`) matches the closed-form Beta(`75`, `75`) density (`9.76` at `pi = 0.50` and `4.64` at `0.45` and `0.55`) to 15 decimal places (`abs_diff < 1e-14`), confirming why dropping $\pi$-free constants preserves the exact posterior.
+The integral, 0.0206, is the marginal probability of observing 30 supporters. Dividing by it gives exactly the Beta(75, 75) density, so constants that do not involve $\pi$ can be dropped along the way.
 
-### Exercise 3
+### Exercise 4
 
-In Section 3.6, a psychologist starts with a skeptical Beta prior (`alpha = 1`, `beta = 10`) for the proportion $\pi$ of adults who would obey authority to administer a severe 450-volt shock in Stanley Milgram's 1963 experiment, where `y = 26` of `n = 40` participants ultimately obeyed. Replace the code in that chunk so that it summarizes the prior and posterior models and appends the middle 95% interval (`q025` and `q975`) and probability `prob_gt_50` that $\pi$ exceeds `0.50`. Render.
+A psychologist holds a Beta(1, 10) prior for the proportion who would obey in Milgram's study, where 26 of 40 people obeyed. Change the code so that it summarizes the prior and posterior, with a middle 95% interval and the chance that `pi` exceeds 0.50. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-3
+#| label: conjugate-posteriors-and-simulation-4
 #| echo: false
 learnr2::question(
-  "In Section 3.6, a psychologist starts with a skeptical Beta prior (alpha = 1, beta = 10) for the proportion pi of adults who would obey authority to administer a severe 450-volt shock in Stanley Milgram's 1963 experiment, where y = 26 of n = 40 participants ultimately obeyed. Replace the code in that chunk so that it summarizes the prior and posterior models and appends the middle 95% interval (q025 and q975) and probability prob_gt_50 that pi exceeds 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "A psychologist holds a Beta(1, 10) prior for the proportion who would obey in Milgram's study, where 26 of 40 people obeyed. Change the code so that it summarizes the prior and posterior, with a middle 95% interval and the chance that pi exceeds 0.50. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -636,7 +686,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-3-answer
+#| label: conjugate-posteriors-and-simulation-4-answer
 #| echo: true
 summarize_beta_binomial(alpha = 1, beta = 10, y = 26, n = 40) |>
   mutate(
@@ -648,19 +698,19 @@ summarize_beta_binomial(alpha = 1, beta = 10, y = 26, n = 40) |>
 
 ###
 
-Strong counterevidence (`26` of `40` participants, or `65%`) shifts the psychologist's model from Beta(`1`, `10`) with mean `0.0909` and `prob_gt_50 = 0.000977` all the way to Beta(`27`, `24`) with mean `0.529`, a 95% credible range of `(0.393, 0.663)`, and a `66.4%` posterior probability that more than half of subjects obey—while raising severe ethical questions about deceptive psychological harm to participants.
+The data move the psychologist from a prior mean of 0.0909 to a Beta(27, 24) posterior with mean 0.529. The posterior gives a 66.4% chance that more than half of people would obey.
 
-### Exercise 4
+### Exercise 5
 
-Return to the two beverage salespeople in Exercise 3.10 after a national poll of `n = 50` U.S. residents finds `y = 12` (`24%`) who prefer `"pop"`. Replace the code in that chunk so that it combines the Beta-Binomial summaries for North Dakota (`alpha = 8`, `beta = 2`) and Louisiana (`alpha = 1`, `beta = 20`) into a single four-row table labeled by `salesperson`. Render.
+In the chapter's Exercise 3.10, a poll finds that 12 of 50 Americans say "pop." Change the code so that it summarizes the update for both salespeople, North Dakota with Beta(8, 2) and Louisiana with Beta(1, 20), in one table. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-4
+#| label: conjugate-posteriors-and-simulation-5
 #| echo: false
 learnr2::question(
-  "Return to the two beverage salespeople in Exercise 3.10 after a national poll of n = 50 U.S. residents finds y = 12 (24%) who prefer \"pop\". Replace the code in that chunk so that it combines the Beta-Binomial summaries for North Dakota (alpha = 8, beta = 2) and Louisiana (alpha = 1, beta = 20) into a single four-row table labeled by salesperson. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the chapter's Exercise 3.10, a poll finds that 12 of 50 Americans say \"pop.\" Change the code so that it summarizes the update for both salespeople, North Dakota with Beta(8, 2) and Louisiana with Beta(1, 20), in one table. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -669,7 +719,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-4-answer
+#| label: conjugate-posteriors-and-simulation-5-answer
 #| echo: true
 bind_rows(
   summarize_beta_binomial(alpha = 8, beta = 2, y = 12, n = 50) |>
@@ -681,39 +731,11 @@ bind_rows(
 
 ###
 
-After observing the exact same `24%` national poll, the North Dakota posterior drops from `0.800` to Beta(`20`, `40`) with mean `0.333`, while the stiffer Louisiana prior (`alpha + beta = 21` vs `10`) climbs from `0.0476` to Beta(`13`, `58`) with mean `0.183`—shrinking their disagreement from `75.2` percentage points down to `15.0` percentage points.
-
-### Exercise 5
-
-Solve Exercise 3.11, where Southern California university staff believe regular student bike ridership $\pi$ has prior mean `1 / 4` and prior mode `5 / 22`, and then survey `n = 50` students of whom `y = 15` (`30%`) ride regularly. Solving $\alpha / (\alpha + \beta) = 1/4$ and $(\alpha - 1) / (\alpha + \beta - 2) = 5/22$ gives `alpha = 6` and `beta = 18`. Replace the code in that chunk so that it summarizes this Beta-Binomial update (`alpha = 6`, `beta = 18`, `y = 15`, `n = 50`). Render.
-
-In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
-
-```{r}
-#| label: conjugate-posteriors-and-simulation-5
-#| echo: false
-learnr2::question(
-  "Solve Exercise 3.11, where Southern California university staff believe regular student bike ridership pi has prior mean 1 / 4 and prior mode 5 / 22, and then survey n = 50 students of whom y = 15 (30%) ride regularly. Solving alpha / (alpha + beta) = 1/4 and (alpha - 1) / (alpha + beta - 2) = 5/22 gives alpha = 6 and beta = 18. Replace the code in that chunk so that it summarizes this Beta-Binomial update (alpha = 6, beta = 18, y = 15, n = 50). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: conjugate-posteriors-and-simulation-5-answer
-#| echo: true
-summarize_beta_binomial(alpha = 6, beta = 18, y = 15, n = 50)
-```
-
-###
-
-The staff's Beta(`6`, `18`) prior (`mean = 0.250`, `mode = 0.227`, `sd = 0.0866`) updates to Beta(`21`, `53`) (`mean = 0.284`, `mode = 0.278`, `sd = 0.0521`), sitting closer to the `0.300` survey rate than to the `0.250` prior because `n = 50` surveyed students outweigh `alpha + beta = 24` prior pseudo-trials.
+The same 24% poll pulls both salespeople toward it. Their disagreement shrinks from 75.2 to 15.0 percentage points.
 
 ### Exercise 6
 
-Compare Patrick (`y = 30` of `n = 40`, or `75%`) and Harold (`y = 15` of `n = 20`, also `75%`) from Exercise 3.18, who both start with a Beta prior with `alpha = 3` and `beta = 3` for June 2020 protest attendance. Replace the code in that chunk so that it binds both summaries together and adds `q025`, `q975`, and `ci_width` (`q975 - q025`). Render.
+In the chapter's Exercise 3.11, staff hold a Beta(6, 18) prior for the proportion of students who ride bikes regularly, and 15 of 50 surveyed students do. Change the code so that it summarizes this update. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
@@ -721,7 +743,7 @@ In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 #| label: conjugate-posteriors-and-simulation-6
 #| echo: false
 learnr2::question(
-  "Compare Patrick (y = 30 of n = 40, or 75%) and Harold (y = 15 of n = 20, also 75%) from Exercise 3.18, who both start with a Beta prior with alpha = 3 and beta = 3 for June 2020 protest attendance. Replace the code in that chunk so that it binds both summaries together and adds q025, q975, and ci_width (q975 - q025). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "In the chapter's Exercise 3.11, staff hold a Beta(6, 18) prior for the proportion of students who ride bikes regularly, and 15 of 50 surveyed students do. Change the code so that it summarizes this update. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -731,6 +753,34 @@ learnr2::question(
 
 ```{r}
 #| label: conjugate-posteriors-and-simulation-6-answer
+#| echo: true
+summarize_beta_binomial(alpha = 6, beta = 18, y = 15, n = 50)
+```
+
+###
+
+The posterior mean of 0.284 sits closer to the survey's rate than to the prior's. The 50 surveyed students outweigh the prior, which counts as only 24 trials, $\alpha + \beta$.
+
+### Exercise 7
+
+In the chapter's Exercise 3.18, Patrick sees 30 of 40 people attend a protest and Harold sees 15 of 20. Both start from a Beta(3, 3) prior. Change the code so that it summarizes both posteriors with the width of each middle 95% interval. Render.
+
+In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-7
+#| echo: false
+learnr2::question(
+  "In the chapter's Exercise 3.18, Patrick sees 30 of 40 people attend a protest and Harold sees 15 of 20. Both start from a Beta(3, 3) prior. Change the code so that it summarizes both posteriors with the width of each middle 95% interval. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  type = "reflection",
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-7-answer
 #| echo: true
 bind_rows(
   summarize_beta_binomial(alpha = 3, beta = 3, y = 30, n = 40) |>
@@ -747,19 +797,19 @@ bind_rows(
 
 ###
 
-Although both surveys observe `75%` attendance, Patrick's doubled sample size (`n = 40` vs `20`) pulls his Beta(`33`, `13`) posterior mean closer to `0.75` (`0.717` vs Harold's `0.692` under Beta(`18`, `8`)) and narrows his 95% credible interval width from `0.344` down to `0.256`.
+Both samples show 75%, but Patrick's is twice as large. His posterior sits closer to 0.75, and his 95% interval is narrower, 0.256 wide against Harold's 0.344.
 
-### Exercise 7
+### Exercise 8
 
-Now approximate Michelle's posterior by simulation as in Section 3.5. Replace the code in that chunk so that with random seed `84735`, it draws `10,000` prior values of `pi` from the Beta prior (`alpha = 45`, `beta = 55`), simulates a 50-voter Binomial count `y` for each drawn `pi`, and summarizes `n_sims`, `mean_pi`, `mean_y`, the count `matches_y30` where `y == 30`, and `prop_y30`. Render.
+With seed 84735, change the code so that it draws 10,000 values of `pi` from Michelle's Beta(45, 55) prior, simulates a 50-voter poll `y` for each, and counts how many polls have `y` equal to 30. Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-7
+#| label: conjugate-posteriors-and-simulation-8
 #| echo: false
 learnr2::question(
-  "Now approximate Michelle's posterior by simulation as in Section 3.5. Replace the code in that chunk so that with random seed 84735, it draws 10,000 prior values of pi from the Beta prior (alpha = 45, beta = 55), simulates a 50-voter Binomial count y for each drawn pi, and summarizes n_sims, mean_pi, mean_y, the count matches_y30 where y == 30, and prop_y30. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "With seed 84735, change the code so that it draws 10,000 values of pi from Michelle's Beta(45, 55) prior, simulates a 50-voter poll y for each, and counts how many polls have y equal to 30. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -768,7 +818,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-7-answer
+#| label: conjugate-posteriors-and-simulation-8-answer
 #| echo: true
 set.seed(84735)
 michelle_sim <- tibble(pi = rbeta(10000, shape1 = 45, shape2 = 55)) |>
@@ -786,19 +836,19 @@ michelle_sim |>
 
 ###
 
-Across the `10,000` prior-predictive draws, simulated support averages `0.450`, simulated poll counts average `22.5` of `50` voters, and `211` polls (`prop_y30 = 0.0211`, closely matching our exact `marg_y30 = 0.0206` from Exercise 2) land on `y = 30`.
+Of the 10,000 simulated polls, 211 land on 30 supporters, a share of 0.0211. That is close to the exact marginal probability, 0.0206, from Exercise 3.
 
-### Exercise 8
+### Exercise 9
 
-Conditioning on `y == 30` in that simulation approximates the posterior distribution, and increasing the simulation size sharpens the approximation. Replace the code in that chunk so that it compares the conditioned posterior `kept_draws`, `post_mean`, and `post_sd` from `10,000` draws (random seed `84735`), `50,000` draws (random seed `84735`), and the exact theoretical Beta(`75`, `75`) posterior. Render.
+Keeping only the draws with `y` equal to 30 approximates the posterior. Change the code so that it compares the posterior mean and standard deviation from 10,000 draws and from 50,000 draws, each with seed 84735, with the exact Beta(75, 75). Render.
 
 In the R Terminal, run `show_file("analysis.qmd")`. CP/CR.
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-8
+#| label: conjugate-posteriors-and-simulation-9
 #| echo: false
 learnr2::question(
-  "Conditioning on y == 30 in that simulation approximates the posterior distribution, and increasing the simulation size sharpens the approximation. Replace the code in that chunk so that it compares the conditioned posterior kept_draws, post_mean, and post_sd from 10,000 draws (random seed 84735), 50,000 draws (random seed 84735), and the exact theoretical Beta posterior with parameters 75 and 75. Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
+  "Keeping only the draws with y equal to 30 approximates the posterior. Change the code so that it compares the posterior mean and standard deviation from 10,000 draws and from 50,000 draws, each with seed 84735, with the exact Beta(75, 75). Render. In the R Terminal, run show_file(\"analysis.qmd\"). CP/CR.",
   type = "reflection",
   show_text = FALSE
 )
@@ -807,7 +857,7 @@ learnr2::question(
 ###
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-8-answer
+#| label: conjugate-posteriors-and-simulation-9-answer
 #| echo: true
 set.seed(84735)
 sim_10k <- tibble(pi = rbeta(10000, shape1 = 45, shape2 = 55)) |>
@@ -829,42 +879,11 @@ tibble(
 
 ###
 
-Filtering `10,000` simulations leaves only `211` matching draws (`post_mean = 0.505`, `post_sd = 0.0373`), whereas `50,000` simulations retain `995` draws whose mean (`0.499`) and standard deviation (`0.0400`) converge tightly toward the exact `0.500` and `0.0407`.
-
-### Exercise 9
-
-Replace the code in that chunk so that it plots the Beta prior, scaled likelihood, and Beta posterior together for Milgram's obedience study (`alpha = 1`, `beta = 10`, `y = 26`, `n = 40`), matching Figure 3.11 of the chapter. Render.
-
-Take a screenshot of the plot in your rendered page and paste it below.
-
-```{r}
-#| label: conjugate-posteriors-and-simulation-9
-#| echo: false
-learnr2::question(
-  "Replace the code in that chunk so that it plots the Beta prior, scaled likelihood, and Beta posterior together for Milgram's obedience study (alpha = 1, beta = 10, y = 26, n = 40), matching Figure 3.11 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
-  type = "reflection",
-  allow_image = TRUE,
-  allow_text = FALSE,
-  show_text = FALSE
-)
-```
-
-###
-
-```{r}
-#| label: conjugate-posteriors-and-simulation-9-answer
-#| echo: true
-#| fig-alt: "Shaded Beta-Binomial triplot showing the Beta(1, 10) prior, scaled Binomial likelihood for y = 26 of n = 40 subjects, and Beta(27, 24) posterior across pi from 0 to 1. The prior spikes at density 10 at pi = 0 and vanishes past 0.35, the scaled likelihood peaks near pi = 0.65, and the posterior sits between them centered at pi = 0.529."
-plot_beta_binomial(alpha = 1, beta = 10, y = 26, n = 40)
-```
-
-###
-
-Even though the prior spikes all the way up to `10` at `pi = 0`, its effective strength (`alpha + beta = 11`) is much smaller than the 40-participant study, so the Beta(`27`, `24`) posterior moves most of the way toward the `0.65` sample proportion.
+Only 211 of the 10,000 draws survive the filter. With 50,000 draws, 995 survive, and their mean and standard deviation come much closer to the exact values.
 
 ### Exercise 10
 
-Replace the code in that chunk so that with random seed `84735`, it simulates `10,000` `(pi, y)` pairs from Michelle's model (`alpha = 45`, `beta = 55`, `n = 50`) and plots `y` against `pi` as a scatterplot colored by whether `y == 30`, matching Figure 3.8 of the chapter. Render.
+Change the code so that it plots the prior, scaled likelihood, and posterior together for Milgram's study, with a Beta(1, 10) prior and 26 of 40 obeying, as in Figure 3.11 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -872,7 +891,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: conjugate-posteriors-and-simulation-10
 #| echo: false
 learnr2::question(
-  "Replace the code in that chunk so that with random seed 84735, it simulates 10,000 (pi, y) pairs from Michelle's model (alpha = 45, beta = 55, n = 50) and plots y against pi as a scatterplot colored by whether y == 30, matching Figure 3.8 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Change the code so that it plots the prior, scaled likelihood, and posterior together for Milgram's study, with a Beta(1, 10) prior and 26 of 40 obeying, as in Figure 3.11 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -885,21 +904,17 @@ learnr2::question(
 ```{r}
 #| label: conjugate-posteriors-and-simulation-10-answer
 #| echo: true
-#| fig-alt: "Scatterplot of 10,000 simulated pairs of underlying support pi (horizontal axis) and 50-voter poll count y (vertical axis), with points at y = 30 highlighted in a distinct color. Simulated poll outcomes climb diagonally from around y = 15 at pi = 0.35 to y = 30 at pi = 0.55, and the horizontal slice at y = 30 spans pi values roughly from 0.41 to 0.60 centered near 0.50."
-set.seed(84735)
-tibble(pi = rbeta(10000, shape1 = 45, shape2 = 55)) |>
-  mutate(y = rbinom(10000, size = 50, prob = pi)) |>
-  ggplot(aes(x = pi, y = y, color = (y == 30))) +
-  geom_point(size = 0.6, alpha = 0.7)
+#| fig-alt: "Shaded Beta-Binomial triplot showing the Beta(1, 10) prior, scaled Binomial likelihood for y = 26 of n = 40 subjects, and Beta(27, 24) posterior across pi from 0 to 1. The prior spikes at density 10 at pi = 0 and vanishes past 0.35, the scaled likelihood peaks near pi = 0.65, and the posterior sits between them centered at pi = 0.529."
+plot_beta_binomial(alpha = 1, beta = 10, y = 26, n = 40)
 ```
 
 ###
 
-Slicing the joint `(pi, y)` cloud horizontally at the observed outcome `y = 30` visually demonstrates conditioning: the `211` highlighted points span roughly `0.41` to `0.60` and cluster symmetrically around `0.50` rather than the prior's `0.45` or the poll's `0.60`.
+The prior counts as only 11 observations, $\alpha + \beta$, against 40 participants. So the Beta(27, 24) posterior moves most of the way toward the sample's 0.65.
 
 ### Exercise 11
 
-Build a polished two-panel faceted plot comparing the North Dakota (`alpha = 8`, `beta = 2`) and Louisiana (`alpha = 1`, `beta = 20`) beverage salespeople from Exercise 3.10 after polling `y = 12` `"pop"` users out of `n = 50` U.S. residents. Plot the `Prior`, `Scaled Likelihood` (the Binomial probability of `12` out of `50` multiplied by `51`), and `Posterior` density curves across `pi` from `0` to `1` in two side-by-side panels, format the horizontal axis as percentages, apply a minimal theme, and add a clear title, a subtitle summarizing how shared data pulls the two priors from `80.0%` and `4.8%` toward `33.3%` and `18.3%`, and a source caption. Render.
+With seed 84735, change the code so that it simulates 10,000 pairs of `pi` and `y` from Michelle's model and plots `y` against `pi`, highlighting the points where `y` equals 30, as in Figure 3.8 of the chapter. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -907,7 +922,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: conjugate-posteriors-and-simulation-11
 #| echo: false
 learnr2::question(
-  "Build a polished two-panel faceted plot comparing the North Dakota (alpha = 8, beta = 2) and Louisiana (alpha = 1, beta = 20) beverage salespeople from Exercise 3.10 after polling y = 12 \"pop\" users out of n = 50 U.S. residents. Plot the Prior, Scaled Likelihood, and Posterior density curves across pi from 0 to 1 in two side-by-side panels, format the horizontal axis as percentages, apply a minimal theme, and add a clear title, a subtitle summarizing how shared data pulls the two priors from 80.0% and 4.8% toward 33.3% and 18.3%, and a source caption. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "With seed 84735, change the code so that it simulates 10,000 pairs of pi and y from Michelle's model and plots y against pi, highlighting the points where y equals 30, as in Figure 3.8 of the chapter. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -919,6 +934,41 @@ learnr2::question(
 
 ```{r}
 #| label: conjugate-posteriors-and-simulation-11-answer
+#| echo: true
+#| fig-alt: "Scatterplot of 10,000 simulated pairs of underlying support pi (horizontal axis) and 50-voter poll count y (vertical axis), with points at y = 30 highlighted in a distinct color. Simulated poll outcomes climb diagonally from around y = 15 at pi = 0.35 to y = 30 at pi = 0.55, and the horizontal slice at y = 30 spans pi values roughly from 0.41 to 0.60 centered near 0.50."
+set.seed(84735)
+tibble(pi = rbeta(10000, shape1 = 45, shape2 = 55)) |>
+  mutate(y = rbinom(10000, size = 50, prob = pi)) |>
+  ggplot(aes(x = pi, y = y, color = (y == 30))) +
+  geom_point(size = 0.6, alpha = 0.7)
+```
+
+###
+
+Slicing the cloud at y = 30 is what conditioning on the data means. The 211 highlighted points cluster around 0.50, between the prior's 0.45 and the poll's 0.60.
+
+### Exercise 12
+
+Plot the prior, the scaled likelihood of 12 "pop" answers out of 50, and the posterior, in one panel for each salesperson. Show `pi` as percentages. Add a title, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
+
+Take a screenshot of the plot in your rendered page and paste it below.
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-12
+#| echo: false
+learnr2::question(
+  "Plot the prior, the scaled likelihood of 12 \"pop\" answers out of 50, and the posterior, in one panel for each salesperson. Show pi as percentages. Add a title, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  type = "reflection",
+  allow_image = TRUE,
+  allow_text = FALSE,
+  show_text = FALSE
+)
+```
+
+###
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-12-answer
 #| echo: true
 #| fig-alt: "Two-panel faceted density chart comparing Prior, Scaled Likelihood (y = 12 of n = 50), and Posterior curves for the Louisiana Beta(1, 20) and North Dakota Beta(8, 2) salespeople across pi from 0% to 100%. Both panels share the same scaled likelihood peaking at 24%, pulling North Dakota's posterior down to Beta(20, 40) centered at 33.3% while pulling Louisiana's steeper prior up to Beta(13, 58) centered at 18.3%."
 expand_grid(
@@ -959,9 +1009,34 @@ expand_grid(
 
 ###
 
-Different priors updated with the same `50`-person poll still yield distinct posteriors (`33.3%` vs `18.3%`), yet shared evidence pulls both analysts strongly toward `24%`—foreshadowing Chapter 4's formal study of prior-data balance and sequential updating.
+Different priors updated with the same poll still give different posteriors, 33.3% and 18.3%. But the shared data pull both of them strongly toward the poll's 24%.
 
-### Exercise 12
+### Exercise 13
+
+Describe what this graphic shows.
+
+```{r}
+#| label: conjugate-posteriors-and-simulation-13
+#| echo: false
+learnr2::question(
+  "Describe what this graphic shows.",
+  type = "reflection",
+  allow_audio = TRUE,
+  allow_text = FALSE,
+  max_seconds = 45,
+  show_text = FALSE
+)
+```
+
+###
+
+Each panel shows a salesperson's prior, the scaled likelihood of the poll, and the posterior. Observing 12 of 50 "pop" answers moves North Dakota's mean from 80.0% down to 33.3% and Louisiana's from 4.8% up to 18.3%.
+
+###
+
+The posterior mean is a weighted average of the prior mean and the sample proportion, so it always lies between them.
+
+### Exercise 14
 
 Commit `analysis.qmd` with the message below, and push.
 
@@ -972,7 +1047,7 @@ Derive and simulate conjugate Beta-Binomial posteriors
 In the bash Terminal, run `git log --oneline -3`. CP/CR.
 
 ```{r}
-#| label: conjugate-posteriors-and-simulation-12
+#| label: conjugate-posteriors-and-simulation-14
 #| echo: false
 learnr2::question(
   "Commit analysis.qmd with the message below, and push. Derive and simulate conjugate Beta-Binomial posteriors In the bash Terminal, run git log --oneline -3. CP/CR.",
@@ -991,13 +1066,13 @@ c419b07 (HEAD -> main, origin/main) Derive and simulate conjugate Beta-Binomial 
 
 ###
 
-Conjugate updating gives instantaneous closed-form posteriors whenever the prior and likelihood share compatible kernels, while forward Monte Carlo simulation previews how general MCMC samplers approximate posteriors when closed-form algebra is unavailable.
+Conjugate updating gives an exact posterior whenever the prior and likelihood have matching kernels. When they do not, simulation methods such as MCMC approximate the posterior instead.
 
 ## Summary
 
-This tutorial covered [Chapter 3: The Beta-Binomial Bayesian Model](https://www.bayesrulesbook.com/chapter-3.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You have learned how to tune continuous Beta prior distributions using shape hyperparameters $\alpha$ and $\beta$, interpret Binomial likelihood functions for count data, construct exact conjugate Beta(`alpha + y`, `beta + n - y`) posteriors via kernel proportionality, and approximate posterior distributions by Monte Carlo simulation.
+This tutorial covered [Chapter 3: The Beta-Binomial Bayesian Model](https://www.bayesrulesbook.com/chapter-3.html) from [*Bayes Rules! An Introduction to Applied Bayesian Modeling*](https://www.bayesrulesbook.com/) (1st edition) by Alicia A. Johnson, Miles Q. Ott, and Mine Dogucu. You tuned a Beta prior, computed a Binomial likelihood, found the exact Beta posterior, and approximated it by simulation.
 
-For a deeper mathematical treatment of single-parameter conjugate models and predictive distributions, see Chapter 2 of Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/). To explore the ethical responsibilities of data collection and statistical modeling highlighted in Section 3.6.2, read Catherine D'Ignazio and Lauren F. Klein's open-access book [*Data Feminism*](https://data-feminism.mitpress.mit.edu/).
+For more on conjugate models, see Chapter 2 of Andrew Gelman et al.'s [*Bayesian Data Analysis*](https://sites.stat.columbia.edu/gelman/book/). For the ethics of data collection raised in Section 3.6.2, read Catherine D'Ignazio and Lauren F. Klein's [*Data Feminism*](https://data-feminism.mitpress.mit.edu/).
 
 Many sentences in this tutorial come from the chapter, used under the book's [CC BY-NC-SA 4.0 license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
@@ -1023,7 +1098,7 @@ Your answer should look like `https://github.com/your-github-username/beta-binom
 
 ###
 
-Your repository now documents exact conjugate Beta-Binomial updating alongside prior-predictive Monte Carlo verification across election polling, behavioral psychology, and regional survey case studies.
+The Beta-Binomial model has three parts: a Beta prior for $\pi$, a Binomial model for the data $Y$ given $\pi$, and the Beta posterior that results.
 
 ### Exercise 2
 
@@ -1051,7 +1126,7 @@ Your answer should look like `https://your-github-username.github.io/beta-binomi
 
 ###
 
-Every Beta-Binomial update balances prior pseudo-counts ($\alpha$ and $\beta$) with observed successes ($y$) and failures ($n - y$), laying the foundation for sequential Bayesian updating and general conjugate families in Chapters 4 and 5.
+Every Beta-Binomial update balances the prior's pseudo-counts, $\alpha$ and $\beta$, against the observed successes, $y$, and failures, $n - y$.
 
 ## Your Answers
 
