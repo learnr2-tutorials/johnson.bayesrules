@@ -109,7 +109,7 @@ library(scales)
 
 **bayesrules** supplies the chapter's data: a sample of Museum of Modern Art artists (`moma_sample`), Ontario loon counts (`loons`), and a national opinion survey (`pulse_of_the_nation`).
 
-## Exact Posterior Inference and Prediction
+## Exact posterior inference and prediction
 
 Let $\pi$ be the share of artists in major U.S. modern art museums who are Gen X or younger, born in 1965 or later. A Beta(4, 6) prior and 14 such artists among the 100 in `moma_sample` give a Beta(18, 92) posterior.
 
@@ -621,7 +621,7 @@ a4c91e2 (HEAD -> main, origin/main) Complete exact posterior inference and predi
 
 Exact formulas exist only for simple conjugate models like these. For most models, we approximate the posterior with Markov chain Monte Carlo instead.
 
-## MCMC Posterior Inference and Prediction
+## MCMC posterior inference and prediction
 
 Once the chains have mixed, summaries of the combined MCMC draws approximate the posterior's means, intervals, probabilities, and predictions. This section repeats the MoMA analysis with MCMC, then fits models with **rstanarm**.
 

@@ -138,7 +138,7 @@ Source:
 
 `fake_news` holds 150 news stories posted to Facebook in September 2016 and fact-checked by BuzzFeed journalists. Each story's `type` is fake or real.
 
-## Bayesian Models for Events
+## Bayesian models for events
 
 Suppose an article on social media has the headline "The president has a funny secret!" This section uses `fake_news`, and the `pop_vs_soda` survey of 374,250 people, to apply Bayes' Rule to events.
 
@@ -633,7 +633,7 @@ c41e9a2 (HEAD -> main, origin/main) Apply Bayes Rule to fake news and regional d
 
 Bayes' Rule for events needs three pieces: the prior for each hypothesis, the likelihood of the data under each, and the normalizing constant that makes the posterior sum to 1.
 
-## Bayesian Models for Random Variables
+## Bayesian models for random variables
 
 In 1997, chess champion Garry Kasparov played a six-game rematch against IBM's supercomputer Deep Blue, which he had beaten in 1996. This section treats his per-game win probability as a random variable that can be 0.2, 0.5, or 0.8.
 

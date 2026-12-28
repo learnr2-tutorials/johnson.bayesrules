@@ -97,7 +97,7 @@ library(bayesrules)
 
 **bayesrules** computes exact conjugate posteriors. We use them to check each Markov chain we write against the right answer.
 
-## Metropolis-Hastings and Proposal Tuning
+## Metropolis-Hastings and proposal tuning
 
 Sections 7.1 to 7.4 build the Metropolis algorithm for a Normal-Normal model with one observation, $Y = 6.25$, whose exact posterior is $\text{N}(4, 0.6^2)$. We pretend not to know that posterior, and tune a random walk to find it.
 
@@ -750,7 +750,7 @@ a4c91e2 Complete Metropolis-Hastings Normal-Normal simulations and tuning plots
 
 Our Uniform and Normal proposals are symmetric: proposing a move from 3 to 4 is as likely as proposing one from 4 to 3. Asymmetric proposals, which suit bounded parameters, need an extra correction in the acceptance probability.
 
-## Independence Sampling and Detailed Balance
+## Independence sampling and detailed balance
 
 Sections 7.5 to 7.7 extend Metropolis-Hastings to asymmetric proposals, including *independence sampling*, where every candidate comes from the same fixed distribution. We apply it to Beta-Binomial and Gamma-Poisson models and check detailed balance.
 

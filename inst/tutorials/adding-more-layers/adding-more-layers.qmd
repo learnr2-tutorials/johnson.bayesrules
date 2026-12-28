@@ -105,7 +105,7 @@ library(scales)
 
 **bayesrules** supplies both datasets: `airbnb`, Chicago rental listings across neighborhoods, and `climbers_sub`, Himalayan climbers nested within expeditions and peaks. **rstanarm** fits multilevel models with precompiled Stan code, so nothing needs compiling.
 
-## Group-Level Predictors in Hierarchical Models
+## Group-level predictors in hierarchical models
 
 A *group-level predictor* takes one shared value for every observation in a group. This section uses the walkability of Chicago neighborhoods to guide partial pooling across the listings in `airbnb`.
 
@@ -686,7 +686,7 @@ a4c81e2 Model AirBnB prices with group-level walkability
 
 A group-level predictor sharpens what the model says about differences between groups, and strengthens partial pooling for small groups. It leaves the variation within groups untouched.
 
-## Incorporating Two Nested Grouping Variables
+## Incorporating two nested grouping variables
 
 Many datasets *nest* one grouping inside another. In `climbers_sub`, each climber belongs to one expedition, and each expedition attempts one Himalayan peak, so the model gets random adjustments for both.
 

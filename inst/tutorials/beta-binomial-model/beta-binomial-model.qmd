@@ -97,7 +97,7 @@ library(bayesrules)
 
 **bayesrules** is the companion package to the book. It provides helper functions that summarize and plot Beta priors and Beta-Binomial updates.
 
-## Tuning Beta Priors and Binomial Likelihoods
+## Tuning Beta priors and Binomial likelihoods
 
 A Beta distribution, with two positive shape hyperparameters $\alpha$ and $\beta$, can describe almost any prior belief about a proportion $\pi$ between 0 and 1. This section tunes a Beta prior for Michelle's election support and compares it with the likelihood of a new poll.
 
@@ -573,7 +573,7 @@ learnr2::question(
 
 The Beta prior's kernel times the Binomial likelihood's kernel is another Beta kernel, $\pi^{(\alpha + y) - 1}(1 - \pi)^{(\beta + n - y) - 1}$. That makes the Beta a *conjugate prior* for Binomial data.
 
-## Conjugate Posteriors and Simulation
+## Conjugate posteriors and simulation
 
 Observing $y$ successes in $n$ trials updates a Beta($\alpha$, $\beta$) prior to a Beta($\alpha + y$, $\beta + n - y$) posterior, with no integration required. This section applies that update to several studies and checks it by simulation.
 

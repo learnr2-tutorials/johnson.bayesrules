@@ -666,7 +666,7 @@ e4f5g6h Load Bayesian hierarchical modeling packages
 
 Complete pooling ignores the groups, and no pooling ignores what they share. The hierarchical model between them is also called a *one-way ANOVA* model.
 
-## Posterior Prediction, Shrinkage, and School Vocabulary Gains
+## Posterior prediction, shrinkage, and school vocabulary gains
 
 A hierarchical model can predict for an artist in the data and for one it has never seen. We check both kinds of prediction on `spotify`, then fit the same model to vocabulary gains in 26 schools from `big_word_club`.
 

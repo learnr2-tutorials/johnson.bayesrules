@@ -103,7 +103,7 @@ library(broom.mixed)
 
 **bayesrules** supplies the `bikes` and `coffee_ratings` data and tools that summarize posterior predictions. **rstanarm** fits precompiled Stan regression models, and **bayesplot** draws posterior predictive checks.
 
-## Model Fairness and Posterior Predictive Checks
+## Model fairness and posterior predictive checks
 
 George Box observed that all models are wrong, but some are useful. This section asks how fair our data are, then tests the Normal regression assumptions by simulating datasets from the posterior.
 

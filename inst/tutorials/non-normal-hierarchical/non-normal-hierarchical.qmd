@@ -107,7 +107,7 @@ library(scales)
 
 **bayesrules** provides the Himalayan climbing data `climbers_sub` and the Chicago rental data `airbnb`. **rstanarm** fits multilevel generalized linear models with precompiled Stan code, so nothing needs to compile.
 
-## Hierarchical Logistic Regression
+## Hierarchical logistic regression
 
 Climbers in the Nepali Himalaya travel in expeditions whose members share the same peak, leaders, route, and weather. Their outcomes are not independent, so we give each expedition its own intercept in a logistic regression of summit success.
 
@@ -652,7 +652,7 @@ learnr2::question(
 
 Random intercepts handle the dependence among teammates, while the age and oxygen slopes are shared by all expeditions.
 
-## Hierarchical Poisson and Negative Binomial Regression
+## Hierarchical Poisson and Negative Binomial regression
 
 AirBnB review counts are grouped within Chicago neighborhoods. A hierarchical Poisson model forces the variance of the counts to equal their mean, and a Negative Binomial model relaxes that, so the variance can be larger.
 

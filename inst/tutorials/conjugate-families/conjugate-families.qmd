@@ -97,7 +97,7 @@ library(bayesrules)
 
 **bayesrules** provides plotting and summary helpers for the Beta-Binomial, Gamma-Poisson, and Normal-Normal families. It also holds the `football` and `weather_perth` datasets used in Chapter 5.
 
-## The Gamma-Poisson Conjugate Family
+## The Gamma-Poisson conjugate family
 
 Counts that occur independently at a rate $\lambda > 0$ follow a Poisson model, which pairs naturally with a Gamma($s$, $r$) prior on $\lambda$. Observing counts $y_1, \dots, y_n$ gives an exact Gamma($s + \sum y_i$, $r + n$) posterior.
 
@@ -647,7 +647,7 @@ a4c91e2 Complete Gamma-Poisson conjugate analysis
 
 The Gamma-Poisson update adds the total count to the shape and the number of observations to the rate. Gamma(10, 2) plus 11 calls in 4 days gives Gamma(21, 6).
 
-## The Normal-Normal Conjugate Family
+## The Normal-Normal conjugate family
 
 When measurements vary symmetrically around an unknown mean $\mu$ with known standard deviation $\sigma$, a Normal($\theta$, $\tau^2$) prior on $\mu$ gives a Normal posterior. This section applies that Normal-Normal model to brain volumes in `football` (Singh et al. 2014) and temperatures in `weather_perth`.
 
