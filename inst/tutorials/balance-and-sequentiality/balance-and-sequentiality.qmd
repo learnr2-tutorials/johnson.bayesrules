@@ -1114,7 +1114,7 @@ In the forward panel, Day 1 keeps the posterior near 0.10 before Day 2 shifts it
 
 ### Exercise 10
 
-Improve the plot. Label the stages from the Day 0 prior to the Day 3 final posterior, shade under the curves, add a dashed line at the overall rate of 26 of 40, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render.
+Improve the plot. Add a dashed line at the overall rate of 26 of 40. Add a title, a subtitle with the main finding, axis and legend titles, a source caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1122,7 +1122,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: sequential-analysis-and-stubborn-priors-10
 #| echo: false
 learnr2::question(
-  "Improve the plot. Label the stages from the Day 0 prior to the Day 3 final posterior, shade under the curves, add a dashed line at the overall rate of 26 of 40, and show the x-axis as percentages. Add a title, a subtitle that states the main finding, axis and legend titles, and a source caption. Use a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add a dashed line at the overall rate of 26 of 40. Add a title, a subtitle with the main finding, axis and legend titles, a source caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,

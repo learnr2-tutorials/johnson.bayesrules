@@ -1074,7 +1074,7 @@ bind_rows(ps_aroma, ps_after) |>
 
 ### Exercise 12
 
-With seed 84735, change the code so that it plots the 500 days of `rides` against `temp_feel`, with the predictive median of `bike_model` and shaded 50% and 95% bands. Color each day by the band it falls in. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render.
+With seed 84735, change the code to plot each day's `rides` against `temp_feel`, with the predictive median of `bike_model` and shaded 50% and 95% bands, coloring each day by its band. Add a title, a subtitle with the main finding, axis and legend labels, a caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1082,7 +1082,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: predictive-accuracy-cross-validation-and-elpd-12
 #| echo: false
 learnr2::question(
-  "With seed 84735, change the code so that it plots the 500 days of rides against temp_feel, with the predictive median of bike_model and shaded 50% and 95% bands. Color each day by the band it falls in. Add a title, axis and legend labels, a subtitle that states the main finding, and a caption. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "With seed 84735, change the code to plot each day's rides against temp_feel, with the predictive median of bike_model and shaded 50% and 95% bands, coloring each day by its band. Add a title, a subtitle with the main finding, axis and legend labels, a caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,

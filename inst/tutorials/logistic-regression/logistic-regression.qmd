@@ -497,7 +497,7 @@ The 1,000 days of data narrow the curves into a tight S-shaped bundle. It stays 
 
 ### Exercise 11
 
-Improve the plot. Add the observed rain rate in each 10-point humidity bracket as points sized by the number of days, and dashed lines at the 0.20 and 0.50 cut-offs. Show both axes as percentages, and add a title, axis labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render.
+Improve the plot. Add the observed rain rate in each 10-point humidity bracket as points sized by the number of days, and dashed lines at the 0.20 and 0.50 cut-offs. Add a title, a subtitle with the main finding, axis labels, a caption naming the data source, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -505,7 +505,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: odds-logit-links-and-posterior-rain-predictions-11
 #| echo: false
 learnr2::question(
-  "Improve the plot. Add the observed rain rate in each 10-point humidity bracket as points sized by the number of days, and dashed lines at the 0.20 and 0.50 cut-offs. Show both axes as percentages, and add a title, axis labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Add the observed rain rate in each 10-point humidity bracket as points sized by the number of days, and dashed lines at the 0.20 and 0.50 cut-offs. Add a title, a subtitle with the main finding, axis labels, a caption naming the data source, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
@@ -1014,7 +1014,7 @@ At 50% afternoon humidity, the probability of rain jumps from 13.2% after a dry 
 
 ### Exercise 12
 
-Improve the plot. Show each group's posterior median curve with an 80% band instead of 100 curves, add a dashed line at the 0.20 cut-off, and use a colorblind-safe palette. Show both axes as percentages, and add a title, axis and legend labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render.
+Improve the plot. Show each group's posterior median curve with an 80% band instead of 100 curves, and add a dashed line at the 0.20 cut-off. Add a title, a subtitle with the main finding, axis and legend labels, a caption naming the data source, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1022,7 +1022,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: classification-cut-offs-and-multi-predictor-logistic-models-12
 #| echo: false
 learnr2::question(
-  "Improve the plot. Show each group's posterior median curve with an 80% band instead of 100 curves, add a dashed line at the 0.20 cut-off, and use a colorblind-safe palette. Show both axes as percentages, and add a title, axis and legend labels, a subtitle that states the main finding, and a caption naming the data source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "Improve the plot. Show each group's posterior median curve with an 80% band instead of 100 curves, and add a dashed line at the 0.20 cut-off. Add a title, a subtitle with the main finding, axis and legend labels, a caption naming the data source, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,

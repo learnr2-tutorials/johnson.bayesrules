@@ -1096,7 +1096,7 @@ The shaded region runs from 0.101 to 0.241 around a median of 0.163. One picture
 
 ### Exercise 10
 
-With chain seed 84735 and prediction seed 1, make a bar chart of the share of the 8,000 MCMC predictions at each number of Gen X artists. Color the middle 80% interval, 1 to 6 artists, apart from the tails. Add a title, axis labels, a subtitle that states the main finding, and a caption giving the source. Give it a minimal theme. Render.
+With chain seed 84735 and prediction seed 1, make a bar chart of the share of the 8,000 MCMC predictions at each number of Gen X artists, highlighting the middle 80% interval of 1 to 6 artists. Add a title, a subtitle with the main finding, axis labels, a source caption, and a minimal theme. Render.
 
 Take a screenshot of the plot in your rendered page and paste it below.
 
@@ -1104,7 +1104,7 @@ Take a screenshot of the plot in your rendered page and paste it below.
 #| label: mcmc-posterior-inference-and-prediction-10
 #| echo: false
 learnr2::question(
-  "With chain seed 84735 and prediction seed 1, make a bar chart of the share of the 8,000 MCMC predictions at each number of Gen X artists. Color the middle 80% interval, 1 to 6 artists, apart from the tails. Add a title, axis labels, a subtitle that states the main finding, and a caption giving the source. Give it a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
+  "With chain seed 84735 and prediction seed 1, make a bar chart of the share of the 8,000 MCMC predictions at each number of Gen X artists, highlighting the middle 80% interval of 1 to 6 artists. Add a title, a subtitle with the main finding, axis labels, a source caption, and a minimal theme. Render. Take a screenshot of the plot in your rendered page and paste it below.",
   type = "reflection",
   allow_image = TRUE,
   allow_text = FALSE,
