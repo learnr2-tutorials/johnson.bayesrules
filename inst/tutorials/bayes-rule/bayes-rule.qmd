@@ -1082,34 +1082,6 @@ The graphic shows Kasparov's prior, likelihood, and posterior for three possible
 
 Every Bayesian analysis balances a prior against the data. Here six games of data were enough to overturn a strong prior.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Model discrete random variables and Kasparov rematch posterior
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: bayesian-models-for-random-variables-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Model discrete random variables and Kasparov rematch posterior In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9d52e18 (HEAD -> main, origin/main) Model discrete random variables and Kasparov rematch posterior
-c41e9a2 Apply Bayes Rule to fake news and regional dialect events
-7b10d3f Initial commit
-```
-
 ###
 
 This model allows only three values for the win probability. A more realistic model lets it take any value between 0 and 1.

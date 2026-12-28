@@ -1183,34 +1183,6 @@ The graphic shows a shared prior centered at 6.5 cm³ and the posterior for mean
 
 Each posterior is far narrower than the shared prior, because 25 subjects per group carry most of the weight.
 
-### Exercise 13
-
-Commit and push `analysis.qmd` with a clear commit message:
-
-```default
-Complete Normal-Normal conjugate analysis
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: the-normal-normal-conjugate-family-13
-#| echo: false
-learnr2::question(
-  "Commit and push analysis.qmd with a clear commit message: Complete Normal-Normal conjugate analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f3b82d1 Complete Normal-Normal conjugate analysis
-a4c91e2 Complete Gamma-Poisson conjugate analysis
-8b12f04 Load tidyverse and bayesrules
-```
-
 ###
 
 The Normal-Normal posterior mean is a weighted average of the prior mean and the sample mean. The weights depend on the prior variance, $\tau^2$, and the data variance, $\sigma^2 / n$.

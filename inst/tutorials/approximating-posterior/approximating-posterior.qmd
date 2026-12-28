@@ -1278,34 +1278,6 @@ The graphic shows the density of each of four chains, for runs of 100 and of 1,0
 
 R-hat compares the spread of all the draws combined with the spread within each chain. A value near 1 means the chains agree, and a value above 1.05 is a red flag.
 
-### Exercise 13
-
-Commit your MCMC simulation and diagnostic work to `analysis.qmd` and push to GitHub. Use a descriptive commit message such as:
-
-```default
-Add MCMC posterior simulations and convergence diagnostics
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: markov-chain-monte-carlo-and-convergence-diagnostics-13
-#| echo: false
-learnr2::question(
-  "Commit your MCMC simulation and diagnostic work to analysis.qmd and push to GitHub. Use a descriptive commit message such as: Add MCMC posterior simulations and convergence diagnostics. In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f28b61 Add MCMC posterior simulations and convergence diagnostics
-a4c91e2 Complete Beta-Binomial, Gamma-Poisson, and Normal-Normal grid approximations
-7b10d3f Load Bayesian approximation and diagnostic packages
-```
-
 ###
 
 Trace plots and density overlays check a simulation by eye. The effective sample size ratio, autocorrelation, and R-hat check it with numbers, and together they tell you when to trust an approximation.

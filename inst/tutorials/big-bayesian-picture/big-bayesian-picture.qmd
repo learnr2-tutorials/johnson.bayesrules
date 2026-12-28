@@ -1052,34 +1052,6 @@ The graphic plots afternoon against morning temperature in three Australian citi
 
 Each point is one day in one city, so the 300 points fall into three groups of 100. Models that respect that grouping are the subject of the book's Unit 4.
 
-### Exercise 12
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Explore weather and bald eagle datasets across the Bayes Rules roadmap
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: exploring-the-bayesian-modeling-roadmap-12
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Explore weather and bald eagle datasets across the Bayes Rules roadmap In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-e31b7a9 (HEAD -> main, origin/main) Explore weather and bald eagle datasets across the Bayes Rules roadmap
-a4c91e2 Compare Bayesian and frequentist reasoning and prior convergence
-7b10d3f Initial commit
-```
-
 ###
 
 Binary outcomes call for Beta-Binomial and logistic models, counts for Poisson models, continuous outcomes for Normal models, and grouped records for hierarchical models.

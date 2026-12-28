@@ -1214,36 +1214,6 @@ The graphic shows the predicted chance of summiting against age, without and wit
 
 A prediction for a new expedition on a new peak uses only the fixed effects. Its random adjustments are zero, because the model knows nothing about that group.
 
-### Exercise 13
-
-Stage and commit `analysis.qmd` with a clear commit message such as:
-
-```default
-Add nested peak and expedition logistic models
-```
-
-Push your commit to GitHub.
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: incorporating-two-nested-grouping-variables-13
-#| echo: false
-learnr2::question(
-  "Stage and commit analysis.qmd with a clear commit message such as: Add nested peak and expedition logistic models Push your commit to GitHub. In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9c31d04 Add nested peak and expedition logistic models
-a4c81e2 Model AirBnB prices with group-level walkability
-7f20b91 Initial setup with gitignore and packages
-```
-
 ###
 
 The same approach extends to group-specific slopes, and to *crossed* random effects, where observations belong to several groupings that do not nest.

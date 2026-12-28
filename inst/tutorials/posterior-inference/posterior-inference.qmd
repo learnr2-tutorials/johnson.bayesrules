@@ -1192,34 +1192,6 @@ The graphic shows the share of 8,000 MCMC predictions at each number of Gen X or
 
 A prediction interval describes a new observation, not a parameter. It is wider than a credible interval because it also includes the randomness of a new sample.
 
-### Exercise 12
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Complete MCMC posterior analysis and prediction section
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: mcmc-posterior-inference-and-prediction-12
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Complete MCMC posterior analysis and prediction section In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f3b81d (HEAD -> main, origin/main) Complete MCMC posterior analysis and prediction section
-a4c91e2 Complete exact posterior inference and prediction section
-18c4d90 Initial commit
-```
-
 ###
 
 Check the chains first, with R-hat, effective sample sizes, and density overlays. Only then trust the intervals and predictions that come from their draws.

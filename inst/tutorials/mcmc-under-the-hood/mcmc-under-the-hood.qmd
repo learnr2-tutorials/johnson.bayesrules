@@ -1335,34 +1335,6 @@ The plot compares draws from three independence samplers with the exact Beta(3, 
 
 An independence sampler works well only when its proposal covers everywhere the posterior has mass. A proposal close to the posterior's shape, like the $\text{Beta}(2, 3)$, is accepted most often.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Add independence samplers, detailed balance check, and Gamma-Poisson tour
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: independence-sampling-and-detailed-balance-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Add independence samplers, detailed balance check, and Gamma-Poisson tour In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f3b82d1 Add independence samplers, detailed balance check, and Gamma-Poisson tour
-a4c91e2 Complete Metropolis-Hastings Normal-Normal simulations and tuning plots
-8f1203b Load tidyverse and bayesrules in setup chunk
-```
-
 ###
 
 The normalizing constant $f(y)$ cancels in every acceptance probability you computed. That is why MCMC works for models whose posterior cannot be written down.

@@ -1199,34 +1199,6 @@ The graphic plots daily rides against temperature for all 500 days, with the mod
 
 A well-calibrated 50% interval should hold about half the days. This one holds 42.0%, a little fewer.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Compare predictive accuracy with cross-validation and ELPD
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: predictive-accuracy-cross-validation-and-elpd-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Compare predictive accuracy with cross-validation and ELPD In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f39b71c (HEAD -> main, origin/main) Compare predictive accuracy with cross-validation and ELPD
-a4c8d19 Evaluate model fairness and posterior predictive checks
-18c4d90 Initial commit
-```
-
 ###
 
 Fairness, posterior predictive checks, cross-validated error, and ELPD together make a checklist for evaluating any Bayesian regression model.

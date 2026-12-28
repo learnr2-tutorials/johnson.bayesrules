@@ -1036,34 +1036,6 @@ Each panel shows a salesperson's prior, the scaled likelihood of the poll, and t
 
 The posterior mean is a weighted average of the prior mean and the sample proportion, so it always lies between them.
 
-### Exercise 14
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Derive and simulate conjugate Beta-Binomial posteriors
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: conjugate-posteriors-and-simulation-14
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Derive and simulate conjugate Beta-Binomial posteriors In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-c419b07 (HEAD -> main, origin/main) Derive and simulate conjugate Beta-Binomial posteriors
-8a41c2e Tune Beta priors and Binomial likelihoods
-2d90f11 Initial commit
-```
-
 ###
 
 Conjugate updating gives an exact posterior whenever the prior and likelihood have matching kernels. When they do not, simulation methods such as MCMC approximate the posterior instead.

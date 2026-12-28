@@ -1216,34 +1216,6 @@ The graphic shows the psychologist's posterior after each day, for the forward a
 
 The order of the data changes only the path, never the destination. Multiplying the same likelihoods in a different order gives the same product.
 
-### Exercise 12
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Complete sequential Bayesian updating and stubborn prior checks
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: sequential-analysis-and-stubborn-priors-12
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Complete sequential Bayesian updating and stubborn prior checks In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-9f21c3b (HEAD -> main, origin/main) Complete sequential Bayesian updating and stubborn prior checks
-a4c8d19 Analyze prior-data balance on Bechdel test films
-18c4d90 Initial commit
-```
-
 ###
 
 Subjectivity enters both frequentist and Bayesian work, through study design and modeling choices. A Bayesian analysis makes its prior explicit, and the data correct it, as long as the prior rules out no plausible value.

@@ -1163,34 +1163,6 @@ The graphic shows predicted danceability for songs with valence 80 by Mohsen Bea
 
 Mohsen Beats has the widest distribution because the model has no songs by this artist. The prediction uses only the genre, the `valence`, and the spread of artist baselines.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Analyze Spotify danceability and voice pitch hierarchical models
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: multivariable-hierarchical-models-for-song-danceability-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Analyze Spotify danceability and voice pitch hierarchical models In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f39a7d2 (HEAD -> main, origin/main) Analyze Spotify danceability and voice pitch hierarchical models
-8c4b21a Model Cherry Blossom race times with hierarchical predictors
-18c4d90 Initial commit
-```
-
 ###
 
 The `voices` model shows why grouping matters: without an intercept for each subject, the speakers' large differences in baseline pitch would swamp the effect of attitude.

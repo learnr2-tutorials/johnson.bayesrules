@@ -1166,34 +1166,6 @@ The plot shows the 26 schools' observed average vocabulary gains next to their h
 
 The Spotify artists shrank a little, while these schools shrank strongly. The intraclass correlation, 0.535 for Spotify against 0.020 here, tells you in advance how much shrinkage to expect.
 
-### Exercise 13
-
-Commit `analysis.qmd` with the message below, and push.
-
-```default
-Complete multilevel posterior predictions and Big Word Club shrinkage analysis
-```
-
-In the bash Terminal, run `git log --oneline -3`. CP/CR.
-
-```{r}
-#| label: posterior-prediction-shrinkage-and-school-vocabulary-gains-13
-#| echo: false
-learnr2::question(
-  "Commit analysis.qmd with the message below, and push. Complete multilevel posterior predictions and Big Word Club shrinkage analysis In the bash Terminal, run git log --oneline -3. CP/CR.",
-  type = "reflection",
-  show_text = FALSE
-)
-```
-
-###
-
-```{.output}
-f7e8d9c Complete multilevel posterior predictions and Big Word Club shrinkage analysis
-a1b2c3d Add Spotify one-way ANOVA pooling comparison and shrinkage plot
-e4f5g6h Load Bayesian hierarchical modeling packages
-```
-
 ###
 
 Big Word Club raised vocabulary scores on average, with a posterior median gain of 6.28%. The differences between schools, by contrast, are mostly noise.
